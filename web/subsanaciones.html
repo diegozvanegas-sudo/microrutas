@@ -198,7 +198,7 @@
                     <label class="doble">REGISTRADO POR <input data-campo="REGISTRADO POR" readonly title="Lo pone la base de datos con el usuario que inició sesión"></label>
                     <label class="ancho">EVIDENCIA (link de fotos / Drive) <input type="url" data-campo="EVIDENCIA" placeholder="https://"></label>
                     <!-- Fotos → PDF → Drive de quien registra: el enlace queda en EVIDENCIA (src/drive.js, como en ✅ Revisión) -->
-                    <div class="ancho ev-drive"><button type="button" class="secundario pequeno" id="ev-drive"></button>
+                    <div class="ancho ev-drive" data-seccion="drive"><button type="button" class="secundario pequeno" id="ev-drive"></button>
                         <button type="button" class="secundario pequeno" id="ev-carpeta" title="Elegir en su Drive la carpeta donde van los PDF (se recuerda en este equipo)">📁 Elegir carpeta</button>
                         <button type="button" class="secundario pequeno" id="ev-carpeta-quitar" hidden title="Volver a Mi unidad › Subsanaciones">↺ Carpeta de siempre</button>
                         <input type="file" id="ev-fotos" accept="image/*" multiple hidden>
@@ -228,7 +228,7 @@
         <div class="pie">
             <button type="button" class="secundario" id="wa-cerrar">Cerrar</button>
             <a class="boton secundario" id="wa-abrir" target="_blank" rel="noopener">Abrir WhatsApp</a>
-            <button type="button" class="secundario" id="wa-programar" title="Dejarlo programado: lo envía el servidor a la hora elegida (p. ej. mañana a las 5:00 a. m.)">⏰ Programar</button>
+            <button type="button" class="secundario" id="wa-programar" data-seccion="whatsapp" title="Dejarlo programado: lo envía el servidor a la hora elegida (p. ej. mañana a las 5:00 a. m.)">⏰ Programar</button>
             <button type="button" class="wa" id="wa-copiar">Copiar</button>
         </div>
     </div>

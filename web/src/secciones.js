@@ -12,6 +12,7 @@
 
 // contrato: además pide «Puede ver el contrato». dentro: se abre dentro de otra sección y sin ella no se ve.
 // enPagina: vive en esa página pero es de todos (🧰 Crear archivos): se abre aunque esa sección esté apagada
+// servicio: un servicio externo que usan varias páginas (sin página propia): apagado, sus botones no salen (data-seccion)
 export var SECCIONES = [
     { clave: 'subsanaciones', nombre: '📋 Subsanaciones', grupo: 'Zonas verdes', pagina: 'subsanaciones.html' },
     { clave: 'mapa', nombre: '🗺️ Mapa', grupo: 'Zonas verdes', pagina: 'mapa_rapido.html', otras: ['index.html'] },
@@ -28,7 +29,7 @@ export var SECCIONES = [
     { clave: 'informe', nombre: '🗒️ Informe', grupo: 'General', pagina: 'informe.html' },
     { clave: 'contrato', nombre: '📜 Contrato', grupo: 'General', pagina: 'contrato.html', contrato: true },
     { clave: 'cronogramas', nombre: '🗓️ Cronogramas', grupo: 'General', pagina: 'cronogramas.html' },
-    { clave: 'programados', nombre: '⏰ Envíos programados', grupo: 'General', pagina: 'programados.html' },
+    { clave: 'programados', nombre: '⏰ Envíos programados', grupo: 'General', pagina: 'programados.html', dentro: 'whatsapp' },
     { clave: 'preguntar', nombre: '🤖 Pregúntale a Claude', grupo: 'General', pagina: 'preguntar.html' },
     { clave: 'instrumento', nombre: '🧾 Instrumentos', grupo: 'General', pagina: 'instrumento.html' },
     { clave: 'horas', nombre: '⏱️ Horas extras', grupo: 'LV y RyT', pagina: 'horas.html' },
@@ -46,9 +47,11 @@ export var SECCIONES = [
     { clave: 'zip', nombre: '🗜️ ZIP a PDF', grupo: 'Crear archivos', herramienta: true, enPagina: 'subsanaciones' },
     { clave: 'fotolote', nombre: '📍 Fotos con su lote', grupo: 'Menú Más', herramienta: true, dentro: 'subsanaciones' },
     { clave: 'nota', nombre: '🖊️ Texto a imagen', grupo: 'Crear archivos', herramienta: true, enPagina: 'subsanaciones' },
-    { clave: 'ocr', nombre: '🔤 Imágenes a texto', grupo: 'Crear archivos', herramienta: true, enPagina: 'subsanaciones' }
+    { clave: 'ocr', nombre: '🔤 Imágenes a texto', grupo: 'Crear archivos', herramienta: true, enPagina: 'subsanaciones' },
+    { clave: 'whatsapp', nombre: '💬 WhatsApp (programar envíos y bot)', grupo: 'Servicios', servicio: true },
+    { clave: 'drive', nombre: '☁️ Google Drive (subir PDF y enlaces)', grupo: 'Servicios', servicio: true }
 ];
-export var GRUPOS = ['Zonas verdes', 'General', 'LV y RyT', 'Crear archivos', 'Menú Más'];
+export var GRUPOS = ['Zonas verdes', 'General', 'LV y RyT', 'Crear archivos', 'Menú Más', 'Servicios'];
 
 var porClave = {};
 SECCIONES.forEach(function (s) { porClave[s.clave] = s; });
@@ -72,6 +75,7 @@ export function cssApagadas(apagadas) {
     fuera.forEach(function (s) {
         // Botones y cajas que llevan a esa sección sin ser enlaces: se marcan con data-seccion="mapa"
         sel.push('[data-seccion=' + q(s.clave) + ']');
+        if (s.servicio) return;
         if (s.herramienta) return sel.push('a[href*=' + q('herramienta=' + s.clave) + ']');
         if (s.hash) return sel.push('a[href*=' + q(s.pagina + s.hash) + ']');
         if (s.doc) return sel.push('a[href^=' + q(s.pagina + '?doc=' + s.doc) + ']');

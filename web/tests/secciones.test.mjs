@@ -183,3 +183,23 @@ test('instalación: lo marcado con data-seccion (botones que llevan a otra secci
     assert.ok(usadas.length >= 3);
     usadas.forEach((m) => assert.ok(seccion(m.slice(14, -1)), m));
 });
+
+test('servicios: WhatsApp y Drive se apagan como una sección; Envíos programados va con WhatsApp', () => {
+    assert.equal(seccion('whatsapp').servicio, true);
+    assert.equal(seccion('drive').servicio, true);
+    assert.equal(puede({ admin: true, instalacion: ['whatsapp'] }, 'programados'), false);
+    assert.equal(puede({ admin: true, instalacion: ['drive'] }, 'programados'), true);
+    const css = cssApagadas(['drive']);
+    assert.match(css, /\[data-seccion="drive"\]/);
+    assert.doesNotMatch(css, /undefined/);          // sin página propia: no arma a[href^="undefined"]
+    assert.match(cssApagadas(['whatsapp']), /a\[href\^="programados\.html"\]/);
+    // un servicio no es página: no se manda allá ni lo reconoce un enlace
+    assert.notEqual(primeraPermitida({ admin: true }).clave, 'whatsapp');
+    assert.equal(claveDeEnlace('whatsapp.html'), '');
+    // las marcas de servicios están en los botones
+    const ver = (f) => fs.readFileSync(new URL(f, raiz), 'utf8');
+    assert.match(ver('informe.html'), /id="btn-programar" data-seccion="whatsapp"/);
+    assert.match(ver('subsanaciones.html'), /id="wa-programar" data-seccion="whatsapp"/);
+    assert.match(ver('subsanaciones.html'), /class="ancho ev-drive" data-seccion="drive"/);
+    assert.match(ver('instrumento.html'), /class="lote-buscar" data-seccion="drive"/);
+});

@@ -100,7 +100,7 @@ function mostrarPermisos(p) {
     ultimos = p;
     var menu = document.getElementById('menu-usuarios'), wa = document.getElementById('menu-whatsapp');
     if (menu) menu.hidden = !p.admin;
-    if (wa) wa.hidden = !p.admin;
+    if (wa) wa.hidden = !p.admin || !puede(p, 'whatsapp');
     // Enlaces de los desplegables de secciones y del menú Más, y los botones de herramientas de Subsanaciones (btn-fotos, …)
     document.querySelectorAll('.nav-menu-lista a[href], .menu-mas .menu-lista a[href], .menu-mas .menu-lista button[id^="btn-"], #btn-auditoria').forEach(function (el) {
         var k = el.tagName === 'A' ? claveDeEnlace(el.getAttribute('href')) : el.id === 'btn-auditoria' ? 'auditar' : el.id.slice(4);

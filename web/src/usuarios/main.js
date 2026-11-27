@@ -180,7 +180,8 @@ function ajustarSecciones() {
         if (!c) return;
         if (admin) nota = '';
         else if (s.contrato && !contrato) nota = 'necesita «Puede ver el contrato»';
-        else if (s.dentro && s.dentro === 'subsanaciones' && !subs) nota = 'se abre dentro de Subsanaciones';
+        else if (s.dentro === 'subsanaciones' && !subs) nota = 'se abre dentro de Subsanaciones';
+        else if (s.dentro && s.dentro !== 'subsanaciones' && casilla(s.dentro) && !casilla(s.dentro).checked) nota = 'se apaga con ' + seccion(s.dentro).nombre.replace(/^\S+\s/, '').replace(/ \(.*\)$/, '');
         // Bloqueada por el contrato o por Subsanaciones: se ve sin marcar (no la ve) y al desbloquearla vuelve como estaba
         if (nota && !c.dataset.bloq) { c.dataset.bloq = c.checked ? 'si' : 'no'; c.checked = false; }
         else if (!nota && c.dataset.bloq) { c.checked = c.dataset.bloq === 'si'; delete c.dataset.bloq; }
@@ -324,7 +325,7 @@ function ajustarInst() {
         else if (!bloq && c.disabled) { c.checked = c.dataset.antes !== 'no'; delete c.dataset.antes; }
         c.disabled = bloq;
         c.closest('label').classList.toggle('us-sec-off', bloq);
-        $('inst-lista').querySelector('[data-inst-nota="' + s.clave + '"]').textContent = bloq ? 'se apaga con ' + seccion(s.dentro).nombre.replace(/^\S+\s/, '') : '';
+        $('inst-lista').querySelector('[data-inst-nota="' + s.clave + '"]').textContent = bloq ? 'se apaga con ' + seccion(s.dentro).nombre.replace(/^\S+\s/, '').replace(/ \(.*\)$/, '') : '';
     });
     var ap = apagadasDeInst(), enc = SECCIONES.filter(function (s) { return enInstalacion(ap, s.clave); }).length;
     $('inst-cuenta').textContent = enc === SECCIONES.length ? 'Todas encendidas (' + enc + ').'
@@ -428,7 +429,8 @@ async function arrancar() {
     form.addEventListener('submit', guardar);
     form.rol.addEventListener('change', ajustarContrato);
     form.contrato.addEventListener('change', ajustarSecciones);
-    $('sec-lista').addEventListener('change', function (ev) { if (ev.target.dataset.sec === 'subsanaciones') ajustarSecciones(); });
+    // Al apagar una sección, lo que vive dentro de ella se bloquea (Subsanaciones → sus herramientas, WhatsApp → Envíos programados)
+    $('sec-lista').addEventListener('change', function (ev) { var k = ev.target.dataset.sec; if (k && SECCIONES.some(function (s) { return s.dentro === k; })) ajustarSecciones(); });
     $('sec-todas').onclick = function () { todasSecciones(true); };
     $('sec-ninguna').onclick = function () { todasSecciones(false); };
     // Al cerrar (Cancelar, × o Esc) no queda nada a medias para el próximo usuario

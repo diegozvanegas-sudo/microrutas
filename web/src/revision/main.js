@@ -5,7 +5,7 @@ import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { esc, hoy, nombreDia } from '../diario/comun.js';
 import { esFestivo } from '../horas/distribucion.js';
 import { respaldoGuardar, respaldoBorrar, respaldoTodo, fallaLocalStorage } from '../almacen.js';
@@ -153,6 +153,7 @@ function pintarRepetida() {
     $('btn-guardar').disabled = !!x;
 }
 function textoFotos() {
+    if (!permitida('drive')) return fotosForm.length ? fotosForm.length + (fotosForm.length === 1 ? ' foto' : ' fotos') + ' · al guardar se arma el PDF y se descarga.' : 'Al guardar, las fotos se vuelven un PDF que se descarga.';
     if (!fotosForm.length) return 'Al guardar, las fotos se vuelven un PDF y se suben a su Drive (' + (conectado() ? 'conectado' : idCliente() ? 'se conecta al guardar' : 'falta conectar: ⋯ Más › ☁️ Google Drive') + '); el enlace queda solo.';
     return fotosForm.length + (fotosForm.length === 1 ? ' foto' : ' fotos') + ' · al guardar se arma el PDF y se sube a Drive.';
 }
@@ -164,6 +165,8 @@ async function subirFotos() {
     lista.sort(function (a, b) { return String(a.fecha || a.nombre).localeCompare(String(b.fecha || b.nombre)); });
     var pdf = await fotosAPdf(lista, { diseno: 'carta4', reducir: true, nombre: nombre, devolver: true }, function () {});
     if (!pdf.bytes) throw new Error('Ninguna foto se pudo poner en el PDF.');
+    // Drive apagado (en la instalación o para este usuario): solo se descarga
+    if (!permitida('drive')) { descargar(pdf.bytes, pdf.nombre, 'application/pdf'); toast('Se descargó el PDF de las fotos.'); return; }
     try {
         $('btn-guardar').textContent = 'Subiendo a Drive…';
         var r = await subirPdf(pdf.bytes, pdf.nombre, form.fecha);

@@ -5,6 +5,7 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { puede } from '../secciones.js';
 import { estadoWhatsapp, conectarWhatsapp, desconectarWhatsapp, gruposWhatsapp, enviarTexto, enviarArchivo, estadoBot, activarBot } from './cliente.js';
 
 var $ = function (id) { return document.getElementById(id); };
@@ -159,6 +160,13 @@ async function arrancar() {
     $('btn-salir').onclick = function () { cerrarSesion(supabase); };
     var permisos = await aplicarPermisos(supabase, usuario);
     admin = !!(permisos && permisos.admin);
+    // 💬 WhatsApp apagado (⚙️ Esta instalación): la página no consulta el número ni el bot
+    if (!puede(permisos, 'whatsapp')) {
+        var m = document.querySelector('main');
+        if (m) m.innerHTML = '<div class="aviso">🔒 WhatsApp no está disponible aquí: está apagado en esta instalación de la app. ' +
+            'El administrador lo puede encender en 👥 Usuarios → ⚙️ Esta instalación.</div>';
+        return;
+    }
     if (await revisar() === 'open') { cargarGrupos(); revisarBot(); }
     else pintarBot(null, 'el número no está conectado.');
 }
