@@ -9,6 +9,7 @@ import { infoLote, chipReporte, htmlAvisos, htmlMas } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
 import { mezclarPuntos } from './especiales.js';
 import { mezclarCriticos, claveFija, nuevoIdCritico, textoCritico, deFilaCritico, aFilaCritico } from './criticos.js';
+import { crucesDelTexto, lugarDelTexto, quitarLejanos, geoLimpia, geoVacia, centroGeo, deFilaTramo, nombreTipo, textoZona } from '../tramos/tramos.js';
 import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
 import { estiloInstalacion } from '../sesion.js';
@@ -121,6 +122,32 @@ window.PuntosCriticos = {
     }
 };
 window.dispatchEvent(new Event('criticos-lista'));
+
+// 🚶 Tramos a revisar (tabla tramos_revisar, 0034; se anotan en tramos.html): el mapa los ubica y los dibuja, y solo
+// cambia su dibujo (geo). Sin sesión o sin señal responde { ok: false } y el mapa deja el dibujo pendiente en el equipo
+window.TramosRevisar = {
+    cruces: crucesDelTexto, lugar: lugarDelTexto, lejanos: quitarLejanos, limpia: geoLimpia, vacia: geoVacia, centro: centroGeo, tipo: nombreTipo, zona: textoZona,
+    // → { ok, tramos: [tramo] } los pendientes (y el pedido por id aunque ya esté revisado)
+    leer: async function (id) {
+        if (!(await conSesion())) return { ok: false };
+        var cols = 'id, fecha, zona, tramo, tipo, estado, hallazgos, companero, menciones, admin, nota, mensaje, geo, quitado, actualizado';
+        var r = await supabase.from('tramos_revisar').select(cols).eq('quitado', false).eq('estado', 'pendiente').limit(500);
+        if (r.error) return { ok: false, error: r.error.message };
+        var tramos = r.data.map(deFilaTramo);
+        if (id && !tramos.some(function (t) { return t.id === id; })) {
+            var u = await supabase.from('tramos_revisar').select(cols).eq('id', id).maybeSingle();
+            if (!u.error && u.data && !u.data.quitado) tramos.push(deFilaTramo(u.data));
+        }
+        return { ok: true, tramos: tramos };
+    },
+    guardarGeo: async function (id, geo) {
+        if (!(await conSesion())) return { ok: false };
+        var s = await supabase.auth.getSession();
+        var r = await supabase.from('tramos_revisar').update({ geo: geoLimpia(geo), usuario: s.data.session.user.id, actualizado: new Date().toISOString() }).eq('id', id);
+        return r.error ? { ok: false, error: r.error.message } : { ok: true };
+    }
+};
+window.dispatchEvent(new Event('tramos-lista'));
 
 // Lo más nuevo de la base (solo si ya hay sesión en este equipo; el mapa no pide entrar)
 async function deLaBase() {

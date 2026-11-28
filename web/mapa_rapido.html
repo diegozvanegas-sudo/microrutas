@@ -158,6 +158,13 @@
     .ficha-lote .sub-f { color: var(--muted); font-size: 12px; font-weight: 400; }
     /* 🗑 Punto crítico: descripción con sus saltos de línea y formulario para agregar o editar */
     .ficha-critico .pc-desc { white-space: pre-line; }
+    /* 🚶 Tramos a revisar: barra de abajo mientras se dibuja (toques en el mapa) */
+    .tr-barra { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1900; width: min(560px, calc(100% - 20px)); box-sizing: border-box;
+        background: #fff; border: 2px solid #f97316; border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 45, 35, .25); padding: 10px 12px; display: grid; gap: 8px; font-size: 14px; }
+    .tr-barra[hidden] { display: none; }
+    .tr-barra-bot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .tr-barra-bot .boton { flex: 1 1 auto; min-height: 42px; }
+    .tr-barra-bot .boton:disabled { opacity: .5; }
     .pc-form { display: grid; gap: 10px; margin-top: 8px; }
     .pc-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
     .pc-form input, .pc-form textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); background: #fff; }
@@ -2046,7 +2053,7 @@
         var modos = [vencidos && '⏰ Vencidos', seleccion && '☑ Pre-ruta', verPrecision && '◎ GPS'].filter(Boolean);
         var filtroTxt = filtroRutas.z.map(function (z) { return 'Z' + z; }).concat(filtroRutas.j.map(textoJornada));
         var hayAlgo = activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn ||
-            OPC_PREDIOS.some(function (o) { return predPref[o[0]]; });
+            OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn;
         $('chips').innerHTML =
             '<div class="fila-quitar"><button type="button" class="chip quitar-todo" data-quitar-todo' + (hayAlgo ? '' : ' disabled') +
                 ' title="Apagar de una vez cuadrillas, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
@@ -2082,6 +2089,10 @@
             (especiales().length ? seccion('especiales', '⭐ Especiales', espOn ? especiales().length + ' en el mapa' : 'apagados', '<span class="separador"></span>',
                 '<button type="button" class="chip capa" data-esp-on aria-pressed="' + espOn + '" title="Operaciones especiales de la programación cargada en Subsanaciones">⭐ Especiales (' + especiales().length + ')</button>' +
                 (espOn ? '<button type="button" class="chip capa" data-esp-lista title="Todas las especiales: estado y las que faltan por ubicar">📋 Lista</button>' : '')) : '') +
+            // 🚶 Tramos a revisar: solo si hay pendientes (o la capa está prendida)
+            ((trLista || []).length || trOn ? seccion('tramos', '🚶 Tramos a revisar', trOn ? (trLista || []).length + ' en el mapa' : 'apagados', '<span class="separador"></span>',
+                '<button type="button" class="chip capa" data-tr-on aria-pressed="' + trOn + '" title="Tramos pendientes de revisar en los recorridos de aseo">🚶 Tramos (' + (trLista || []).length + ')</button>' +
+                '<a class="chip capa" href="tramos.html" data-seccion="tramos" title="La lista de tramos, para anotar uno nuevo o registrar la revisión">📋 Lista</a>') : '') +
             // Con alguna capa de rutas puesta: filtro por zona (Z1, Z2...) y por jornada; sin ninguno marcado salen todas
             (puestas(ksRuta).length ?
                 seccion('filtro', 'Filtrar rutas por zona y jornada', filtroTxt.join(', ') || 'todas', '<span class="salto"></span><span class="et-grupo">Rutas por zona y jornada:</span>',
@@ -2143,6 +2154,7 @@
         if (guiaPref.on.length || guiaPref.hoy) { guiaPref.on = []; guiaPref.hoy = false; guardar('rapido_guia', guiaPref); pintarGuia(false); }
         if (filtroRutas.z.length || filtroRutas.j.length) { filtroRutas = { z: [], j: [] }; guardar('rapido_filtro_rutas', filtroRutas); filtrarRutas(); }
         if (espOn) { espOn = false; guardar('rapido_especiales', false); pintarEspeciales(); }
+        if (trOn) alternarTramos(false);
         activas = [];
         mostrarCuadrillas(false);
         toast('Se quitó todo del mapa. Elija de nuevo lo que quiere ver.');
@@ -2199,6 +2211,7 @@
             pintarChips();
         }
         if (b.hasAttribute('data-esp-on')) return alternarEspeciales();
+        if (b.hasAttribute('data-tr-on')) return alternarTramos();
         if (b.dataset.guia || b.hasAttribute('data-guia-hoy')) {
             if (b.dataset.guia) {
                 var gi = guiaPref.on.indexOf(b.dataset.guia);
@@ -2609,6 +2622,7 @@
     $('btn-buscar').onclick = buscar;
     $('buscar').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); buscar(); } });
     map.on('click', function (e) {
+        if (trDibujo) return puntoDibujoTramo(e.latlng);   // 🚶 dibujando un tramo (ver Tramos a revisar)
         if (espFijando != null) return fijarEspecial(espFijando, e.latlng);
         if (modoPin) return ponerPin(e.latlng);
         limpiarResaltado(); cerrarFicha(); quitarBarridoSel(); capaPredios.clearLayers();
@@ -3238,6 +3252,250 @@
         ponerSoloMapa(false);
     });
 
+    // ---------- 🚶 Tramos a revisar (tramos.html; tabla tramos_revisar, 0034, por src/mapa/main.js → window.TramosRevisar) ----------
+    // Se ven los pendientes en morado (línea, zona o punto). ?tramo=<id> abre ese: si no tiene dibujo, se ubica solo desde el
+    // texto (cruces guardados de js/direcciones.js o el nombre del sitio en OpenStreetMap) y queda «aproximado» para
+    // corregirlo. El dibujo se hace tocando el mapa; sin sesión o sin señal queda en el equipo («tramos_geo_pend»).
+    var trOn = leer('rapido_tramos', false), trLista = leer('tramos_mapa', []), trPend = leer('tramos_geo_pend', {}), trCapa = L.layerGroup();
+    var trDibujo = null, trSync = false, COLOR_TR = '#7c3aed';
+    function trGeo(t) { return trPend[t.id] ? trPend[t.id].geo : t.geo; }
+    function trDe(id) { return trLista.find(function (t) { return t.id === id; }) || null; }
+    function trCentro(t) { var c = window.TramosRevisar && window.TramosRevisar.centro(trGeo(t)); return c ? L.latLng(c[0], c[1]) : null; }
+    function trCaja(t) {
+        var g = trGeo(t), b = L.latLngBounds([]);
+        if (!g) return null;
+        (g.puntos || []).forEach(function (p) { b.extend(p); });
+        (g.lineas || []).concat(g.areas || []).forEach(function (l) { l.forEach(function (p) { b.extend(p); }); });
+        return b.isValid() ? b : null;
+    }
+    function pintarTramos() {
+        trCapa.clearLayers();
+        if (!trOn) { map.removeLayer(trCapa); return; }
+        trCapa.addTo(map);
+        trLista.forEach(function (t) {
+            var g = trGeo(t);
+            if (!g) return;
+            var aprox = !!g.auto, tip = '🚶 ' + (t.tramo || 'Tramo') + (aprox ? ' (aproximado)' : '');
+            var est = { color: COLOR_TR, weight: 6, opacity: .85, dashArray: aprox ? '8 8' : null, bubblingMouseEvents: false };
+            var al = function (capa) { capa.bindTooltip(esc(tip), { sticky: true }).on('click', function (e) { L.DomEvent.stop(e); verTramo(t.id, true); }).addTo(trCapa); };
+            (g.lineas || []).forEach(function (l) { al(L.polyline(l, est)); });
+            (g.areas || []).forEach(function (a) { al(L.polygon(a, L.extend({}, est, { weight: 4, fillColor: COLOR_TR, fillOpacity: .15 }))); });
+            (g.puntos || []).forEach(function (p) { al(L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: COLOR_TR, fillOpacity: 1, bubblingMouseEvents: false })); });
+        });
+    }
+    function subirGeoTramo(id) {
+        var T = window.TramosRevisar, x = trPend[id];
+        if (!T || !x) return Promise.resolve(false);
+        return T.guardarGeo(id, x.geo).then(function (r) {
+            if (!r.ok) return false;
+            var t = trDe(id);
+            if (t) t.geo = x.geo;
+            delete trPend[id];
+            guardar('tramos_geo_pend', trPend); guardar('tramos_mapa', trLista);
+            return true;
+        }, function () { return false; });
+    }
+    function sincronizarTramos(id) {
+        var T = window.TramosRevisar;
+        if (!T) return Promise.resolve(null);
+        trSync = true;
+        return Object.keys(trPend).reduce(function (pr, k) { return pr.then(function () { return subirGeoTramo(k); }); }, Promise.resolve())
+            .then(function () { return T.leer(id); })
+            .then(function (r) {
+                if (r && r.ok) { trLista = r.tramos; guardar('tramos_mapa', trLista); pintarTramos(); pintarChips(); }
+                return r;
+            }, function () { return null; });
+    }
+    window.addEventListener('tramos-lista', function () { if (!trSync && !new URLSearchParams(location.search).get('tramo')) sincronizarTramos(); });
+    function alternarTramos(si) {
+        trOn = si == null ? !trOn : si;
+        guardar('rapido_tramos', trOn);
+        pintarTramos(); pintarChips();
+        if (trOn && !trLista.length) toast('No hay tramos pendientes. Se anotan en 🧹 Aseo › 🚶 Tramos a revisar.');
+    }
+    function fichaTramo(t) {
+        var g = trGeo(t), c = trCentro(t), o = origen(), T = window.TramosRevisar;
+        var dato = function (et, v) { return v ? '<div class="dato"><span class="et">' + et + '</span><b>' + esc(v) + '</b></div>' : ''; };
+        var zona = t.zona && T ? T.zona(t.zona).replace(/^zona/, 'Zona') : t.zona;
+        return '<div class="ficha-lote ficha-tramo" data-tramo="' + esc(t.id) + '">' +
+            '<div class="cab"><span class="titulo">🚶 Tramo a revisar</span></div>' +
+            '<div class="mr">' + esc([zona, T ? T.tipo(t.tipo) : '', t.fecha ? t.fecha.split('-').reverse().join('/') : '', t.estado === 'revisado' ? '✓ revisado' : 'pendiente'].filter(Boolean).join(' · ')) +
+                (trPend[t.id] ? ' · <b>dibujo solo en este equipo</b> por ahora (se sube con señal y sesión)' : '') + '</div>' +
+            '<div class="bloque"><span class="et">Tramo o sitio</span><div class="txt">' + esc(t.tramo || '(sin texto)') + '</div></div>' +
+            (!g ? '<div class="aviso-f">📍 Todavía no está en el mapa. Toque <b>🔎 Ubicar desde el texto</b> o dibújelo.</div>' :
+                g.auto ? '<div class="aviso-f">📍 Se ubicó solo desde el texto y puede quedar corrido: revíselo. Si está mal, dibújelo (lo dibujado reemplaza lo aproximado).</div>' : '') +
+            (c ? '<div class="datos">' + dato('Desde usted', o ? distTxt(o.distanceTo(c)) : 'sin GPS') + dato('Centro', coordTxt(c)) + '</div>' : '') +
+            '<div class="acciones">' +
+                (c ? '<a class="boton primario" data-tr-ir href="' + esc(urlRuta(o, c)) + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' : '') +
+                '<a class="boton ' + (c ? 'secundario' : 'primario ancho') + '" href="tramos.html?revisar=' + encodeURIComponent(t.id) + '" data-seccion="tramos">✅ Registrar revisión</a>' +
+                '<button type="button" class="boton secundario" data-tr-dibujar="linea">✏️ Dibujar recorrido</button>' +
+                '<button type="button" class="boton secundario" data-tr-dibujar="area">⬠ Dibujar zona</button>' +
+                '<button type="button" class="boton secundario" data-tr-dibujar="punto">📍 Marcar un punto</button>' +
+                '<button type="button" class="boton secundario" data-tr-ubicar>🔎 Ubicar desde el texto</button>' +
+                (g ? '<button type="button" class="boton secundario ancho" data-tr-borrar>🗑 Borrar lo dibujado</button>' : '') +
+            '</div></div>';
+    }
+    function verTramo(id, sinMover) {
+        var t = trDe(id);
+        if (!t) return;
+        abrirPanel(fichaTramo(t), trCentro(t) || map.getCenter(), sinMover);
+    }
+    function refrescarFichaTramo() { var f = document.querySelector('.ficha-tramo[data-tramo]'); if (f) verTramo(f.dataset.tramo, true); }
+    function encuadrarTramo(t) { var b = trCaja(t); if (b) map.fitBounds(b.pad(0.25), { maxZoom: 18 }); }
+    function guardarGeoTramo(id, geo, msg) {
+        var T = window.TramosRevisar;
+        trPend[id] = { geo: T ? T.limpia(geo) : geo, hora: Date.now() };
+        guardar('tramos_geo_pend', trPend);
+        pintarTramos();
+        refrescarFichaTramo();
+        subirGeoTramo(id).then(function (ok) {
+            pintarTramos(); refrescarFichaTramo();
+            toast(msg + (ok ? '' : ' Quedó en este equipo: se sube cuando haya señal y sesión.'));
+        });
+    }
+    // Ubica el tramo desde su texto: primero los cruces («calle 50 entre carreras 65 y 63A»), si no, el nombre del sitio
+    function ubicarTramo(t) {
+        var T = window.TramosRevisar;
+        if (!T) return toast('Todavía se está cargando el mapa: intente de nuevo en un momento.');
+        var cajas = ordenCuad.map(function (k) { return L.latLngBounds(IDX.cuadrillas[k].b); });
+        var zona = cajas.reduce(function (z, b) { return z.extend(b); }, L.latLngBounds(cajas[0].getSouthWest(), cajas[0].getNorthEast())).pad(0.1);
+        var caja = [zona.getSouth(), zona.getWest(), zona.getNorth(), zona.getEast()];
+        var enLotes = function (ll) { return cajas.some(function (b) { return b.contains([ll.lat, ll.lng]); }); };
+        var grupos = T.cruces(t.tramo), geo = { puntos: [], lineas: [], areas: [], auto: true }, sinUbicar = [], hallados = [];
+        toast('Ubicando «' + t.tramo + '»…');
+        var cadena = grupos.reduce(function (pr, g, gi) {
+            return pr.then(function () {
+                return g.dirs.reduce(function (p2, dir) {
+                    return p2.then(function () {
+                        var d = window.leerDireccion(dir);
+                        if (!d || d.incompleta) { sinUbicar.push(dir); return; }
+                        return window.ubicarDireccion(d, caja, enLotes).then(function (c) { if (c) hallados.push({ p: [c.lat, c.lng], dir: dir, grupo: gi }); else sinUbicar.push(dir); }, function () { sinUbicar.push(dir); });
+                    });
+                }, Promise.resolve());
+            });
+        }, Promise.resolve());
+        cadena.then(function () {
+            // El mismo cruce existe en Bello o Itagüí: se quitan los que quedan lejos del resto del tramo
+            var f = T.lejanos(hallados, 3000, function (p) { return enLotes(L.latLng(p[0], p[1])); });
+            sinUbicar = sinUbicar.concat(f.quitados);
+            grupos.forEach(function (g, gi) {
+                var pts = f.puntos.filter(function (x) { return x.grupo === gi; }).map(function (x) { return x.p; });
+                if (pts.length > 1) geo.lineas.push(pts); else if (pts.length) geo.puntos.push(pts[0]);
+            });
+            if (!T.vacia(geo)) return 'cruces';
+            var lugar = T.lugar(t.tramo);
+            if (!lugar) return null;
+            var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&countrycodes=co&bounded=1&viewbox=' +
+                caja[1] + ',' + caja[2] + ',' + caja[3] + ',' + caja[0] + '&q=' + encodeURIComponent(lugar);
+            return fetch(url).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) {
+                var x = j && j[0];
+                if (!x) return null;
+                // Un sitio grande (estadio, parque) trae su recuadro: se marca como zona aproximada
+                var bb = (x.boundingbox || []).map(Number);
+                if (bb.length === 4 && (bb[1] - bb[0]) > 0.0008 && (bb[1] - bb[0]) < 0.02 && (bb[3] - bb[2]) < 0.02)
+                    geo.areas.push([[bb[0], bb[2]], [bb[0], bb[3]], [bb[1], bb[3]], [bb[1], bb[2]]]);
+                else geo.puntos.push([+x.lat, +x.lon]);
+                return 'sitio';
+            }, function () { return null; });
+        }).then(function (como) {
+            if (!como) {
+                verTramo(t.id, true);
+                return toast('No se pudo ubicar «' + t.tramo + '» solo. Busque el sitio en el mapa y dibújelo con ✏️ o ⬠.');
+            }
+            if (!trOn) alternarTramos(true);
+            guardarGeoTramo(t.id, geo, como === 'cruces' ? 'Tramo ubicado por sus cruces' + (sinUbicar.length ? ' (no se encontró: ' + sinUbicar.join(', ') + ')' : '') + '. Revíselo y, si está corrido, dibújelo.'
+                : 'Sitio ubicado por su nombre en OpenStreetMap. Revíselo y, si está corrido, dibújelo.');
+            encuadrarTramo(t);
+            verTramo(t.id, true);
+        });
+    }
+    // Dibujo: cada toque del mapa pone un punto; la barra de abajo dice cuántos van y deja deshacer, terminar o cancelar
+    var trBarra = document.createElement('div');
+    trBarra.className = 'tr-barra'; trBarra.hidden = true;
+    trBarra.setAttribute('role', 'status');
+    document.body.appendChild(trBarra);
+    function pintarBarraTramo() {
+        if (!trDibujo) { trBarra.hidden = true; return; }
+        var n = trDibujo.pts.length, min = trDibujo.forma === 'area' ? 3 : 2;
+        trBarra.innerHTML = '<span>' + (trDibujo.forma === 'area' ? '⬠ Toque las esquinas de la zona' : '✏️ Toque el mapa por donde va el recorrido') + ' · <b>' + n + '</b> ' + (n === 1 ? 'punto' : 'puntos') + '</span>' +
+            '<div class="tr-barra-bot"><button type="button" class="boton secundario" data-tr-fin="deshacer"' + (n ? '' : ' disabled') + '>↶ Deshacer</button>' +
+            '<button type="button" class="boton secundario" data-tr-fin="cancelar">✕ Cancelar</button>' +
+            '<button type="button" class="boton primario" data-tr-fin="listo"' + (n >= min ? '' : ' disabled') + '>✓ Listo</button></div>';
+        trBarra.hidden = false;
+    }
+    function pintarDibujoTramo() {
+        if (trDibujo.capa) map.removeLayer(trDibujo.capa);
+        var est = { color: '#f97316', weight: 5, dashArray: '6 6', interactive: false };
+        trDibujo.capa = L.layerGroup([trDibujo.forma === 'area' && trDibujo.pts.length > 2 ? L.polygon(trDibujo.pts, L.extend({ fillOpacity: .15 }, est)) : L.polyline(trDibujo.pts, est)]
+            .concat(trDibujo.pts.map(function (p) { return L.circleMarker(p, { radius: 5, color: '#fff', weight: 2, fillColor: '#f97316', fillOpacity: 1, interactive: false }); }))).addTo(map);
+        pintarBarraTramo();
+    }
+    function empezarDibujoTramo(id, forma) {
+        if (trDibujo) terminarDibujoTramo(false);
+        trDibujo = { id: id, forma: forma, pts: [], capa: null };
+        cerrarFicha(); map.closePopup();
+        if (movil.matches && !plegada) plegarBarra(true);
+        map.getContainer().style.cursor = 'crosshair';
+        if (forma === 'punto') { trBarra.innerHTML = '<span>📍 Toque el mapa donde queda el sitio</span><div class="tr-barra-bot"><button type="button" class="boton secundario" data-tr-fin="cancelar">✕ Cancelar</button></div>'; trBarra.hidden = false; }
+        else pintarDibujoTramo();
+    }
+    function puntoDibujoTramo(ll) {
+        trDibujo.pts.push([ll.lat, ll.lng]);
+        if (trDibujo.forma === 'punto') return terminarDibujoTramo(true);
+        pintarDibujoTramo();
+    }
+    function terminarDibujoTramo(guardarlo) {
+        var d = trDibujo;
+        trDibujo = null;
+        if (d.capa) map.removeLayer(d.capa);
+        map.getContainer().style.cursor = '';
+        trBarra.hidden = true;
+        var t = trDe(d.id);
+        if (!guardarlo || !t) { if (t) verTramo(t.id, true); return; }
+        // Lo dibujado se suma a lo que ya se dibujó a mano; lo ubicado solo (aproximado) se reemplaza
+        var g = trGeo(t), geo = g && !g.auto ? JSON.parse(JSON.stringify(g)) : { puntos: [], lineas: [], areas: [] };
+        delete geo.auto;
+        if (d.forma === 'punto') geo.puntos.push(d.pts[0]);
+        else (d.forma === 'area' ? geo.areas : geo.lineas).push(d.pts);
+        if (!trOn) alternarTramos(true);
+        guardarGeoTramo(t.id, geo, d.forma === 'punto' ? 'Punto guardado en el tramo.' : d.forma === 'area' ? 'Zona guardada en el tramo.' : 'Recorrido guardado en el tramo.');
+        verTramo(t.id, true);
+    }
+    trBarra.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-tr-fin]');
+        if (!b || !trDibujo) return;
+        if (b.dataset.trFin === 'deshacer') { trDibujo.pts.pop(); return pintarDibujoTramo(); }
+        terminarDibujoTramo(b.dataset.trFin === 'listo');
+    });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && trDibujo) terminarDibujoTramo(false); });
+    // Fase de captura: Leaflet frena los clics dentro de su ventana antes de que lleguen al documento
+    document.addEventListener('click', function (ev) {
+        var b = ev.target.closest && ev.target.closest('[data-tr-ir], [data-tr-dibujar], [data-tr-ubicar], [data-tr-borrar]');
+        if (!b) return;
+        var raiz = b.closest('[data-tramo]'), t = raiz && trDe(raiz.dataset.tramo);
+        if (!t) return;
+        if (b.hasAttribute('data-tr-ir')) { var c = trCentro(t); if (c) b.href = urlRuta(origen(), c); return; }   // sale de la ubicación de ese momento
+        ev.preventDefault();
+        if (b.dataset.trDibujar) return empezarDibujoTramo(t.id, b.dataset.trDibujar);
+        if (b.hasAttribute('data-tr-ubicar')) { cerrarFicha(); map.closePopup(); return ubicarTramo(t); }
+        if (b.hasAttribute('data-tr-borrar')) {
+            if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Toque otra vez para borrar'; return; }
+            guardarGeoTramo(t.id, null, 'Se borró lo dibujado del tramo.');
+        }
+    }, true);
+    // ?tramo=<id> (desde tramos.html): prende la capa, trae el tramo y lo muestra o lo ubica
+    function abrirTramoUrl(id) {
+        if (!trOn) { trOn = true; guardar('rapido_tramos', true); pintarTramos(); }
+        if (!window.TramosRevisar) return window.addEventListener('tramos-lista', function () { abrirTramoUrl(id); }, { once: true });
+        sincronizarTramos(id).then(function (r) {
+            pintarChips();
+            var t = trDe(id);
+            if (!t) return toast(r && r.ok ? 'Ese tramo ya no está (lo quitaron de la lista).' : 'Para ver el tramo hay que tener la sesión abierta en este equipo y señal. Entre a 🚶 Tramos a revisar y vuelva a abrirlo.');
+            if (trGeo(t)) { encuadrarTramo(t); verTramo(t.id, true); }
+            else ubicarTramo(t);
+        });
+    }
+
     // ---------- Inicio ----------
     // mapa_rapido.html?lote=532,371  ·  ?mr=Z2CC0308  ·  ?c=2,7 (cuadrillas)  ·  ?q=dirección o lo que se escribe en el buscador
     // Desde la pre-ruta: ?lote=532,371,363&hechos=371&cerrados=363 (los demás quedan como pendientes)
@@ -3259,7 +3517,7 @@
     plegarBarra(movil.matches || plegada); // en el celular la hoja arranca cerrada
     // Al abrir no se encuadran todas las cuadrillas guardadas (alejaba el mapa a todo el valle); solo si vienen en el enlace (?c=)
     // o si se prendió «🔭 Ver todo al abrir». Un enlace que ya dice qué mostrar (lote, punto, búsqueda, guía) manda sobre eso
-    var conDestino = ['lote', 'mr', 'puntos', 'll', 'q', 'guia'].some(function (k) { return q.get(k); });
+    var conDestino = ['lote', 'mr', 'puntos', 'll', 'q', 'guia', 'tramo'].some(function (k) { return q.get(k); });
     // Se encuadra cuando la barra y la hoja ya se acomodaron: antes, el mapa aún no tiene su tamaño final y queda corrido
     mostrarCuadrillas(false);
     if ((!!q.get('c') || encuadrarAlAbrir) && !conDestino) setTimeout(function () { map.invalidateSize(); mostrarCuadrillas(true); }, 150);
@@ -3291,6 +3549,9 @@
     });
     // ⭐ Especiales prendidos la última vez (y solo si sigue habiendo programación con especiales)
     if (espOn && especiales().length) { pintarEspeciales(); sincronizarEsp(); ubicarEspeciales(); }
+    // 🚶 Tramos prendidos la última vez (lo guardado en el equipo; se pone al día con la base) o el del enlace (?tramo=)
+    pintarTramos();
+    if (q.get('tramo')) abrirTramoUrl(q.get('tramo'));
     // ?puntos=…: las direcciones de un mensaje, numeradas (solas o junto con ?lote=)
     if (q.get('puntos') && pintarPuntosUrl(q.get('puntos')) && !q.get('lote') && !q.get('mr')) map.fitBounds(cajaPuntosUrl().pad(0.3), { maxZoom: 18 });
     // ?ll=6.2751,-75.5737: ubica el lote que contiene el punto

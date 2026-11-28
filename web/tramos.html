@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#167a55">
+    <link rel="icon" type="image/png" href="icons/icono-192.png">
+    <link rel="apple-touch-icon" href="icons/icono-192.png">
+    <title>Tramos a revisar</title>
+</head>
+<body>
+<header>
+    <div class="marca">
+        <span class="logo" aria-hidden="true">🚶</span>
+        <div class="nombre"><h1>Tramos a revisar</h1><div class="lema">Aseo · tramos y sitios de los recorridos: ubicarlos en el mapa y armar el mensaje para el grupo</div></div>
+    </div>
+    <!-- Un desplegable por servicio: Zonas verdes, General (sirve a todos) y LV y RyT. El mapa completo está en "Más" -->
+    <nav class="nav-app" aria-label="Secciones">
+        <details class="nav-menu">
+            <summary>🌿 <span>Zonas verdes</span></summary>
+            <div class="nav-menu-lista">
+                <a href="subsanaciones.html" title="Visitas a los lotes, novedades y pre-rutas">📋 Subsanaciones</a>
+                <a href="mapa_rapido.html" title="Mapa principal de lotes, rutas y visitas">🗺️ Mapa</a>
+                <a href="pqr.html" title="Leer una queja y armar la respuesta">📝 PQR</a>
+                <a href="radicar.html" title="Dejar lista una PQR para radicarla en el formulario de EMVARIAS">🏛️ Radicar PQR</a>
+                <a href="subsanaciones.html#auditar" title="Subir el ZIP de fotos de una cuadrilla y que el motor del PC haga la auditoría">🔍 Auditar ZIP</a>
+                <a href="cruce.html" title="Lo programado por quincena y día contra lo que las cuadrillas reportaron hecho: dónde va cada una">📊 Cruce programado / realizado</a>
+                <a href="optimizar.html" title="La programación del mes contra una armada por sectores: lotes cercanos el mismo día y quincenales a 14 días">🛣️ Programación por cercanía</a>
+                <a href="descuentos.html" title="Documento de descuento de área (cerramiento, predio privado, obra…) con el área dibujada en el mapa">💸 Descuentos</a>
+                <a href="contrato.html?doc=GUIA-CAMPO" id="nav-guia" hidden title="Qué revisar en campo del corte de césped, con ejemplos y lo que dice el contrato">🧭 Guía de campo</a>
+                <a href="requerimiento.html" id="nav-req" hidden title="Requerimientos de interventoría al contratista, en PDF para enviar por correo">📨 Requerimientos</a>
+                <a href="espartillos.html" title="Los espartillos por zona y comuna, con lo programado y ejecutado en el mes">🌾 Espartillos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>📂 <span>General</span></summary>
+            <div class="nav-menu-lista">
+                <a href="pendientes.html" title="Lo que queda por hacer">📌 Pendientes</a>
+                <a href="informe.html" title="Reporte diario de actividades">🗒️ Informe</a>
+                <a href="contrato.html" id="nav-contrato" hidden title="Contratos, convenios y mapas mentales">📜 Contrato</a>
+                <a href="cronogramas.html" title="Recorridos y frecuencias por zona, con su guía en el mapa">🗓️ Cronogramas</a>
+                <a href="programados.html" title="Mensajes de WhatsApp que salen solos a la hora elegida">⏰ Envíos programados</a>
+                <a href="preguntar.html" title="Preguntas sobre el mapa, las revisiones, las visitas y el contrato; las responde Claude desde el PC">🤖 Pregúntale a Claude</a>
+                <a href="instrumento.html" title="Formularios de Google de los instrumentos (plan de choque y domingos), ya llenos para revisar y enviar">🧾 Instrumentos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>🚛 <span>LV y RyT</span></summary>
+            <div class="nav-menu-lista">
+                <a href="horas.html" title="Validar las horas extras con la hora real y los horarios">⏱️ Horas extras</a>
+                <a href="horarios.html" title="Horario de salida de cada ruta de recolección">🕒 Horarios de rutas</a>
+                <a href="revision.html" title="Checklist de LV, RyT y plan de choque, por ruta y por operario">✅ Revisión</a>
+                <a href="despacho.html" title="Reporte de asignación, retrasos, volquetas, motocarros y Stand By">🚦 Despacho</a>
+            </div>
+        </details>
+    </nav>
+    <details class="menu-mas">
+        <summary aria-label="Más opciones">⋯ <span class="largo">Más</span></summary>
+        <div class="menu-lista">
+            <button type="button" class="item-menu" id="btn-recargar">↻ Actualizar</button>
+            <hr>
+            <a class="item-menu" href="index.html" title="Mapa con todas las capas">🗺️ Mapa completo</a>
+            <a class="item-menu" id="menu-usuarios" href="usuarios.html" hidden>👥 Usuarios</a>
+            <a class="item-menu" id="menu-whatsapp" href="whatsapp.html" hidden>💬 WhatsApp</a>
+            <button type="button" class="item-menu" id="btn-salir" hidden>⎋ Salir</button>
+        </div>
+    </details>
+</header>
+<main class="tr">
+    <div id="estado" class="tr-estado" role="status">Cargando…</div>
+    <div id="aviso"></div>
+    <section class="panel tr-panel" id="tr-datos" hidden>
+        <div class="tr-cab">
+            <h2>🚶 Tramos a revisar</h2>
+            <button type="button" class="primario" id="tr-nuevo">➕ Nuevo tramo</button>
+        </div>
+        <p class="sub">Anote el tramo como se lo pasaron («calle 50 entre carreras 65 y 63A», «alrededores de La Macarena», «la pista de patinaje»).
+            Con <b>🗺️ Ver en el mapa</b> se ubica solo y ahí se corrige o se dibuja. Al terminar el recorrido, <b>✅ Revisar</b> arma el mensaje para el grupo.</p>
+        <div id="tr-cuenta" class="tr-cuenta"></div>
+        <div class="tr-filtros">
+            <label>Ver <select id="tr-ver">
+                <option value="pendientes">Pendientes</option>
+                <option value="revisados">Revisados</option>
+                <option value="todos">Todos</option>
+                <option value="sinubicar">Solo los que faltan por ubicar</option>
+            </select></label>
+            <label class="tr-buscar">Buscar <input type="search" id="tr-texto" placeholder="Calle, sitio, zona, compañero…" autocomplete="off"></label>
+        </div>
+        <div id="tr-cuantos" class="tr-cuantos" role="status" aria-live="polite"></div>
+        <div id="tr-lista" class="tr-lista"></div>
+    </section>
+    <p class="nota-privada">Los tramos quedan en la base y los ve todo el equipo, en el computador y en el celular. Sin señal quedan en este equipo y se suben solos al volver.</p>
+</main>
+
+<dialog id="dlg-tramo">
+    <div class="cuerpo">
+        <h2 id="tr-form-titulo">➕ Nuevo tramo</h2>
+        <p class="sub">Escriba el tramo como se lo pasaron. Las calles con «entre», «con» o «desde … hasta» se ubican solas en el mapa; un sitio (La Macarena, el estadio) se busca por su nombre.</p>
+        <div class="tr-form">
+            <label>Fecha <input type="date" id="tr-fecha"></label>
+            <label>Zona <input type="text" id="tr-zona" list="tr-zonas" placeholder="Zona 4" maxlength="40" autocomplete="off"></label>
+            <label>Tipo <select id="tr-tipo"></select></label>
+            <label class="tr-ancho">Tramo o sitio <textarea id="tr-tramo" maxlength="600" rows="3" placeholder="calle 50 entre carreras 65 y 63A · alrededores de La Macarena"></textarea></label>
+        </div>
+        <datalist id="tr-zonas"></datalist>
+        <div class="pie">
+            <button type="button" class="secundario" id="tr-form-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="tr-form-guardar">Guardar</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="dlg-revisar">
+    <div class="cuerpo">
+        <h2>✅ Revisión del tramo</h2>
+        <p class="sub" id="rv-tramo"></p>
+        <fieldset>
+            <legend>¿Qué se encontró?</legend>
+            <div class="tr-casillas" id="rv-hallazgos"></div>
+        </fieldset>
+        <div class="tr-form">
+            <label>Compañero <input type="text" id="rv-companero" list="rv-companeros" maxlength="80" placeholder="Cesar Rua" autocomplete="off"></label>
+            <label>Etiquetar al final <input type="text" id="rv-menciones" maxlength="300" placeholder="@Viviana Calle, @Diego Diaz" autocomplete="off"></label>
+            <label class="tr-check tr-ancho"><input type="checkbox" id="rv-admin"> Se notificó al administrador por interno</label>
+            <label class="tr-ancho">Nota (opcional, va como otro párrafo) <textarea id="rv-nota" maxlength="1000" rows="2" placeholder="Queda pendiente un punto frente a la carrera 64…"></textarea></label>
+        </div>
+        <datalist id="rv-companeros"></datalist>
+        <div class="tr-msg-cab">
+            <b>Mensaje para el grupo</b>
+            <button type="button" class="secundario tr-pequeno" id="rv-rearmar" hidden title="Deshacer lo escrito a mano y armarlo otra vez con las casillas">↺ Volver a armar</button>
+        </div>
+        <textarea id="rv-mensaje" class="tr-mensaje" rows="7" maxlength="3000" aria-label="Mensaje para el grupo"></textarea>
+        <p class="tr-ayuda" id="rv-ayuda">Se arma solo con lo que marque; puede corregirlo a mano antes de copiarlo.</p>
+        <div class="pie">
+            <button type="button" class="secundario" id="rv-cerrar">Cerrar</button>
+            <button type="button" class="secundario" id="rv-copiar">📋 Copiar</button>
+            <a class="boton wa" id="rv-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+            <button type="button" class="primario" id="rv-guardar">✓ Guardar como revisado</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="dlg-confirmar">
+    <div class="cuerpo">
+        <h2 id="conf-titulo"></h2>
+        <p id="conf-texto"></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="conf-no">Cancelar</button>
+            <button type="button" class="peligro-fuerte" id="conf-si"></button>
+        </div>
+    </div>
+</dialog>
+<div class="toast" id="toast"></div>
+<script type="module" src="/src/tramos/main.js"></script>
+</body>
+</html>

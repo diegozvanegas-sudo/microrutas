@@ -36,6 +36,7 @@ export var SECCIONES = [
     { clave: 'horarios', nombre: '🕒 Horarios de rutas', grupo: 'LV y RyT', pagina: 'horarios.html' },
     { clave: 'revision', nombre: '✅ Revisión', grupo: 'LV y RyT', pagina: 'revision.html' },
     { clave: 'despacho', nombre: '🚦 Despacho', grupo: 'LV y RyT', pagina: 'despacho.html' },
+    { clave: 'tramos', nombre: '🚶 Tramos a revisar', grupo: 'Aseo', pagina: 'tramos.html' },
     { clave: 'buscar', nombre: '🔎 Buscar en todo', grupo: 'Menú Más', pagina: 'buscar.html' },
     { clave: 'pdf', nombre: '📎 Unir y comprimir PDF', grupo: 'Crear archivos', pagina: 'pdf.html' },
     { clave: 'hallazgos', nombre: '📋 Posibles hallazgos', grupo: 'Menú Más', herramienta: true, dentro: 'subsanaciones' },
@@ -51,7 +52,7 @@ export var SECCIONES = [
     { clave: 'whatsapp', nombre: '💬 WhatsApp (programar envíos y bot)', grupo: 'Servicios', servicio: true },
     { clave: 'drive', nombre: '☁️ Google Drive (subir PDF y enlaces)', grupo: 'Servicios', servicio: true }
 ];
-export var GRUPOS = ['Zonas verdes', 'General', 'LV y RyT', 'Crear archivos', 'Menú Más', 'Servicios'];
+export var GRUPOS = ['Zonas verdes', 'General', 'LV y RyT', 'Aseo', 'Crear archivos', 'Menú Más', 'Servicios'];
 
 var porClave = {};
 SECCIONES.forEach(function (s) { porClave[s.clave] = s; });

@@ -52,4 +52,5 @@ Toda pantalla, ventana (`<dialog>`) o herramienta nueva o cambiada cumple esto a
 - El repositorio es público: nada del contrato, convenios ni datos privados en el código (van en `datos/contrato/`, fuera de git, y se cargan a Supabase).
 - Migraciones de Supabase una por una y con confirmación (`db:esquema` falla en producción).
 - Cambios del mapa solo en `web/mapa_rapido.html`; `index.html` solo si lo piden.
+- Menú **🧹 Aseo** (recorridos de la interventoría de aseo): se agrega a todas las páginas desde `src/encabezado.js` (lista `ASEO`), no en cada `.html`. Su primera sección es 🚶 Tramos a revisar (`tramos.html`, `src/tramos/`, tabla `tramos_revisar` 0034); el dibujo del tramo se hace en el Mapa rápido (`?tramo=<id>`).
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.

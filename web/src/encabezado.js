@@ -59,6 +59,19 @@ function salirAparte() {
     var antes = salir.previousElementSibling;
     if (antes && antes.tagName !== 'HR') salir.insertAdjacentHTML('beforebegin', '<hr>');
 }
+// Pestaña 🧹 Aseo (recorridos de la Interventoría del Área de Servicio de Aseo), igual en todas las secciones: va después de
+// LV y RyT y antes de 🧰 Crear archivos. Se agrega aquí y no en cada página, así una página nueva de Aseo sale en todas
+var ASEO = [
+    ['tramos.html', '🚶 Tramos a revisar', 'Tramos y sitios para revisar en los recorridos: ubicarlos en el mapa y armar el mensaje para el grupo']
+];
+function agregarAseo() {
+    var nav = document.querySelector('.nav-app');
+    if (!nav || document.getElementById('nav-aseo')) return;
+    var aqui = (location.pathname.split('/').pop() || '').toLowerCase();
+    nav.insertAdjacentHTML('beforeend', '<details class="nav-menu" id="nav-aseo"><summary>🧹 <span>Aseo</span></summary><div class="nav-menu-lista">' +
+        ASEO.map(function (h) { return '<a href="' + h[0] + '" title="' + h[2] + '"' + (h[0] === aqui ? ' aria-current="page"' : '') + '>' + h[1] + '</a>'; }).join('') +
+        '</div></details>');
+}
 function agregarCrear() {
     var nav = document.querySelector('.nav-app');
     if (!nav || document.getElementById('nav-crear')) return;
@@ -77,6 +90,7 @@ function agregarCrear() {
 }
 
 export function iniciarEncabezado() {
+    agregarAseo();
     agregarCrear();
     agregarHerramientas();
     agregarPaginas();
