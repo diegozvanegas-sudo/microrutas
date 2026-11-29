@@ -182,6 +182,19 @@ export function geoLimpia(g) {
     if (g.auto) o.auto = true;
     return geoVacia(o) ? null : o;
 }
+// Esquinas de una zona en orden, dándole la vuelta (por el ángulo desde su centro): así el borde no se cruza aunque
+// se hayan tocado en desorden. [[lat, lon], …] → la misma lista ordenada (no cambia la original)
+export function ordenarEsquinas(pts) {
+    if (!Array.isArray(pts) || pts.length < 4) return (pts || []).slice();
+    var la = 0, lo = 0;
+    pts.forEach(function (p) { la += p[0]; lo += p[1]; });
+    la /= pts.length; lo /= pts.length;
+    var k = Math.cos(la * Math.PI / 180);
+    return pts.slice().sort(function (a, b) {
+        return Math.atan2(a[0] - la, (a[1] - lo) * k) - Math.atan2(b[0] - la, (b[1] - lo) * k);
+    });
+}
+
 // Punto medio de todo lo dibujado (para 🧭 Cómo llegar y para centrar): [lat, lon] o null
 export function centroGeo(g) {
     var ps = [];

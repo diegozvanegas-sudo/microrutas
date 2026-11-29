@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mensajeTramo, saludo, textoZona, crucesDelTexto, lugarDelTexto, quitarLejanos, geoLimpia, geoVacia, centroGeo, normalTramo, deFilaTramo,
+import { mensajeTramo, saludo, textoZona, crucesDelTexto, lugarDelTexto, quitarLejanos, ordenarEsquinas, geoLimpia, geoVacia, centroGeo, normalTramo, deFilaTramo,
     aFilaTramo, mezclarTramos, cuentaTramos, nuevoIdTramo, nombreTipo } from '../src/tramos/tramos.js';
 
 test('tramos: saludo por la hora y zona escrita de varias formas', () => {
@@ -148,4 +148,17 @@ test('tramos: sin nada marcado el mensaje no dice «sin novedades»', () => {
     var m = mensajeTramo({ zona: '4', tramo: 'x', hallazgos: [] }, 15);
     assert.equal(m.split('\n').length, 1);
     assert.doesNotMatch(m, /novedades|evidencian/);
+});
+
+test('tramos: las esquinas de la zona se ordenan para que el borde no se cruce', () => {
+    // Tocadas en desorden (como el dibujo del estadio): arriba-izq, abajo-der, arriba-der, abajo-izq
+    var desorden = [[6.260, -75.592], [6.253, -75.585], [6.259, -75.585], [6.254, -75.592]];
+    var o = ordenarEsquinas(desorden);
+    assert.equal(o.length, 4);
+    // Cada lado une esquinas vecinas: ningún lado es una diagonal (las diagonales miden más que los lados)
+    var d = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    var lados = o.map(function (p, i) { return d(p, o[(i + 1) % 4]); });
+    assert.ok(Math.max.apply(null, lados) < d([6.260, -75.592], [6.253, -75.585]) - 1e-9);
+    assert.deepEqual(desorden[0], [6.260, -75.592]);   // la original no cambia
+    assert.deepEqual(ordenarEsquinas([[1, 1], [2, 2], [3, 1]]), [[1, 1], [2, 2], [3, 1]]);   // un triángulo nunca se cruza
 });

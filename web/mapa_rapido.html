@@ -3279,7 +3279,8 @@
             var est = { color: COLOR_TR, weight: 6, opacity: .85, dashArray: aprox ? '8 8' : null, bubblingMouseEvents: false };
             var al = function (capa) { capa.bindTooltip(esc(tip), { sticky: true }).on('click', function (e) { L.DomEvent.stop(e); verTramo(t.id, true); }).addTo(trCapa); };
             (g.lineas || []).forEach(function (l) { al(L.polyline(l, est)); });
-            (g.areas || []).forEach(function (a) { al(L.polygon(a, L.extend({}, est, { weight: 4, fillColor: COLOR_TR, fillOpacity: .15 }))); });
+            // Zona = perímetro: las revisiones se hacen por fuera, así que solo se pinta el borde (esquinas en orden, sin cruzarse)
+            (g.areas || []).forEach(function (a) { al(L.polygon(window.TramosRevisar ? window.TramosRevisar.ordenar(a) : a, L.extend({}, est, { weight: 5, fill: false }))); });
             (g.puntos || []).forEach(function (p) { al(L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: COLOR_TR, fillOpacity: 1, bubblingMouseEvents: false })); });
         });
     }
@@ -3324,12 +3325,13 @@
             '<div class="bloque"><span class="et">Tramo o sitio</span><div class="txt">' + esc(t.tramo || '(sin texto)') + '</div></div>' +
             (!g ? '<div class="aviso-f">📍 Todavía no está en el mapa. Toque <b>🔎 Ubicar desde el texto</b> o dibújelo.</div>' :
                 g.auto ? '<div class="aviso-f">📍 Se ubicó solo desde el texto y puede quedar corrido: revíselo. Si está mal, dibújelo (lo dibujado reemplaza lo aproximado).</div>' : '') +
+            ((g && g.areas && g.areas.length) ? '<div class="sub-f">⬠ Se revisa por fuera, por el perímetro marcado.</div>' : '') +
             (c ? '<div class="datos">' + dato('Desde usted', o ? distTxt(o.distanceTo(c)) : 'sin GPS') + dato('Centro', coordTxt(c)) + '</div>' : '') +
             '<div class="acciones">' +
                 (c ? '<a class="boton primario" data-tr-ir href="' + esc(urlRuta(o, c)) + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' : '') +
                 '<a class="boton ' + (c ? 'secundario' : 'primario ancho') + '" href="tramos.html?revisar=' + encodeURIComponent(t.id) + '" data-seccion="tramos">✅ Registrar revisión</a>' +
                 '<button type="button" class="boton secundario" data-tr-dibujar="linea">✏️ Dibujar recorrido</button>' +
-                '<button type="button" class="boton secundario" data-tr-dibujar="area">⬠ Dibujar zona</button>' +
+                '<button type="button" class="boton secundario" data-tr-dibujar="area" title="Las esquinas del sitio: se revisa por fuera, por el borde">⬠ Dibujar perímetro</button>' +
                 '<button type="button" class="boton secundario" data-tr-dibujar="punto">📍 Marcar un punto</button>' +
                 '<button type="button" class="boton secundario" data-tr-ubicar>🔎 Ubicar desde el texto</button>' +
                 (g ? '<button type="button" class="boton secundario ancho" data-tr-borrar>🗑 Borrar lo dibujado</button>' : '') +
@@ -3400,7 +3402,7 @@
         }).then(function (como) {
             if (!como) {
                 verTramo(t.id, true);
-                return toast('No se pudo ubicar «' + t.tramo + '» solo. Busque el sitio en el mapa y dibújelo con ✏️ o ⬠.');
+                return toast('No se pudo ubicar «' + t.tramo + '» solo. Busque el sitio en el mapa y dibuje el recorrido (✏️) o el perímetro (⬠).');
             }
             if (!trOn) alternarTramos(true);
             guardarGeoTramo(t.id, geo, como === 'cruces' ? 'Tramo ubicado por sus cruces' + (sinUbicar.length ? ' (no se encontró: ' + sinUbicar.join(', ') + ')' : '') + '. Revíselo y, si está corrido, dibújelo.'
@@ -3417,7 +3419,7 @@
     function pintarBarraTramo() {
         if (!trDibujo) { trBarra.hidden = true; return; }
         var n = trDibujo.pts.length, min = trDibujo.forma === 'area' ? 3 : 2;
-        trBarra.innerHTML = '<span>' + (trDibujo.forma === 'area' ? '⬠ Toque las esquinas de la zona' : '✏️ Toque el mapa por donde va el recorrido') + ' · <b>' + n + '</b> ' + (n === 1 ? 'punto' : 'puntos') + '</span>' +
+        trBarra.innerHTML = '<span>' + (trDibujo.forma === 'area' ? '⬠ Toque las esquinas alrededor del sitio (en cualquier orden)' : '✏️ Toque el mapa por donde va el recorrido') + ' · <b>' + n + '</b> ' + (n === 1 ? 'punto' : 'puntos') + '</span>' +
             '<div class="tr-barra-bot"><button type="button" class="boton secundario" data-tr-fin="deshacer"' + (n ? '' : ' disabled') + '>↶ Deshacer</button>' +
             '<button type="button" class="boton secundario" data-tr-fin="cancelar">✕ Cancelar</button>' +
             '<button type="button" class="boton primario" data-tr-fin="listo"' + (n >= min ? '' : ' disabled') + '>✓ Listo</button></div>';
@@ -3426,7 +3428,8 @@
     function pintarDibujoTramo() {
         if (trDibujo.capa) map.removeLayer(trDibujo.capa);
         var est = { color: '#f97316', weight: 5, dashArray: '6 6', interactive: false };
-        trDibujo.capa = L.layerGroup([trDibujo.forma === 'area' && trDibujo.pts.length > 2 ? L.polygon(trDibujo.pts, L.extend({ fillOpacity: .15 }, est)) : L.polyline(trDibujo.pts, est)]
+        var esq = trDibujo.forma === 'area' && window.TramosRevisar ? window.TramosRevisar.ordenar(trDibujo.pts) : trDibujo.pts;
+        trDibujo.capa = L.layerGroup([trDibujo.forma === 'area' && trDibujo.pts.length > 2 ? L.polygon(esq, L.extend({ fill: false }, est)) : L.polyline(trDibujo.pts, est)]
             .concat(trDibujo.pts.map(function (p) { return L.circleMarker(p, { radius: 5, color: '#fff', weight: 2, fillColor: '#f97316', fillOpacity: 1, interactive: false }); }))).addTo(map);
         pintarBarraTramo();
     }
@@ -3456,9 +3459,10 @@
         var g = trGeo(t), geo = g && !g.auto ? JSON.parse(JSON.stringify(g)) : { puntos: [], lineas: [], areas: [] };
         delete geo.auto;
         if (d.forma === 'punto') geo.puntos.push(d.pts[0]);
-        else (d.forma === 'area' ? geo.areas : geo.lineas).push(d.pts);
+        else if (d.forma === 'area') geo.areas.push(window.TramosRevisar ? window.TramosRevisar.ordenar(d.pts) : d.pts);
+        else geo.lineas.push(d.pts);
         if (!trOn) alternarTramos(true);
-        guardarGeoTramo(t.id, geo, d.forma === 'punto' ? 'Punto guardado en el tramo.' : d.forma === 'area' ? 'Zona guardada en el tramo.' : 'Recorrido guardado en el tramo.');
+        guardarGeoTramo(t.id, geo, d.forma === 'punto' ? 'Punto guardado en el tramo.' : d.forma === 'area' ? 'Perímetro guardado en el tramo: se revisa por fuera.' : 'Recorrido guardado en el tramo.');
         verTramo(t.id, true);
     }
     trBarra.addEventListener('click', function (ev) {
