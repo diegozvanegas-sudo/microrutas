@@ -159,5 +159,24 @@ export function hojaPqr(lista, nombres, zonas) {
     return { nombre: 'PQR', cab: CAB, anchos: ANCHOS, fondoCab: CAB.map(function () { return VERDE; }), filas: filas };
 }
 
+// 📋 Copiar filas para pegarlas en la hoja de Google Sheets que se lleva: { html, texto }. Con la letra de esa hoja
+// (Arial 10, negra), centrado, bordes y el texto largo cortado en el borde de la celda (no se monta sobre las vecinas).
+// Va con font-family y font-size por separado: Sheets no lee el atajo «font:». Solo los datos, sin encabezado; cada valor
+// en su columna. Propia de PQR: la de Subsanaciones (filasParaCopiar) sigue igual.
+var CELDA_SHEETS = 'font-family:Arial;font-size:10pt;color:#000000;text-align:center;vertical-align:middle;' +
+    'border:1px solid #000000;padding:2px 3px;overflow:hidden;white-space:nowrap;';
+function escHtml(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+export function filasPqrParaCopiar(h) {
+    var limpio = function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); };
+    var html = '<html><head><meta charset="utf-8"></head><body><google-sheets-html-origin><table cellspacing="0" cellpadding="0" dir="ltr" border="1" ' +
+        'style="table-layout:fixed;font-size:10pt;font-family:Arial;width:0px;border-collapse:collapse;border:none"><colgroup>' +
+        h.anchos.map(function (w) { return '<col width="' + (w * 7 + 5) + '">'; }).join('') + '</colgroup><tbody>' +
+        h.filas.map(function (f) {
+            return '<tr style="height:21px">' + f.v.map(function (v) { return '<td style="' + CELDA_SHEETS + '">' + escHtml(limpio(v)) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></google-sheets-html-origin></body></html>';
+    var texto = h.filas.map(function (f) { return f.v.map(limpio).join('\t'); }).join('\r\n');
+    return { html: html, texto: texto };
+}
+
 // Descarga pqr_aaaa-mm-dd.xlsx con la hoja recibida
 export function descargarPqr(hoja, dia) { return descargarHojas([hoja], 'pqr_' + dia + '.xlsx'); }

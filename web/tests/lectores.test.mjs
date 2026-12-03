@@ -424,3 +424,22 @@ test('PQR: filtro por fechas, del PQR o de respuesta', async () => {
     // Abierto: no tiene fecha de respuesta, queda fuera si se filtra por respuesta
     assert.equal(enFechas({ estado: 'abierto', fecha_pqr: '2026-12-01' }, 'respuesta', '2026-12-01', ''), false);
 });
+
+test('PQR: 📋 Copiar filas sale con la letra de la hoja de Google Sheets y cada dato en su columna', async () => {
+    const { hojaPqr, filasPqrParaCopiar } = await import('../src/pqr/excel.js');
+    const p = { id: 'a', usuario: 'u1', radicado: '445133', estado: 'respondido', fecha_pqr: '2026-11-27', creado: '2026-12-02T15:00:00Z',
+        queja: 'solicitando corte de césped\ten el parque', visita: { resultado: 'ejecutado', zona: '2', cuadrilla: '7', fechaCierre: '2026-12-03' } };
+    const h = hojaPqr([p], { u1: 'diegozvanegas' }, {});
+    const c = filasPqrParaCopiar(h);
+    assert.match(c.html, /font-family:Arial;font-size:10pt;color:#000000/);
+    assert.doesNotMatch(c.html, /font:11pt/);          // Sheets no lee el atajo «font:»
+    assert.match(c.html, /overflow:hidden;white-space:nowrap/);
+    assert.equal((c.html.match(/<td /g) || []).length, 11);
+    const cols = c.texto.split('\t');
+    assert.equal(cols.length, 11);                      // un tabulador entre columnas, ninguno dentro de un valor
+    assert.equal(cols[0], 'diegozvanegas');
+    assert.equal(cols[1], '445133');
+    assert.equal(cols[3], '2');
+    assert.equal(cols[4], '7');
+    assert.equal(cols[6], '03/12/2026');
+});

@@ -7,9 +7,9 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { leerPqr, hablaDeCobro, hablaDeBarrido, armarRespuestas, RESULTADOS, temasDeQueja, fechaLarga, fechaCorta, DESENLACES, desenlaceDe } from './plantillas.js';
 import { textoLlamado, PUNTOS } from './llamados.js';
-import { hojaPqr, descargarPqr, respondidoEl, enFechas } from './excel.js';
+import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
-import { htmlHoja, filasParaCopiar } from '../subsanaciones/excel.js';
+import { htmlHoja } from '../subsanaciones/excel.js';
 
 var CACHE = 'pqr_cache';
 var $ = function (id) { return document.getElementById(id); };
@@ -890,12 +890,12 @@ function iniciarExcel() {
     $('excel-cerrar').onclick = function () { $('dlg-excel').close(); };
     try { ampliarExcel(localStorage.getItem('excel_completo') === '1'); } catch (e) {}
     $('excel-ampliar').onclick = function () { ampliarExcel(!$('dlg-excel').classList.contains('completo')); };
-    // 📋 Copiar filas: las de la hoja, con bordes y letra, para pegarlas tal cual en el Excel que ya se lleva
+    // 📋 Copiar filas: las de la hoja con la letra de la hoja de Google Sheets que se lleva (Arial 10), cada dato en su columna
     $('excel-copiar').onclick = function () {
         var h = hojasVista[0];
         if (!h || !h.filas.length) return toast('No hay filas para copiar.');
-        var c = filasParaCopiar(h), n = h.filas.length + (h.filas.length === 1 ? ' fila copiada' : ' filas copiadas');
-        var listo = function () { toast('✓ ' + n + ': péguelas en Excel con Ctrl+V.'); };
+        var c = filasPqrParaCopiar(h), n = h.filas.length + (h.filas.length === 1 ? ' fila copiada' : ' filas copiadas');
+        var listo = function () { toast('✓ ' + n + ': péguelas en la hoja con Ctrl+V, en la columna A.'); };
         if (navigator.clipboard && window.ClipboardItem) {
             navigator.clipboard.write([new ClipboardItem({
                 'text/html': new Blob([c.html], { type: 'text/html' }), 'text/plain': new Blob([c.texto], { type: 'text/plain' }),
