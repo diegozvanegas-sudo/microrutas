@@ -82,9 +82,21 @@
             <button type="button" class="filtro activo" data-estado="">Todos</button>
             <button type="button" class="filtro" data-estado="abierto">Abiertos</button>
             <button type="button" class="filtro" data-estado="respondido">Respondidos</button>
+            <button type="button" class="filtro" data-estado="resp-hoy" title="Los que se respondieron hoy, aunque el PQR sea de otro día">✓ Respondidos hoy</button>
             <button type="button" class="filtro" data-estado="trasladado">↪ Trasladados</button>
             <button type="button" class="filtro" data-estado="trasladopoda">↪ A poda</button>
             <button type="button" class="filtro hoy" data-estado="hoy">🆕 Hoy</button>
+        </div>
+        <!-- Rango de fechas: se suma al filtro de estado y a la búsqueda (también al Excel y al Recorrido) -->
+        <div class="fe-rango" role="group" aria-label="Filtrar por fechas">
+            <span class="fe-tit">📅 Fechas</span>
+            <select id="fe-campo" aria-label="Qué fecha mirar">
+                <option value="pqr">del PQR</option>
+                <option value="respuesta">de respuesta</option>
+            </select>
+            <label><span>Desde</span> <input type="date" id="fe-desde"></label>
+            <label><span>Hasta</span> <input type="date" id="fe-hasta"></label>
+            <button type="button" class="secundario pequeno" id="fe-quitar" hidden>✕ Quitar fechas</button>
         </div>
         <!-- Recorrido: los PQR de la lista (con el filtro y la búsqueda) en el mapa, numerados en el orden de visita -->
         <div id="recorrido" hidden>

@@ -127,6 +127,16 @@ export function fechaAtencion(p) {
     if (v.fechaCierre) return v.fechaCierre;
     return p.estado === 'respondido' || p.estado === 'trasladado' || p.estado === 'trasladopoda' ? fechaLocal(p.actualizado) : '';
 }
+// Respondido ese día (filtro «✓ Respondidos hoy» de la lista): estado respondido y su fecha de atención es ese día
+export function respondidoEl(p, dia) { return p.estado === 'respondido' && fechaAtencion(p) === dia; }
+// Filtro por fechas de la lista: campo 'pqr' (la fecha de la queja; si no la trae, el día que se registró) o 'respuesta'
+// (el día que se respondió o se trasladó; los abiertos no tienen y quedan fuera). Sin desde ni hasta pasa todo.
+export function enFechas(p, campo, desde, hasta) {
+    if (!desde && !hasta) return true;
+    var f = campo === 'respuesta' ? fechaAtencion(p) : p.fecha_pqr || fechaRecepcion(p);
+    if (!f) return false;
+    return (!desde || f >= desde) && (!hasta || f <= hasta);
+}
 
 var CAB = ['INSPECTOR', 'ID PQRS', 'FECHA PQRS', 'ZONA', 'CUADRILLA', 'FECHA RECEPCIÓN', 'FECHA ATENCIÓN', 'TIPO DE PQRS', 'DESCRIPCIÓN PQRS', '¿PROCEDE? SI - NO - DETALLE', 'RESUELTA SI - NO - PARCIAL'];
 var ANCHOS = [26, 16, 12, 7, 10, 13, 13, 12, 48, 58, 12];

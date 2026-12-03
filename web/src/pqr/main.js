@@ -7,7 +7,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { leerPqr, hablaDeCobro, hablaDeBarrido, armarRespuestas, RESULTADOS, temasDeQueja, fechaLarga, fechaCorta, DESENLACES, desenlaceDe } from './plantillas.js';
 import { textoLlamado, PUNTOS } from './llamados.js';
-import { hojaPqr, descargarPqr } from './excel.js';
+import { hojaPqr, descargarPqr, respondidoEl, enFechas } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { htmlHoja, filasParaCopiar } from '../subsanaciones/excel.js';
 
@@ -45,10 +45,17 @@ function copiar(texto) {
 // De hoy: la fecha del PQR es hoy, o se registró hoy
 function fechaLocal(t) { var d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function esHoy(p) { return p.fecha_pqr === hoy() || (!!p.creado && fechaLocal(p.creado) === hoy()); }
-function enFiltro(p, f) { return !f || (f === 'hoy' ? esHoy(p) : p.estado === f); }
+// «Respondidos hoy»: los que se respondieron hoy (por su fecha de atención), aunque el PQR sea de otro día
+function enFiltro(p, f) { return !f || (f === 'hoy' ? esHoy(p) : f === 'resp-hoy' ? respondidoEl(p, hoy()) : p.estado === f); }
 function buscados() {
     var q = plano($('buscar').value.trim());
-    return pqrs.filter(function (p) { return !q || plano([p.radicado, p.direccion, p.barrio, p.nombre, p.queja].join(' ')).indexOf(q) >= 0; });
+    // Rango de fechas (📅): se suma a la búsqueda, así los conteos de los filtros cuentan solo ese rango
+    var campo = $('fe-campo').value, desde = $('fe-desde').value, hasta = $('fe-hasta').value;
+    if (desde && hasta && desde > hasta) { var t = desde; desde = hasta; hasta = t; }
+    $('fe-quitar').hidden = !desde && !hasta;
+    return pqrs.filter(function (p) {
+        return (!q || plano([p.radicado, p.direccion, p.barrio, p.nombre, p.queja].join(' ')).indexOf(q) >= 0) && enFechas(p, campo, desde, hasta);
+    });
 }
 function visibles() { return buscados().filter(function (p) { return enFiltro(p, filtro); }); }
 // Páginas: tamaño guardado en el equipo; la página vuelve a la 1 al cambiar el filtro o la búsqueda
@@ -984,6 +991,8 @@ async function arrancar() {
     });
     $('btn-eliminar').onclick = eliminar;
     $('buscar').addEventListener('input', function () { pagina = 1; pintarLista(); });
+    ['fe-campo', 'fe-desde', 'fe-hasta'].forEach(function (id) { $(id).addEventListener('change', function () { pagina = 1; pintarLista(); }); });
+    $('fe-quitar').onclick = function () { $('fe-desde').value = ''; $('fe-hasta').value = ''; pagina = 1; pintarLista(); };
     // Desde Buscar en todo: pqr.html?buscar=441181
     $('buscar').value = new URLSearchParams(location.search).get('buscar') || '';
     $('pag-tam').onchange = function () {

@@ -401,3 +401,26 @@ test('PQR: trasladado a poda sale resuelto en el Excel, con su fecha de atenció
     assert.match(procedePqr(p), /contratista de poda/);
     assert.equal(resueltaPqr({ ...p, estado: 'trasladado' }), 'PARCIAL');
 });
+
+test('PQR: «Respondidos hoy» toma la fecha en que se respondió, no la del PQR', async () => {
+    const { respondidoEl } = await import('../src/pqr/excel.js');
+    const p = { estado: 'respondido', fecha_pqr: '2026-11-14', visita: { fechaCierre: '2026-12-03' } };
+    assert.equal(respondidoEl(p, '2026-12-03'), true);
+    assert.equal(respondidoEl(p, '2026-11-14'), false);
+    assert.equal(respondidoEl({ ...p, estado: 'abierto' }, '2026-12-03'), false);
+    // Guardados antes de llevar la fecha de cierre: usa la última modificación (hora local)
+    assert.equal(respondidoEl({ estado: 'respondido', actualizado: new Date(2026, 11, 3, 15).toISOString() }, '2026-12-03'), true);
+});
+
+test('PQR: filtro por fechas, del PQR o de respuesta', async () => {
+    const { enFechas } = await import('../src/pqr/excel.js');
+    const p = { estado: 'respondido', fecha_pqr: '2026-11-14', visita: { fechaCierre: '2026-12-03' } };
+    assert.equal(enFechas(p, 'pqr', '', ''), true);
+    assert.equal(enFechas(p, 'pqr', '2026-11-01', '2026-11-15'), true);
+    assert.equal(enFechas(p, 'respuesta', '2026-11-01', '2026-11-15'), false);
+    assert.equal(enFechas(p, 'respuesta', '2026-12-03', '2026-12-03'), true);
+    assert.equal(enFechas(p, 'pqr', '2026-11-15', ''), false);
+    assert.equal(enFechas(p, 'pqr', '', '2026-11-14'), true);
+    // Abierto: no tiene fecha de respuesta, queda fuera si se filtra por respuesta
+    assert.equal(enFechas({ estado: 'abierto', fecha_pqr: '2026-12-01' }, 'respuesta', '2026-12-01', ''), false);
+});

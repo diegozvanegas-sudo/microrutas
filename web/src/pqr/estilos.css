@@ -277,3 +277,14 @@ dialog > .cuerpo { padding: 18px; }
     .va-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .va-rejilla input { font-size: 16px; }   /* en el celular, menos de 16 px hace que la pantalla se acerque al escribir */
 }
+
+/* Rango de fechas de la lista (📅 Fechas del PQR / de respuesta, desde – hasta) */
+.fe-rango { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.fe-rango .fe-tit { font-weight: 700; }
+.fe-rango label { display: flex; gap: 6px; align-items: center; }
+.fe-rango select, .fe-rango input { width: auto; padding: 5px 8px; font-size: 14px; min-height: 36px; }
+@media (max-width: 560px) {
+    .fe-rango label { flex: 1 1 100%; }
+    .fe-rango label > span { min-width: 46px; }
+    .fe-rango label input { flex: 1; min-width: 0; }
+}
