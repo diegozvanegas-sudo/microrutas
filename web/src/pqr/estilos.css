@@ -226,3 +226,54 @@ dialog > .cuerpo { padding: 18px; }
 .tr-cierre { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #c4b5fd; }
 .tr-cierre .sub { margin: 4px 0 0; }
 .tr-cierre select { width: 100%; }
+
+/* 📷 Varios PQR desde fotos (src/pqr/lote.js): una fila por foto; la lista se desplaza sola y el pie queda siempre a la vista */
+#dlg-varias { border: 0; padding: 0; width: min(860px, calc(100% - 24px)); height: min(860px, calc(100dvh - 24px)); max-width: 100vw; max-height: 100dvh;
+              margin: auto; border-radius: 14px; box-shadow: 0 20px 50px rgba(15, 45, 35, .3); overscroll-behavior: contain; }
+#dlg-varias[open] { display: flex; }
+#dlg-varias::backdrop { background: rgba(15, 30, 25, .45); }
+#dlg-varias .cuerpo { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; width: 100%; }
+#dlg-varias h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; }
+#dlg-varias h2 .titulo { flex: 1; }
+#dlg-varias .cerrar-dlg { background: #eef2f1; border-radius: 50%; width: 36px; height: 36px; padding: 0; font-size: 20px; flex: none; color: var(--ink); }
+#dlg-varias > .cuerpo > .sub { margin: 0; }
+.va-barra { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.va-barra button { min-height: 40px; }
+.va-solo { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+.va-solo input, .va-marcar input { width: auto; margin: 0; }
+.va-estado { color: var(--muted); font-size: 14px; }
+.va-cuentas { font-size: 14px; }
+.va-cuentas .ok, .va-marca.ok { color: var(--ok); }
+.va-cuentas .mal, .va-marca.mal { color: var(--pend); }
+.va-cuentas .revisar, .va-marca.revisar { color: var(--aviso); }
+.va-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; align-content: start; padding-right: 2px; }
+.va-item { display: grid; grid-template-columns: 96px 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; }
+.va-item[hidden] { display: none; }
+.va-item.mal { background: #fffafa; border-color: #f3c7c7; }
+.va-item.revisar { border-color: #f1d08a; }
+.va-mini { width: 96px; max-height: 140px; object-fit: contain; object-position: top; border-radius: 8px; background: #f3f6f5; border: 1px solid var(--line); }
+.va-datos { min-width: 0; display: grid; gap: 6px; }
+.va-cab { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; }
+.va-marcar { display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; overflow-wrap: anywhere; min-height: 32px; }
+.va-marcar input { width: 20px; height: 20px; flex: none; }
+.va-marcar b { white-space: nowrap; }
+.va-marca { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.va-nota { font-size: 13px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.va-nota[hidden] { display: none; }
+.va-rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+.va-rejilla .campo { font-size: 11px; }
+.va-rejilla input { font-size: 14px; padding: 6px 8px; margin-top: 2px; }
+.va-texto summary { cursor: pointer; font-size: 13px; color: var(--brand); padding: 4px 0; }
+.va-texto textarea { font-size: 13px; resize: vertical; }
+#dlg-varias .pie { display: flex; gap: 8px; flex-wrap: wrap; }
+#dlg-varias .pie > * { flex: 1 1 140px; padding: 11px 14px; min-height: 44px; }
+@media (max-width: 560px) {
+    #dlg-varias { width: 100vw; height: 100dvh; border-radius: 0; }
+    /* La miniatura pequeña al lado del título y los datos debajo, a todo el ancho */
+    .va-item { grid-template-columns: 56px 1fr; gap: 8px 10px; }
+    .va-datos { display: contents; }
+    .va-mini { width: 56px; max-height: 76px; }
+    .va-item > .va-datos > :not(.va-cab) { grid-column: 1 / -1; }
+    .va-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .va-rejilla input { font-size: 16px; }   /* en el celular, menos de 16 px hace que la pantalla se acerque al escribir */
+}

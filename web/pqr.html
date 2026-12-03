@@ -74,6 +74,7 @@
             <input type="search" id="buscar" placeholder="Buscar por ID, dirección, barrio o nombre" aria-label="Buscar PQR" autocomplete="off">
             <button type="button" class="secundario" id="btn-recorrido" aria-pressed="false" title="Ver los PQR de la lista en el mapa, en el orden para visitarlos">🗺️ Recorrido</button>
             <button type="button" class="secundario" id="btn-llamado" title="Armar un llamado de atención a la cuadrilla para enviarlo por WhatsApp">📣 Llamado de atención</button>
+            <button type="button" class="secundario" id="btn-varias" title="Leer varias fotos o pantallazos de quejas: un PQR por foto">📷 Varias fotos</button>
             <button type="button" class="secundario" id="btn-excel" title="Ver cómo queda el Excel de seguimiento de PQR con lo filtrado y descargarlo">📗 Excel</button>
             <button type="button" class="primario" id="btn-nuevo">+ Nuevo PQR</button>
         </div>
@@ -113,7 +114,7 @@
             <div class="acciones">
                 <button type="button" class="secundario" id="btn-foto">📷 Leer foto</button>
                 <button type="button" class="secundario" id="btn-pegar">📋 Pegar texto</button>
-                <input type="file" id="foto" accept="image/*" hidden>
+                <input type="file" id="foto" accept="image/*" multiple hidden>
             </div>
             <div id="ocr" class="aviso" hidden></div>
             <label class="campo ancho">TEXTO DE LA QUEJA
@@ -272,6 +273,26 @@
             <span class="sub">Con el filtro y la búsqueda de la lista. Así queda al abrirlo en Excel.</span>
             <button type="button" class="secundario" id="excel-copiar" title="Copiar las filas para pegarlas en el Excel que ya se lleva">📋 Copiar filas</button>
             <button type="button" class="primario" id="excel-descargar">⬇ Descargar Excel</button>
+        </div>
+    </div>
+</dialog>
+<!-- Varios PQR de una vez (src/pqr/lote.js): cada foto es una queja distinta; se leen todas y se guardan las nuevas -->
+<dialog id="dlg-varias">
+    <div class="cuerpo">
+        <h2><span class="titulo">📷 Varios PQR desde fotos</span>
+            <button type="button" class="cerrar-dlg" id="va-x" aria-label="Cerrar" title="Cerrar">×</button></h2>
+        <p class="sub">Elija varias fotos o pantallazos: cada uno es un PQR distinto. Se leen una por una; revise los datos y guarde los nuevos (quedan como Abiertos). Las fotos no se guardan, solo el texto.</p>
+        <div class="va-barra">
+            <button type="button" class="secundario" id="va-elegir">📷 Elegir fotos</button>
+            <input type="file" id="va-fotos" accept="image/*" multiple hidden>
+            <label class="va-solo" id="va-solo-caja" hidden><input type="checkbox" id="va-solo"> Ver solo las que hay que revisar</label>
+        </div>
+        <div id="va-estado" class="va-estado" role="status" hidden></div>
+        <div id="va-cuentas" class="va-cuentas" hidden></div>
+        <div id="va-lista" class="va-lista"></div>
+        <div class="pie">
+            <button type="button" class="secundario" id="va-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="va-guardar" disabled>Guardar los nuevos</button>
         </div>
     </div>
 </dialog>

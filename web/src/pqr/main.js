@@ -8,6 +8,7 @@ import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { leerPqr, hablaDeCobro, hablaDeBarrido, armarRespuestas, RESULTADOS, temasDeQueja, fechaLarga, fechaCorta, DESENLACES, desenlaceDe } from './plantillas.js';
 import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr } from './excel.js';
+import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { htmlHoja, filasParaCopiar } from '../subsanaciones/excel.js';
 
 var CACHE = 'pqr_cache';
@@ -557,6 +558,165 @@ async function leerFoto(file) {
     }
 }
 
+// ---------- Varias fotos: un PQR por foto (src/pqr/lote.js) ----------
+// Se leen una por una con el mismo lector; cada una sale como fila para revisar y se guardan juntas las nuevas.
+// Al cerrar la ventana se borra todo lo leído; si se cierra leyendo, se deja de leer (vez cambia)
+var lote = [], loteVez = 0, loteLeyendo = false;
+var LOTE_CAMPOS = [['id', 'ID', 'numeric'], ['fecha', 'FECHA', 'date'], ['nombre', 'NOMBRE'], ['telefono', 'TELÉFONO', 'tel'], ['direccion', 'DIRECCIÓN'], ['barrio', 'BARRIO']];
+var LOTE_MARCA = { nuevo: ['✓ Nuevo', 'ok'], sinid: ['Sin ID', 'revisar'], existe: ['Ya guardado', 'mal'], repetida: ['Repetida', 'mal'], error: ['No se leyó', 'mal'], leyendo: ['Leyendo…', ''] };
+function abrirVarias(files) {
+    var d = $('dlg-varias');
+    if (!d.open) d.showModal();
+    if (files && files.length) leerVarias(files);
+}
+function limpiarVarias() {
+    loteVez++;
+    loteLeyendo = false;
+    $('va-elegir').disabled = false;
+    lote.forEach(function (it) { if (it.url) URL.revokeObjectURL(it.url); });
+    lote = [];
+    $('va-lista').innerHTML = '';
+    $('va-estado').hidden = true; $('va-estado').textContent = '';
+    $('va-cuentas').hidden = true;
+    $('va-solo-caja').hidden = true;
+    $('va-fotos').value = '';
+    $('va-guardar').disabled = true;
+    $('va-guardar').textContent = 'Guardar los nuevos';
+}
+function filaVarias(it, i) {
+    var campos = LOTE_CAMPOS.map(function (c) {
+        return '<label class="campo">' + c[1] + ' <input data-campo="' + c[0] + '"' + (c[2] === 'date' ? ' type="date"' : c[2] ? ' inputmode="' + c[2] + '"' : '') +
+            ' value="' + esc(it.campos[c[0]] || '') + '"></label>';
+    }).join('');
+    return '<div class="va-item" data-i="' + i + '">' +
+        '<img class="va-mini" src="' + esc(it.url) + '" alt="Foto ' + (i + 1) + '">' +
+        '<div class="va-datos">' +
+        '<div class="va-cab"><label class="va-marcar"><input type="checkbox" data-guardar> <b>Foto ' + (i + 1) + '</b> <span class="sub">' + esc(it.nombre) + '</span></label>' +
+        '<span class="va-marca"></span></div>' +
+        '<div class="va-nota"></div>' +
+        (it.error ? '' : '<div class="va-rejilla">' + campos + '</div>' +
+            '<details class="va-texto"><summary>Texto leído</summary><textarea rows="5" data-texto>' + esc(it.texto) + '</textarea></details>') +
+        '</div></div>';
+}
+// Vuelve a mirar todo el lote (después de leer una foto o de corregir un ID) y pinta estados, notas y cuentas
+function refrescarVarias() {
+    var leidos = lote.filter(function (it) { return it.listo; });
+    var rev = revisarLote(leidos, pqrs), cuenta = { nuevo: 0, sinid: 0, existe: 0, repetida: 0, error: 0 }, aGuardar = 0, solo = $('va-solo').checked;
+    leidos.forEach(function (it, k) {
+        var r = rev[k], antes = it.estado;
+        it.estado = r.estado; cuenta[r.estado]++;
+        if (!sePuedeGuardar(r.estado)) it.guardar = false;
+        else if (antes !== r.estado && !it.tocado) it.guardar = r.estado === 'nuevo';
+        if (it.guardar) aGuardar++;
+        var el = $('va-lista').querySelector('[data-i="' + lote.indexOf(it) + '"]');
+        if (!el) return;
+        var m = LOTE_MARCA[r.estado], ch = el.querySelector('[data-guardar]');
+        el.className = 'va-item ' + m[1];
+        el.querySelector('.va-marca').textContent = m[0];
+        el.querySelector('.va-marca').className = 'va-marca ' + m[1];
+        ch.checked = !!it.guardar; ch.disabled = !sePuedeGuardar(r.estado);
+        var nota = r.estado === 'error' ? 'No se pudo leer texto en esta foto' + (it.error ? ' (' + esc(it.error) + ')' : '') + '. Regístrela con + Nuevo PQR y Pegar texto.'
+            : r.estado === 'existe' ? 'El ID ' + esc(r.ya.radicado) + ' ya está guardado' + (cerrado(r.ya) ? ' y respondido' : '') + '. No se guarda otra vez. ' +
+                '<button type="button" class="secundario pequeno" data-va-abrir="' + esc(r.ya.id) + '">Abrir el guardado</button>'
+            : r.estado === 'repetida' ? 'Es el mismo ID de la foto ' + r.de + '. No se guarda dos veces.'
+            : r.estado === 'sinid' ? 'No se leyó el ID: escríbalo arriba. Si de verdad no tiene, marque la casilla para guardarla así.' : '';
+        if (sePuedeGuardar(r.estado) && r.faltan.length) nota += (nota ? ' ' : '') + 'Revise: no se leyó ' + r.faltan.join(', ') + '.';
+        el.querySelector('.va-nota').innerHTML = nota;
+        el.querySelector('.va-nota').hidden = !nota;
+        el.hidden = solo && r.estado === 'nuevo' && !r.faltan.length;
+    });
+    var n = function (k, uno, varios) { return cuenta[k] + ' ' + (cuenta[k] === 1 ? uno : varios); };
+    var partes = [lote.length + (lote.length === 1 ? ' foto' : ' fotos'), '<b class="ok">' + n('nuevo', 'nueva', 'nuevas') + '</b>'];
+    if (cuenta.existe) partes.push('<b class="mal">' + n('existe', 'ya guardada', 'ya guardadas') + '</b>');
+    if (cuenta.repetida) partes.push('<b class="mal">' + n('repetida', 'repetida', 'repetidas') + '</b>');
+    if (cuenta.sinid) partes.push('<b class="revisar">' + cuenta.sinid + ' sin ID</b>');
+    if (cuenta.error) partes.push('<b class="mal">' + cuenta.error + ' sin leer</b>');
+    $('va-cuentas').innerHTML = partes.join(' · ');
+    $('va-cuentas').hidden = !lote.length;
+    $('va-solo-caja').hidden = lote.length < 2;
+    $('va-guardar').disabled = loteLeyendo || !aGuardar;
+    $('va-guardar').textContent = aGuardar ? 'Guardar ' + aGuardar + ' PQR' : 'Guardar los nuevos';
+}
+async function leerVarias(files) {
+    limpiarVarias();
+    var vez = loteVez, estado = $('va-estado'), worker = null;
+    lote = Array.prototype.map.call(files, function (f) { return { file: f, nombre: f.name, url: URL.createObjectURL(f), texto: '', campos: {}, listo: false }; });
+    loteLeyendo = true;
+    $('va-elegir').disabled = true;
+    estado.hidden = false;
+    estado.textContent = 'Preparando el lector… (la primera vez lo descarga, puede tardar)';
+    refrescarVarias();
+    try {
+        if (!window.Tesseract) await cargarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+        if (vez !== loteVez) return;
+        worker = await window.Tesseract.createWorker('spa');
+        for (var i = 0; i < lote.length; i++) {
+            if (vez !== loteVez) return;   // se cerró la ventana o se eligieron otras
+            var it = lote[i];
+            estado.textContent = 'Leyendo foto ' + (i + 1) + ' de ' + lote.length + '…';
+            try {
+                var r = await worker.recognize(await agrandar(it.file));
+                var texto = r.data.text.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n');
+                if (!texto) it.error = 'no tiene texto';
+                else { var c = camposDeTexto(texto); it.texto = c.texto; it.campos = c.campos; }
+            } catch (e) { it.error = String(e && e.message || e); }
+            if (vez !== loteVez) return;
+            it.listo = true;
+            $('va-lista').insertAdjacentHTML('beforeend', filaVarias(it, i));
+            refrescarVarias();
+        }
+        estado.textContent = '✓ Listo: ' + lote.length + (lote.length === 1 ? ' foto leída' : ' fotos leídas') + '. Revise los datos: el lector a veces cambia letras o números.';
+    } catch (e) {
+        if (vez === loteVez) estado.textContent = 'No se pudo preparar el lector (' + (e && e.message || e) + '). Revise la conexión a internet e intente de nuevo.';
+    } finally {
+        if (worker) worker.terminate();
+        if (vez === loteVez) { loteLeyendo = false; $('va-elegir').disabled = false; refrescarVarias(); }
+    }
+}
+async function guardarVarias() {
+    refrescarVarias();   // con la lista más reciente: si alguien guardó uno de estos mientras tanto, ya no se guarda
+    var elegidos = lote.filter(function (it) { return it.listo && it.guardar && sePuedeGuardar(it.estado); });
+    if (!elegidos.length) return toast('No hay PQR nuevos marcados para guardar.');
+    var b = $('va-guardar'), ahora = new Date().toISOString();
+    b.disabled = true; b.textContent = 'Guardando…';
+    var res = await supabase.from('pqrs').insert(elegidos.map(function (it) { return filaDeLote(it, ahora); })).select();
+    if (res.error) { refrescarVarias(); return toast('No se guardaron: ' + res.error.message + '. Revise la conexión e intente de nuevo.'); }
+    pqrs = res.data.concat(pqrs);
+    try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
+    $('dlg-varias').close();
+    // Si se abrió desde un PQR nuevo todavía vacío, se vuelve a la lista para ver los guardados
+    if (!$('vista-pqr').hidden && !actual && !$('texto').value.trim()) cerrarPqr(); else pintarLista();
+    toast('✓ ' + res.data.length + (res.data.length === 1 ? ' PQR guardado' : ' PQR guardados') + ' como abiertos.');
+}
+function iniciarVarias() {
+    var d = $('dlg-varias');
+    $('btn-varias').onclick = function () { abrirVarias(); };
+    $('va-elegir').onclick = function () { $('va-fotos').click(); };
+    $('va-fotos').onchange = function () { if (this.files.length) leerVarias(this.files); };
+    $('va-cerrar').onclick = $('va-x').onclick = function () { d.close(); };
+    d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });   // tocar afuera
+    d.addEventListener('close', limpiarVarias);
+    $('va-guardar').onclick = guardarVarias;
+    $('va-solo').onchange = refrescarVarias;
+    $('va-lista').addEventListener('input', function (ev) {
+        var el = ev.target.closest('[data-i]'), it = el && lote[+el.dataset.i];
+        if (!it) return;
+        if (ev.target.dataset.campo) { it.campos[ev.target.dataset.campo] = ev.target.value; if (ev.target.dataset.campo === 'id') refrescarVarias(); }
+        if (ev.target.hasAttribute('data-texto')) it.texto = ev.target.value;
+    });
+    $('va-lista').addEventListener('change', function (ev) {
+        var el = ev.target.closest('[data-i]'), it = el && lote[+el.dataset.i];
+        if (it && ev.target.hasAttribute('data-guardar')) { it.guardar = ev.target.checked; it.tocado = true; refrescarVarias(); }
+    });
+    $('va-lista').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-va-abrir]');
+        if (!b) return;
+        var p = pqrs.find(function (x) { return x.id === b.dataset.vaAbrir; });
+        d.close();
+        if (p) abrir(p);
+    });
+}
+
 // ---------- Guardar ----------
 function fila(estado) {
     return {
@@ -779,7 +939,14 @@ async function arrancar() {
     };
     $('btn-copiar').onclick = function () { if ($('respuesta').value.trim()) copiar($('respuesta').value); else toast('La respuesta está vacía.'); };
     $('btn-foto').onclick = function () { $('foto').click(); };
-    $('foto').onchange = function () { if (this.files[0]) leerFoto(this.files[0]); };
+    // Una foto: llena este PQR. Varias en un PQR nuevo: un PQR por foto (ventana 📷 Varias fotos)
+    $('foto').onchange = function () {
+        var fs = Array.prototype.slice.call(this.files);
+        if (fs.length > 1 && actual) { this.value = ''; return toast('Este PQR ya está guardado: elija una sola foto. Para varios PQR use 📷 Varias fotos en la lista.'); }
+        if (fs.length > 1) { abrirVarias(fs); this.value = ''; return; }
+        if (fs[0]) leerFoto(fs[0]);
+    };
+    iniciarVarias();
     $('btn-pegar').onclick = function () {
         if (!navigator.clipboard || !navigator.clipboard.readText) { $('texto').focus(); return toast('Mantenga presionado el cuadro y elija Pegar.'); }
         navigator.clipboard.readText().then(function (t) { $('texto').value = t; leerTexto(); },
