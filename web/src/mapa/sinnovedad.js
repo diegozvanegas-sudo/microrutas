@@ -5,12 +5,20 @@ import { ejecucionDelMapa, cuadrillaDelMapa } from '../subsanaciones/sinnovedad.
 
 function txt(v) { return String(v == null ? '' : v).trim(); }
 
-// d: { mr, lote, cuad, area, ejec (aaaa-mm-dd del último reporte), interventor, usuario, items: [nombres activos], hoy }
-// -> { registro } o { falta: ['el interventor', ...] }
+// Fecha escrita a mano en el mapa: aaaa-mm-dd válida y no futura (puede ser vieja: la persona la eligió). Si no, ''
+export function fechaEscrita(f, hoy) {
+    var s = txt(f);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(String(hoy || ''))) return '';
+    var d = new Date(s + 'T00:00:00Z');
+    return !isNaN(d) && d.toISOString().slice(0, 10) === s && s <= hoy ? s : '';
+}
+
+// d: { mr, lote, cuad, area, ejec (aaaa-mm-dd del último reporte), ejecLibre (la escribió la persona), interventor, usuario,
+// items: [nombres activos], hoy } -> { registro } o { falta: ['el interventor', ...] }
 export function registroSinNovedad(d) {
     d = d || {};
     var mr = txt(d.mr).toUpperCase(), lote = txt(d.lote), interventor = txt(d.interventor);
-    var ejec = ejecucionDelMapa(d.ejec, d.hoy), items = (d.items || []).map(txt).filter(Boolean);
+    var ejec = d.ejecLibre ? fechaEscrita(d.ejec, d.hoy) : ejecucionDelMapa(d.ejec, d.hoy), items = (d.items || []).map(txt).filter(Boolean);
     var falta = [!mr && !lote && 'el lote', !interventor && 'el interventor', !ejec && 'la fecha de ejecución',
         !items.length && 'los ítems de la visita'].filter(Boolean);
     if (falta.length) return { falta: falta };
@@ -34,4 +42,28 @@ export function visitaDeHoy(registros, mr, lote, hoy) {
         return lote && lote !== 'NA' ? txt(x.LOTE) === lote : mr && txt(x.MICRORRUTA).toUpperCase() === mr;
     })[0];
     return r ? r.ID : '';
+}
+
+// ☑ Varios lotes sin novedad a la vez: cómo queda cada lote elegido antes de guardar.
+// lotes: [{ id, mr, lote, nombre, ejec (último reporte), pendiente (tiene visita PENDIENTE) }]
+// -> misma lista con { fecha (la que se puede poner sola o ''), estado, hoyId, marcado }
+//   estado: 'pendiente' (tiene novedades sin subsanar: no se marca sin novedad), 'hoy' (ya tiene visita de hoy),
+//           'sinfecha' (falta la fecha de ejecución) o 'listo'. Solo los 'listo' y 'sinfecha' salen marcados.
+export function clasificarVarios(lotes, registros, hoy) {
+    return (lotes || []).map(function (l) {
+        var fecha = ejecucionDelMapa(l.ejec, hoy), hoyId = visitaDeHoy(registros, l.mr, l.lote, hoy);
+        var estado = l.pendiente ? 'pendiente' : hoyId ? 'hoy' : fecha ? 'listo' : 'sinfecha';
+        return Object.assign({}, l, { fecha: fecha, estado: estado, hoyId: hoyId, marcado: estado === 'listo' || estado === 'sinfecha' });
+    });
+}
+
+// Contadores de la ventana de varios: { total, listos, sinFecha, hoy, pendientes, marcados }
+export function cuentaVarios(filas) {
+    var c = { total: 0, listos: 0, sinFecha: 0, hoy: 0, pendientes: 0, marcados: 0 };
+    (filas || []).forEach(function (f) {
+        c.total++;
+        if (f.estado === 'listo') c.listos++; else if (f.estado === 'sinfecha') c.sinFecha++; else if (f.estado === 'hoy') c.hoy++; else if (f.estado === 'pendiente') c.pendientes++;
+        if (f.marcado) c.marcados++;
+    });
+    return c;
 }

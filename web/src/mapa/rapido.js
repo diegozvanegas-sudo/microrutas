@@ -1,0 +1,445 @@
+// Acciones rápidas de la ficha del mapa (mapa_rapido.html), sin ir a otra página: ✅ sin novedad (uno o varios lotes),
+// ➕ pre-ruta, ✓ subsanar con evidencia y ✅ sin novedad en rutas LV/RyT y tramos. Una sola ventana (<dialog class="mr-dlg">)
+// que se arma en cada acción y se vacía al cerrarse. La página pone window.mapaToast(texto, { texto, fn }) para los avisos
+// y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
+import { crearApi } from '../api.js';
+import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
+import { mezclarParadas, porCuadrilla, aCopia, cuadDe } from './preruta.js';
+import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
+import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSinNovedad } from './revisar.js';
+import { aFilaTramo } from '../tramos/tramos.js';
+import { nombreRevision } from '../revision/comun.js';
+import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
+import * as H from './rapido_html.js';
+
+function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function avisar(msg, accion) { if (window.mapaToast) window.mapaToast(msg, accion); }
+function cambio(nombre, detalle) { window.dispatchEvent(new CustomEvent(nombre, { detail: detalle })); }
+function mensajeError(e) { return (e && e.message) || String(e || 'error desconocido'); }
+
+export function crearRapido(supabase, configurado) {
+    var api = configurado && supabase ? crearApi(supabase) : null;
+
+    // ---------- Sesión y copia de Subsanaciones ----------
+    async function usuario() {
+        if (!api) return null;
+        try { var s = await supabase.auth.getSession(); return s.data && s.data.session ? s.data.session.user : null; } catch (e) { return null; }
+    }
+    function copia() { return leer('subsanaciones_cache', null) || {}; }
+    function ponerEnCopia(nuevos, quitar) {
+        var c = copia(), ids = (nuevos || []).map(function (r) { return r.ID; }).concat(quitar || []);
+        c.registros = (nuevos || []).concat((c.registros || []).filter(function (r) { return ids.indexOf(r.ID) === -1; }));
+        guardarLS('subsanaciones_cache', c);
+        cambio('subs-cambio');
+    }
+    function reemplazarEnCopia(r) {
+        var c = copia();
+        c.registros = (c.registros || []).map(function (x) { return x.ID === r.ID ? r : x; });
+        guardarLS('subsanaciones_cache', c);
+        cambio('subs-cambio');
+    }
+    function interventor() {
+        var u = (copia().registros || []).filter(function (r) { return String(r.INTERVENTOR || '').trim(); })[0];
+        try { return localStorage.getItem('subsanaciones_interventor') || (u ? u.INTERVENTOR : ''); } catch (e) { return u ? u.INTERVENTOR : ''; }
+    }
+    function recordarInterventor(v) { try { if (String(v || '').trim()) localStorage.setItem('subsanaciones_interventor', String(v).trim()); } catch (e) { /* sin almacenamiento */ } }
+    async function itemsEjecucion() {
+        var r = await supabase.from('items').select('nombre').eq('tipo', 'EJECUCION').eq('activo', true).order('orden');
+        return r.error ? copia().items || [] : r.data.map(function (i) { return i.nombre; });
+    }
+    function datosFijos() { return { usuario: (function () { try { return localStorage.getItem('subsanaciones_usuario') || ''; } catch (e) { return ''; } })() }; }
+    async function crearVisita(registro) {
+        return (await api.enviar('crear', { registro: registro, tipo: 'EJECUCIÓN' })).registro;
+    }
+    async function borrarVisitas(ids) {
+        var hechos = [], mal = [];
+        for (var i = 0; i < ids.length; i++) {
+            try { await api.enviar('eliminar', { id: ids[i] }); hechos.push(ids[i]); } catch (e) { mal.push(ids[i] + ' (' + mensajeError(e) + ')'); }
+        }
+        if (hechos.length) ponerEnCopia([], hechos);
+        avisar(mal.length ? 'No se pudieron borrar: ' + mal.join(', ') + '. Bórrelas en Subsanaciones.' : '↶ Deshecho: ' + (hechos.length === 1 ? 'se borró ' + hechos[0] : 'se borraron ' + hechos.length + ' visitas') + '.');
+    }
+
+    // ---------- La ventana ----------
+    var dlg = null, ocupado = false, alCerrar = null;
+    function ventana() {
+        if (dlg) return dlg;
+        dlg = document.createElement('dialog');
+        dlg.className = 'mr-dlg';
+        dlg.setAttribute('aria-labelledby', 'mr-titulo');
+        dlg.innerHTML = '<div class="cuerpo"><h2 id="mr-titulo"></h2><p class="sub" data-mr="sub"></p><div class="mr-cont" data-mr="cont"></div>' +
+            '<div class="mr-estado" data-mr="estado" role="status" aria-live="polite"></div></div><div class="pie" data-mr="pie"></div>';
+        document.body.appendChild(dlg);
+        // Mientras guarda no se cierra (Esc, tocar afuera ni Cerrar): al volver a abrir no queda nada a medias
+        dlg.addEventListener('cancel', function (ev) { if (ocupado) ev.preventDefault(); });
+        dlg.addEventListener('click', function (ev) { if (ev.target === dlg && !ocupado) dlg.close(); });
+        dlg.addEventListener('close', function () {
+            var f = alCerrar;
+            alCerrar = null; ocupado = false;
+            el('cont').innerHTML = ''; el('pie').innerHTML = ''; el('sub').textContent = ''; estado('');
+            if (f) f();
+        });
+        return dlg;
+    }
+    function el(k) { return dlg.querySelector('[data-mr="' + k + '"]'); }
+    function estado(msg, tipo) { var e = el('estado'); e.textContent = msg || ''; e.className = 'mr-estado' + (tipo ? ' ' + tipo : ''); }
+    function trabajando(si) {
+        ocupado = si;
+        dlg.querySelectorAll('.pie button, .cuerpo button, .cuerpo input, .cuerpo textarea').forEach(function (b) {
+            if (si) { b.dataset.mrAntes = b.disabled ? '1' : ''; b.disabled = true; } else if ('mrAntes' in b.dataset) { b.disabled = b.dataset.mrAntes === '1'; delete b.dataset.mrAntes; }
+        });
+    }
+    // o: { titulo, sub, html, acciones: [{ texto, clase, fn, izq, enlace }], alCerrar }. Cerrar va antes de la acción principal
+    function abrir(o) {
+        ventana();
+        if (dlg.open) { alCerrar = null; dlg.close(); }
+        dlg.querySelector('h2').textContent = o.titulo;
+        el('sub').textContent = o.sub || '';
+        el('sub').hidden = !o.sub;
+        // Contenido nuevo en cada apertura: los eventos que puso la acción anterior no quedan pegados
+        var viejo = el('cont'), cont = viejo.cloneNode(false);
+        viejo.replaceWith(cont);
+        cont.innerHTML = o.html || '';
+        var pie = el('pie');
+        pie.innerHTML = '';
+        var izq = (o.acciones || []).filter(function (a) { return a.izq; }), der = (o.acciones || []).filter(function (a) { return !a.izq; });
+        izq.concat([{ texto: 'Cerrar', clase: 'secundario', fn: function () { if (!ocupado) dlg.close(); } }], der).forEach(function (a, i) {
+            var b = document.createElement(a.enlace ? 'a' : 'button');
+            if (a.enlace) { b.href = a.enlace; b.target = '_blank'; b.rel = 'noopener'; b.className = 'boton ' + (a.clase || 'secundario'); }
+            else { b.type = 'button'; b.className = a.clase || 'secundario'; }
+            if (a.izq && i === 0) b.classList.add('mr-izq');
+            if (a.id) b.dataset.mrAcc = a.id;
+            b.textContent = a.texto;
+            if (a.fn) b.addEventListener('click', a.fn);
+            pie.appendChild(b);
+        });
+        alCerrar = o.alCerrar || null;
+        dlg.showModal();
+        var foco = dlg.querySelector('.cuerpo input:not([type=checkbox]):not([disabled]), .cuerpo textarea');
+        if (foco && o.foco !== false) setTimeout(function () { try { foco.focus(); } catch (e) { /* nada */ } }, 30);
+        return dlg;
+    }
+    function boton(id) { return dlg.querySelector('[data-mr-acc="' + id + '"]'); }
+    function sinSesion(titulo, enlace) {
+        abrir({ titulo: titulo, html: H.htmlSinSesion(enlace || 'subsanaciones.html'), foco: false });
+    }
+    // Copiar y mandar por WhatsApp el mensaje de la ventana
+    function accionesMensaje(deshacer) {
+        var acc = [];
+        if (deshacer) acc.push({ texto: '↶ Deshacer', clase: 'peligro', izq: true, fn: deshacer });
+        acc.push({ texto: '📋 Copiar', clase: 'secundario', fn: async function () {
+            var t = el('mensaje');
+            try { await navigator.clipboard.writeText(t.value); estado('Mensaje copiado. Péguelo en el grupo.', 'ok'); }
+            catch (e) { t.select(); estado('No se pudo copiar solo: el texto quedó seleccionado, cópielo con Ctrl+C o manteniendo presionado.', 'aviso'); }
+        } });
+        acc.push({ texto: '💬 WhatsApp', clase: 'wa', fn: function () { window.open('https://wa.me/?text=' + encodeURIComponent(el('mensaje').value), '_blank', 'noopener'); } });
+        return acc;
+    }
+
+    // ---------- 1. ✅ Revisado sin novedad (un lote) ----------
+    // d: { mr, lote, nombre, cuad, area, ejec } -> { registro } guardada · { abrir: true } (que la página abra Subsanaciones)
+    // · { cancelado: true } (cerró la ventana sin guardar)
+    async function sinNovedad(d) {
+        if (!(await usuario())) return { abrir: true };
+        var items = await itemsEjecucion();
+        if (!items.length) return { abrir: true };
+        var base = Object.assign({}, d, datosFijos(), { interventor: interventor(), items: items, hoy: hoy() });
+        var armado = registroSinNovedad(base);
+        if (!armado.falta) return guardarUna(armado.registro, d.nombre);
+        if (armado.falta.some(function (f) { return f !== 'el interventor' && f !== 'la fecha de ejecución'; })) return { abrir: true };
+        // Falta el interventor o la fecha: se piden aquí mismo
+        return new Promise(function (listo) {
+            var hecho = null;
+            abrir({
+                titulo: '✅ Revisado sin novedad · ' + d.nombre,
+                html: H.htmlFaltaDato({ nombre: d.nombre, interventor: base.interventor, ejec: fechaEscrita(d.ejec, base.hoy), ejecVieja: d.ejec, hoy: base.hoy, falta: armado.falta }),
+                acciones: [{ texto: '✅ Guardar sin novedad', clase: 'primario', id: 'ok', fn: async function () {
+                    var i = el('interventor'), f = el('ejec');
+                    var datos = Object.assign({}, base, { interventor: i ? i.value : base.interventor });
+                    if (f) { datos.ejec = f.value; datos.ejecLibre = true; }
+                    var a = registroSinNovedad(datos);
+                    if (a.falta) { estado('Falta ' + a.falta.join(' y ') + (f && f.value ? ' (no puede ser una fecha futura)' : '') + '.', 'error'); (a.falta[0] === 'el interventor' ? i : f).focus(); return; }
+                    if (i) recordarInterventor(i.value);
+                    trabajando(true); estado('Guardando…');
+                    try { hecho = await guardarUna(a.registro, d.nombre); trabajando(false); dlg.close(); }
+                    catch (e) { trabajando(false); estado('No se guardó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); }
+                } }],
+                alCerrar: function () { listo(hecho || { cancelado: true }); }
+            });
+        });
+    }
+    async function guardarUna(registro, nombre) {
+        var nuevo = await crearVisita(registro);
+        ponerEnCopia([nuevo]);
+        avisar('✅ Guardado ' + nuevo.ID + ' · ' + nombre + ' sin novedad (ejecutado el ' + nuevo['FECHA DE EJECUCIÓN'] + ').',
+            { texto: '↶ Deshacer', fn: function () { borrarVisitas([nuevo.ID]); } });
+        return { registro: nuevo };
+    }
+
+    // ---------- 5. ☑ Varios lotes sin novedad ----------
+    // lotes: [{ id, mr, lote, nombre, cuad, area, ejec, pendiente }] · listo(): se llama si se guardó al menos uno
+    async function varios(lotes, listo) {
+        if (!(await usuario())) return sinSesion('✅ Sin novedad a varios lotes');
+        var h = hoy(), filas = clasificarVarios(lotes, copia().registros, h), solo = false, items = null, guardados = [];
+        function repintar() {
+            el('cuenta').innerHTML = H.htmlCuenta(cuentaVarios(filas));
+            el('lista').innerHTML = H.htmlFilasVarios(filas, { hoy: h, solo: solo });
+            var n = filas.filter(function (f) { return f.marcado; }).length, b = boton('ok');
+            if (b) { b.textContent = '✅ Guardar ' + n + ' sin novedad'; b.disabled = !n; }
+        }
+        abrir({
+            titulo: '✅ Sin novedad a varios lotes',
+            sub: 'Cada lote elegido queda con una visita de lote ejecutado, todos los ítems en SI y sin observaciones. Los que tienen novedades por subsanar no se pueden marcar.',
+            html: H.htmlVarios(filas, cuentaVarios(filas), { interventor: interventor(), hoy: h, solo: solo }),
+            foco: false,
+            acciones: [{ texto: '✅ Guardar', clase: 'primario', id: 'ok', fn: guardar }],
+            alCerrar: function () { if (guardados.length && listo) listo(); }
+        });
+        repintar();
+        el('cont').addEventListener('change', function (ev) {
+            var t = ev.target;
+            if (t.dataset.mrI != null) filas[+t.dataset.mrI].marcado = t.checked;
+            else if (t.dataset.mrF != null) {
+                var f = filas[+t.dataset.mrF];
+                f.fecha = fechaEscrita(t.value, h);
+                if (f.estado === 'sinfecha' && f.fecha) f.estado = 'listo';
+                else if (f.estado === 'listo' && !f.fecha) f.estado = 'sinfecha';
+                if (f.estado === 'error') f.estado = f.fecha ? 'listo' : 'sinfecha';
+            } else if (t.dataset.mr === 'solo') solo = t.checked;
+            else return;
+            repintar();
+        });
+        el('cont').addEventListener('click', function (ev) {
+            if (!ev.target.closest('[data-mr="poner-fecha"]')) return;
+            var v = fechaEscrita(el('fecha-todos').value, h);
+            if (!v) { estado('Elija una fecha de ejecución (no puede ser futura).', 'error'); return el('fecha-todos').focus(); }
+            var n = 0;
+            filas.forEach(function (f) { if (f.estado === 'sinfecha') { f.fecha = v; f.estado = 'listo'; n++; } });
+            estado(n ? 'Fecha puesta a ' + n + (n === 1 ? ' lote.' : ' lotes.') : 'No quedaban lotes sin fecha.', 'ok');
+            repintar();
+        });
+        async function guardar() {
+            var iv = el('interventor').value.trim(), elegidas = filas.filter(function (f) { return f.marcado; });
+            if (!iv) { estado('Escriba el interventor (iniciales).', 'error'); return el('interventor').focus(); }
+            var sinF = elegidas.filter(function (f) { return !f.fecha; });
+            if (sinF.length) { estado('Falta la fecha de ejecución de: ' + sinF.map(function (f) { return f.nombre; }).join(', ') + '. Escríbala o use «Poner a los…».', 'error'); return; }
+            recordarInterventor(iv);
+            trabajando(true);
+            try { if (!items) items = await itemsEjecucion(); } catch (e) { items = copia().items || []; }
+            var mal = 0, nuevos = [];
+            for (var i = 0; i < elegidas.length; i++) {
+                var f = elegidas[i];
+                estado('Guardando ' + (i + 1) + ' de ' + elegidas.length + '…');
+                var a = registroSinNovedad(Object.assign({}, f, datosFijos(), { ejec: f.fecha, ejecLibre: true, interventor: iv, items: items, hoy: h }));
+                if (a.falta) { f.estado = 'error'; f.error = 'falta ' + a.falta.join(' y '); mal++; continue; }
+                try {
+                    var nuevo = await crearVisita(a.registro);
+                    nuevos.push(nuevo); guardados.push(nuevo.ID);
+                    f.estado = 'guardado'; f.guardadoId = nuevo.ID; f.marcado = false;
+                } catch (e) { f.estado = 'error'; f.error = 'no se guardó: ' + mensajeError(e); mal++; }
+                repintar();
+            }
+            if (nuevos.length) ponerEnCopia(nuevos);
+            trabajando(false);
+            repintar();
+            if (!mal) {
+                var ids = guardados.slice();
+                dlg.close();
+                avisar('✅ ' + ids.length + (ids.length === 1 ? ' visita guardada' : ' visitas guardadas') + ' sin novedad.', { texto: '↶ Deshacer', fn: function () { borrarVisitas(ids); } });
+            } else estado(nuevos.length + ' guardadas. ' + mal + (mal === 1 ? ' no se pudo' : ' no se pudieron') + ': siguen elegidas, toque Guardar para intentar de nuevo.', 'error');
+        }
+    }
+
+    // ---------- 2. ➕ Pre-ruta ----------
+    // lotes: [{ id, nombre, cuad, ejec }] · listo(): se llama al guardar
+    async function preruta(lotes, listo) {
+        var enlace = 'subsanaciones.html?preruta=' + encodeURIComponent(lotes.map(function (l) { return l.id; }).join(','));
+        var u = await usuario();
+        if (!u) return sinSesion('➕ Pre-ruta', enlace);
+        var h = hoy(), filas = lotes.map(function (l) { return Object.assign({}, l, { cuad: cuadDe(l.cuad), fecha: fechaEscrita(l.ejec, h) || h }); });
+        abrir({
+            titulo: '➕ Pre-ruta · ' + (filas.length === 1 ? filas[0].nombre : filas.length + ' lotes'),
+            sub: 'Cuadrilla y fecha de ejecución de cada lote (la del último reporte o hoy; se pueden cambiar).',
+            html: H.htmlPreruta(filas, { hoy: h, enlace: enlace }),
+            foco: false,
+            acciones: [{ texto: '➕ Agregar a la pre-ruta', clase: 'primario', id: 'ok', fn: guardar }]
+        });
+        async function guardar() {
+            filas.forEach(function (f, i) {
+                f.cuad = cuadDe(dlg.querySelector('[data-mr-c="' + i + '"]').value);
+                f.fecha = fechaEscrita(dlg.querySelector('[data-mr-f="' + i + '"]').value, h);
+            });
+            var malC = filas.filter(function (f) { return !/^\d{1,2}$/.test(f.cuad); }), malF = filas.filter(function (f) { return !f.fecha; });
+            if (malC.length) return estado('Falta la cuadrilla (número) de: ' + malC.map(function (f) { return f.nombre; }).join(', ') + '.', 'error');
+            if (malF.length) return estado('Falta la fecha de ejecución (no futura) de: ' + malF.map(function (f) { return f.nombre; }).join(', ') + '.', 'error');
+            trabajando(true);
+            var hechos = [], error = '';
+            for (var g of porCuadrilla(filas)) {
+                estado('Guardando la pre-ruta de la cuadrilla ' + g.cuad + '…');
+                try {
+                    // Lo de la base justo antes: así no se pisa lo que se agregó desde otro equipo
+                    var r = await supabase.from('rutas').select('*').eq('cuadrilla', g.cuad).eq('usuario', u.id);
+                    if (r.error) throw r.error;
+                    var m = mezclarParadas(r.data, g.lotes, new Date().toISOString());
+                    var res = await supabase.rpc('guardar_ruta', { cuadrilla: g.cuad, paradas: m.paradas });
+                    if (res.error) throw res.error;
+                    var c = copia();
+                    c.rutas = (c.rutas || []).filter(function (x) { return String(x.cuadrilla) !== g.cuad; }).concat(aCopia(res.data || []));
+                    guardarLS('subsanaciones_cache', c);
+                    hechos.push('C' + g.cuad + ': ' + [m.agregados.length && m.agregados.length + ' agregado' + (m.agregados.length === 1 ? '' : 's'),
+                        m.actualizados.length && m.actualizados.length + ' con fecha nueva', m.iguales.length && m.iguales.length + ' ya estaba' + (m.iguales.length === 1 ? '' : 'n')].filter(Boolean).join(', ') +
+                        ' (' + m.paradas.length + ' en total)');
+                } catch (e) { error = 'Cuadrilla ' + g.cuad + ': ' + mensajeError(e); break; }
+            }
+            trabajando(false);
+            if (hechos.length) cambio('subs-cambio');
+            if (error) return estado((hechos.length ? 'Guardado ' + hechos.join(' · ') + '. ' : '') + 'No se guardó: ' + error + '. Intente de nuevo.', 'error');
+            dlg.close();
+            if (listo) listo();
+            avisar('➕ Pre-ruta ' + hechos.join(' · ') + '.', { texto: 'Ver', fn: function () { location.href = 'subsanaciones.html'; } });
+        }
+    }
+
+    // ---------- 3. ✓ Subsanar con evidencia ----------
+    // d: { id, nombre } -> { abrir: true } si no se puede aquí (sin sesión o la visita no está en la copia)
+    async function subsanar(d) {
+        if (!(await usuario())) return { abrir: true };
+        var c = copia(), r = (c.registros || []).filter(function (x) { return x.ID === d.id; })[0];
+        if (!r || r.ESTADO !== 'PENDIENTE') return { abrir: true };
+        var plan = planSubsanar(r, c.items, c.itemsOperacion), h = hoy(), subiendo = false, avisadoSin = false;
+        var carpeta = (function () { var x = leer('subs_drive_carpeta', null); return x && x.id ? x : null; })();
+        function textoBoton() { return driveConectado() ? '📷 Fotos → PDF → Drive' : '☁️ Conectar Drive para subir fotos'; }
+        abrir({
+            titulo: '✓ Subsanar · ' + d.nombre + ' · ' + d.id,
+            html: H.htmlSubsanar({ nombre: d.nombre, pasan: plan.pasan, quedan: plan.quedan, hoy: h, evidencia: '', driveBoton: textoBoton(), driveOff: !driveId(),
+                driveTxt: driveId() ? (driveConectado() ? 'Elija las fotos: se arma el PDF, se sube a ' + (carpeta ? '📁 ' + carpeta.nombre : 'Mi unidad › Subsanaciones') + ' › carpeta del día y el enlace queda abajo.' : 'Conecte su Drive (cuenta institucional) y luego elija las fotos.') : 'Drive no está configurado en este equipo: pegue el enlace de la evidencia.' }),
+            foco: false,
+            acciones: [{ texto: 'Subsanar sin evidencia', clase: 'primario', id: 'ok', fn: guardar }]
+        });
+        var ev = el('evidencia');
+        function pintarOk() { boton('ok').textContent = ev.value.trim() ? '✓ Subsanar' : 'Subsanar sin evidencia'; }
+        ev.addEventListener('input', function () { avisadoSin = false; pintarOk(); });
+        el('fotos').addEventListener('click', function () {
+            if (driveConectado()) { el('archivos').value = ''; return el('archivos').click(); }
+            // El permiso de Google se pide en este mismo toque (si no, el navegador bloquea la ventana)
+            el('drive-txt').textContent = 'Abriendo la ventana de Google…';
+            driveConectar(false).then(function () { el('fotos').textContent = textoBoton(); el('drive-txt').textContent = '✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'; },
+                function (e) { el('drive-txt').textContent = '⚠ ' + mensajeError(e); });
+        });
+        el('archivos').addEventListener('change', async function () {
+            var archivos = Array.from(this.files || []);
+            if (!archivos.length) return;
+            var f = fechaEscrita(el('fecha').value, h) || h, nombre = nombrePdf(r, f), txt = el('drive-txt');
+            subiendo = true; trabajando(true);
+            txt.textContent = 'Armando el PDF con ' + archivos.length + (archivos.length === 1 ? ' foto…' : ' fotos…');
+            var pdf = null;
+            try {
+                var fp = await import('../subsanaciones/fotospdf.js');
+                pdf = await fp.fotosAPdf(fp.ordenar(await fp.examinar(archivos), 'fecha'), { diseno: 'carta4', reducir: true, nombre: nombre, devolver: true }, function () {});
+                if (!pdf.bytes) throw new Error('ninguna foto se pudo poner en el PDF');
+                txt.textContent = 'Subiendo a Drive…';
+                var destino = carpeta || 'Subsanaciones', sub = await subirPdf(pdf.bytes, pdf.nombre, f, destino);
+                ev.value = sub.enlace;
+                txt.textContent = '✓ Subido a ' + (carpeta ? '📁 ' : 'Mi unidad › ') + nombreCarpeta(f, destino) + ' (' + sub.compartido + '). Falta tocar «✓ Subsanar».';
+            } catch (e) {
+                if (pdf && pdf.bytes) {
+                    var zp = await import('../subsanaciones/zippdf.js');
+                    zp.descargar(pdf.bytes, pdf.nombre, 'application/pdf');
+                    txt.textContent = '⚠ No se pudo subir (' + mensajeError(e) + '). Se descargó el PDF: súbalo y pegue el enlace.';
+                } else txt.textContent = '⚠ No se pudo armar el PDF: ' + mensajeError(e);
+            }
+            subiendo = false; trabajando(false); pintarOk();
+        });
+        async function guardar() {
+            if (subiendo) return;
+            var f = fechaEscrita(el('fecha').value, h);
+            if (!f) { estado('Elija la fecha de subsanación (no puede ser futura).', 'error'); return el('fecha').focus(); }
+            if (!ev.value.trim() && !avisadoSin) {
+                avisadoSin = true;
+                return estado('No hay evidencia: la interventoría la pide al momento de subsanar. Toque otra vez «Subsanar sin evidencia» para seguir igual.', 'aviso');
+            }
+            trabajando(true); estado('Guardando…');
+            try {
+                var res = await api.enviar('actualizar', { id: r.ID, registro: cambioSubsanar(plan.pasan, { fecha: f, obs: el('obs').value, evidencia: ev.value }) });
+                reemplazarEnCopia(res.registro);
+                trabajando(false); dlg.close();
+                avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
+            } catch (e) { trabajando(false); estado('No se subsanó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); }
+        }
+        return { abierta: true };
+    }
+
+    // ---------- 4. ✅ Sin novedad en rutas LV/RyT ----------
+    // d: { tipo: 'lv' | 'ryt', ruta } -> { abrir: true } sin sesión (la página abre ✅ Revisión)
+    async function revisionSN(d) {
+        if (!(await usuario())) return { abrir: true };
+        var h = hoy(), hora = new Date().getHours();
+        var r = revisionSinNovedad({ id: crypto.randomUUID(), tipo: d.tipo, ruta: d.ruta, hoy: h, hora: hora, turno: leer('revision_turno_' + h, '') });
+        var cola = leer('revisiones_cola', {}), lista = leer('revisiones_cache', []).concat(Object.keys(cola).map(function (k) { return cola[k]; }));
+        var rep = repetidaDe(lista, r), titulo = '✅ ' + (r.tipo === 'ryt' ? 'RyT' : 'LV') + ' sin novedad · ' + nombreRevision(r);
+        if (!rep) return guardarRevision(r, titulo);
+        abrir({
+            titulo: titulo,
+            html: '<p class="mr-txt">Ya hay una revisión de hoy de esta ruta' + (rep.turno ? ' (turno ' + H.esc(rep.turno) + ')' : '') + '. ¿Registrar otra igual, con todo en OK?</p>',
+            foco: false,
+            acciones: [{ texto: '✅ Registrar otra', clase: 'primario', fn: function () { guardarRevision(r, titulo); } }]
+        });
+        return { abierta: true };
+    }
+    async function guardarRevision(r, titulo) {
+        var res;
+        try {
+            res = await supabase.from('revisiones').upsert(filaRevision(r)).select().single();
+            if (res.error) throw res.error;
+        } catch (e) { avisar('No se guardó la revisión: ' + mensajeError(e) + '. Intente de nuevo o regístrela en ✅ Revisión.'); if (dlg && dlg.open) dlg.close(); return { error: true }; }
+        var hecha = res.data;
+        guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }).concat(hecha));
+        var hora = new Date().getHours();
+        abrir({
+            titulo: titulo,
+            html: H.htmlMensaje({ aviso: '✓ Revisión guardada con todo en OK (verificación en operación, turno ' + H.esc(hecha.turno || r.turno) + ').', texto: mensajeRevision(hecha, leer('revision_msg_formato_' + r.tipo, ''), hora) }),
+            foco: false,
+            acciones: accionesMensaje(async function () {
+                trabajando(true);
+                var b = await supabase.from('revisiones').delete().eq('id', hecha.id);
+                trabajando(false);
+                if (b.error) return estado('No se borró: ' + mensajeError(b.error) + '.', 'error');
+                guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }));
+                dlg.close();
+                avisar('↶ Deshecho: se borró la revisión de ' + nombreRevision(hecha) + '.');
+            })
+        });
+        return { registro: hecha };
+    }
+
+    // ---------- 4. ✅ Tramo sin novedades ----------
+    // t: el tramo como lo tiene el mapa -> { abrir: true } sin sesión (la página abre 🚶 Tramos)
+    async function tramoSN(t) {
+        var u = await usuario();
+        if (!u) return { abrir: true };
+        var antes = Object.assign({}, t), n = tramoSinNovedad(t, leer('tramos_pref', {}), hoy(), new Date().getHours());
+        var r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(n), { usuario: u.id }), { onConflict: 'id' });
+        if (r.error) { avisar('No se guardó el tramo: ' + mensajeError(r.error) + '. Intente de nuevo o regístrelo en 🚶 Tramos.'); return { error: true }; }
+        cambio('tramos-cambio', n.id);
+        abrir({
+            titulo: '✅ Tramo revisado sin novedades',
+            html: H.htmlMensaje({ aviso: '✓ ' + H.esc(n.tramo || 'Tramo') + ' quedó revisado, sin novedades.', texto: n.mensaje }),
+            foco: false,
+            acciones: accionesMensaje(async function () {
+                trabajando(true);
+                var b = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(Object.assign({}, antes, { hora: Date.now() })), { usuario: u.id }), { onConflict: 'id' });
+                trabajando(false);
+                if (b.error) return estado('No se deshizo: ' + mensajeError(b.error) + '.', 'error');
+                cambio('tramos-cambio', n.id);
+                dlg.close();
+                avisar('↶ Deshecho: el tramo vuelve a estar pendiente.');
+            })
+        });
+        return { tramo: n };
+    }
+
+    return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
+        visitaDeHoy: function (mr, lote) { return visitaDeHoy(copia().registros, mr, lote, hoy()); } };
+}

@@ -73,6 +73,9 @@
     .ruta-estado.subsanar { color: #9a3412; background: #ffedd5; }
     .ficha-lote .acciones a.subsanar-btn { color: #fff; background: #15803d; }
     .ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; }
+    .ficha-lote .acciones .sn-btn { color: #fff; background: #15803d; }
+    .ficha-lote .acciones .sn-btn:hover { background: #166534; }
+    .ficha-lote .acciones .sn-btn:disabled { opacity: .7; cursor: progress; }
     .ficha-lote .acciones a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
     #leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; }
     #leyenda span { display: inline-flex; align-items: center; gap: 5px; }
@@ -339,6 +342,7 @@
 <div id="ficha" role="dialog" aria-label="Datos del lote"><div class="asa"></div><button type="button" class="ampliar-ficha" data-ampliar aria-label="Ampliar">⤢</button><button type="button" class="cerrar" id="ficha-cerrar" aria-label="Cerrar">×</button><div id="ficha-contenido"></div></div>
 <div id="sel-barra" hidden><div class="txt" id="sel-txt"></div>
     <button type="button" class="secundario" id="sel-cancelar">Cancelar</button>
+    <button type="button" class="secundario" id="sel-sinnov" title="Registrar a cada lote elegido una visita sin novedad">✅ Sin novedad</button>
     <button type="button" class="primario" id="sel-crear">Crear pre-ruta</button></div>
 <button type="button" class="primario" id="btn-capas" aria-controls="hoja-capas">🗂 Capas</button>
 <div id="hoja-capas" role="dialog" aria-label="Capas del mapa"><div class="asa"></div>
@@ -359,7 +363,19 @@
     var IDX = window.indiceRapido || { cuadrillas: {}, lotes: {}, mrs: {}, capas: {} };
     var $ = function (id) { return document.getElementById(id); };
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-    function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, Math.max(3500, msg.length * 60)); }
+    // accion (opcional): { texto, fn } pone un botón en el aviso (p. ej. «↶ Deshacer») y lo deja más tiempo (12 s)
+    function toast(msg, accion) {
+        var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t);
+        if (accion && accion.texto) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'mr-toast-acc'; b.textContent = accion.texto;
+            b.onclick = function () { t.style.display = 'none'; clearTimeout(toast.t); accion.fn(); };
+            t.appendChild(b);
+        }
+        toast.t = setTimeout(function () { t.style.display = 'none'; }, accion ? 12000 : Math.max(3500, msg.length * 60));
+    }
+    // Las acciones rápidas de la ficha (src/mapa/rapido.js) avisan con este mismo aviso
+    window.mapaToast = toast;
     function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     function leer(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
 
@@ -666,40 +682,61 @@
                 toast('KML descargado: ábralo con Google Earth. En Earth Pro, el vuelo alrededor está en la lista de lugares.');
             }
         }
-        // ✅ Revisado sin novedad: se guarda aquí mismo (src/mapa/main.js) y la ficha queda abierta con la visita nueva.
-        // Si falta algo (sesión, interventor, fecha de ejecución) se abre Subsanaciones como antes para completarlo.
+        // ⚡ Acciones rápidas de la ficha (src/mapa/rapido.js → window.MapaRapido): se guardan aquí mismo y la ficha queda
+        // abierta. Sin sesión (o si algo no se puede desde el mapa) se abre la página de siempre con el enlace del botón.
+        var R = window.MapaRapido;
         var sn = ev.target.closest && ev.target.closest('a[data-sin-novedad]');
-        if (sn && capaFicha && window.FichaLote && window.FichaLote.guardarSinNovedad) {
+        if (sn && capaFicha && R) {
             ev.preventDefault();
             if (sn.dataset.guardando) return;
-            var cl = capaFicha, pl = cl.lote, lt = pl.l && pl.l !== 'NA' ? String(pl.l) : '', inf = infoFicha(cl) || {};
-            var yaHoy = window.FichaLote.visitaDeHoy(pl.m, lt);
+            var dl = datoLote(capaFicha);
+            var yaHoy = R.visitaDeHoy(dl.mr, dl.lote);
             if (yaHoy && sn.dataset.otraVez !== yaHoy) {
                 sn.dataset.otraVez = yaHoy;
                 toast('Este lote ya tiene una visita de hoy (' + yaHoy + '). Si quiere registrar otra, toque de nuevo «Revisado sin novedad».');
                 return;
             }
-            sn.dataset.guardando = '1';
-            sn.classList.add('guardando');
-            sn.textContent = '⏳ Guardando…';
-            window.FichaLote.guardarSinNovedad({ mr: pl.m, lote: lt, cuad: (inf.reporte && inf.reporte.cuad) || pl.c, area: pl.a, ejec: inf.reporte && inf.reporte.fecha })
-                .then(function (res) {
-                    if (res.falta) {
-                        toast('Falta ' + res.falta.join(' y ') + ' para guardarla desde el mapa: se abre Subsanaciones para completarlo.');
-                        setTimeout(function () { location.href = sn.href; }, 1600);
-                        return;
-                    }
-                    copiaSubs = null; ultimas = null;
-                    repintarLotes();
-                    refrescarFicha();
-                    toast('✅ Guardado ' + res.registro.ID + ' · ' + (lt ? 'lote ' + lt : pl.m) + ' revisado sin novedad (ejecutado el ' + res.registro['FECHA DE EJECUCIÓN'] + ').');
-                })
-                .catch(function (err) {
-                    delete sn.dataset.guardando;
-                    sn.classList.remove('guardando');
-                    sn.textContent = '✅ Revisado sin novedad';
-                    toast('No se guardó: ' + (err && err.message || err) + '. Intente de nuevo.');
-                });
+            enProceso(sn, '⏳ Guardando…');
+            R.sinNovedad(dl).then(function (res) {
+                if (res.abrir) { toast('Se abre Subsanaciones para completar la visita (inicie sesión si se lo pide).'); setTimeout(function () { location.href = sn.href; }, 900); return; }
+                if (res.cancelado) finProceso(sn);
+            }, function (err) { finProceso(sn); toast('No se guardó: ' + (err && err.message || err) + '. Intente de nuevo.'); });
+            return;
+        }
+        var pr = ev.target.closest && ev.target.closest('a[data-preruta]');
+        if (pr && capaFicha && R) { ev.preventDefault(); R.preruta([datoLote(capaFicha, true)]); return; }
+        var subs = ev.target.closest && ev.target.closest('a[data-subsanar]');
+        if (subs && capaFicha && R) {
+            ev.preventDefault();
+            if (subs.dataset.guardando) return;
+            enProceso(subs, '⏳ Abriendo…');
+            R.subsanar({ id: subs.dataset.subsanar, nombre: datoLote(capaFicha).nombre }).then(function (res) {
+                finProceso(subs);
+                if (res.abrir) location.href = subs.href;
+            }, function () { finProceso(subs); location.href = subs.href; });
+            return;
+        }
+        var rsn = ev.target.closest && ev.target.closest('[data-rev-sn]');
+        if (rsn && R) {
+            ev.preventDefault();
+            if (rsn.disabled) return;
+            rsn.disabled = true;
+            R.revisionSN({ tipo: rsn.dataset.revSn, ruta: rsn.dataset.ruta }).then(function (res) {
+                rsn.disabled = false;
+                if (res.abrir) location.href = 'revision.html?tipo=' + encodeURIComponent(rsn.dataset.revSn) + '&ruta=' + encodeURIComponent(rsn.dataset.ruta);
+            }, function (err) { rsn.disabled = false; toast('No se guardó: ' + (err && err.message || err)); });
+            return;
+        }
+        var tsn = ev.target.closest && ev.target.closest('[data-tr-sn]');
+        if (tsn && R) {
+            ev.preventDefault();
+            var tt = trDe(tsn.dataset.trSn);
+            if (!tt || tsn.disabled) return;
+            tsn.disabled = true;
+            R.tramoSN(tt).then(function (res) {
+                tsn.disabled = false;
+                if (res.abrir) location.href = 'tramos.html?revisar=' + encodeURIComponent(tt.id);
+            }, function (err) { tsn.disabled = false; toast('No se guardó: ' + (err && err.message || err)); });
             return;
         }
         var punto = ev.target.closest && ev.target.closest('[data-aqui-punto]');
@@ -1361,13 +1398,18 @@
             }).filter(function (h, i, a) { return a.indexOf(h) === i; }).join('') +
             '<div class="bloque"><div class="txt">🟢 Inicio · 🏁 Fin' + (capas.every(function (c) { return c.capa === 'rutas_ryt'; }) ? '' : ' · Barrer en sentido contrario al flujo vehicular. Los puntos de inicio, fin y recorrido son de obligatorio cumplimiento.') + '</div></div>' +
             '<div class="acciones">' +
+                // ✅ Sin novedad: la revisión con todo en OK se guarda aquí mismo y sale el mensaje para el grupo (src/mapa/rapido.js)
+                capas.map(function (c) {
+                    var tipo = c.capa === 'rutas_ryt' ? 'ryt' : 'lv';
+                    return '<button type="button" class="boton sn-btn subs" data-rev-sn="' + tipo + '" data-ruta="' + esc(c.datos.n) + '">✅ Sin novedad' + (capas.length > 1 ? ' ' + (tipo === 'ryt' ? 'RyT' : 'LV') + ' ' + esc(c.datos.n) : '') + '</button>';
+                }).filter(function (h, i, a) { return a.indexOf(h) === i; }).join('') +
                 (inicio ? '<a class="boton primario" href="' + esc(urlComoLlegar(L.latLng(inicio))) + '" target="_blank" rel="noopener">🧭 Ir al inicio</a>' +
                     '<a class="boton secundario" href="' + esc(urlCalle(L.latLng(inicio))) + '" target="_blank" rel="noopener">🚶 Street View</a>' : '') +
                 '<button type="button" class="boton secundario" data-copiar-ruta="' + esc(capas.map(function (c) { return c.datos.n; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(', ')) + '">📋 Copiar ruta</button>' +
                 // Lleva a la revisión con la ruta ya puesta (la misma ruta puede estar en LV y en RyT: un botón por cada una)
                 capas.map(function (c) {
                     var tipo = c.capa === 'rutas_ryt' ? 'ryt' : 'lv';
-                    return '<a class="boton primario" href="revision.html?tipo=' + tipo + '&ruta=' + encodeURIComponent(c.datos.n) + '">✅ Registrar revisión' + (capas.length > 1 ? ' ' + (tipo === 'ryt' ? 'RyT' : 'LV') : '') + '</a>';
+                    return '<a class="boton primario" href="revision.html?tipo=' + tipo + '&ruta=' + encodeURIComponent(c.datos.n) + '">📝 Registrar revisión' + (capas.length > 1 ? ' ' + (tipo === 'ryt' ? 'RyT' : 'LV') : '') + '</a>';
                 }).filter(function (h, i, a) { return a.indexOf(h) === i; }).join('') +
                 '<button type="button" class="boton secundario ancho" data-barrido-quitar>✕ Quitar selección</button>' +
             '</div></div>';
@@ -1475,7 +1517,7 @@
             (info ? window.FichaLote.htmlMas(info) : '') +
             '<div class="acciones">' +
                 // &volver=: al guardar, Subsanaciones regresa a este mapa con la ficha del lote abierta
-                (u && u.ESTADO === 'PENDIENTE' ? '<a class="boton subsanar-btn subs" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✓ Marcar subsanado</a>'
+                (u && u.ESTADO === 'PENDIENTE' ? '<a class="boton subsanar-btn subs" data-subsanar="' + esc(u.ID) + '" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✓ Marcar subsanado</a>'
                     // Sin pendientes: la visita sin novedad abre ya con todos los ítems en SI (y la fecha y cuadrilla del último
                     // reporte de ejecución, si se sabe): solo queda revisar y tocar Guardar
                     : '<a class="boton subsanar-btn subs" data-sin-novedad href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&sinnovedad=1' +
@@ -1485,7 +1527,7 @@
                 '<button type="button" class="boton secundario" data-aqui>' + (fijada && fijada.id === idCapa(capa) ? '↺ Usar GPS' : '📍 Estoy aquí') + '</button>' +
                 '<a class="boton secundario" href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">📋 Registrar subsanación</a>' +
                 // Arma la pre-ruta con solo este lote (en subsanaciones se confirma la cuadrilla y la fecha)
-                '<a class="boton secundario" href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '">➕ Pre-ruta</a>' +
+                '<a class="boton secundario" data-preruta href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '">➕ Pre-ruta</a>' +
                 // Otras formas de llegar, más pequeñas: ocupan un solo renglón
                 '<div class="acc-otras"><a class="boton secundario" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>' +
                 '<a class="boton secundario" data-calle href="' + esc(urlCalle(puntoCercano(capa))) + '" target="_blank" rel="noopener">🚶 Street View</a>' +
@@ -1665,6 +1707,18 @@
         return r ? { r: r, items: (/^OPE-/.test(r.ID) ? c.itemsOperacion : c.items) || [], t: c.t } : null;
     }
     // La de la pre-ruta si la hay; si no, la visita más reciente del lote en la copia (ya viene ordenada)
+    // Lo que necesitan las acciones rápidas (src/mapa/rapido.js) de un lote del mapa. paraRuta: la cuadrilla es la de la
+    // programación (la pre-ruta va por cuadrilla); si no, la del último reporte de ejecución
+    function datoLote(capa, paraRuta) {
+        var p = capa.lote, lote = p.l && p.l !== 'NA' ? String(p.l) : '', inf = infoFicha(capa) || {}, u = visitaDeCapa(capa), rep = inf.reporte || {};
+        return { id: idCapa(capa), mr: p.m || '', lote: lote, nombre: lote ? 'Lote ' + lote : (p.m || 'Lote'), area: p.a || '', ejec: rep.fecha || '',
+            cuad: paraRuta ? p.c || rep.cuad || '' : rep.cuad || p.c || '', pendiente: !!(u && u.ESTADO === 'PENDIENTE') };
+    }
+    function enProceso(b, texto) { b.dataset.guardando = '1'; b.dataset.texto = b.textContent; b.classList.add('guardando'); b.textContent = texto; }
+    function finProceso(b) { delete b.dataset.guardando; b.classList.remove('guardando'); if (b.dataset.texto) b.textContent = b.dataset.texto; }
+    // Lo guardado desde la ficha (visitas, subsanado, pre-ruta) ya está en la copia del equipo: colores y ficha al día
+    window.addEventListener('subs-cambio', function () { copiaSubs = null; ultimas = null; repintarLotes(); refrescarFicha(); });
+    window.addEventListener('tramos-cambio', function (e) { sincronizarTramos(e.detail).then(refrescarFichaTramo); });
     function visitaDeCapa(capa) {
         if (capa.rutaVisita) { var v = visitaGuardada(capa.rutaVisita); return v ? v.r : null; }
         var c = copia(), p = capa.lote, lote = p.l && p.l !== 'NA' ? String(p.l) : '', mr = String(p.m || '').toUpperCase();
@@ -2384,8 +2438,9 @@
         document.body.classList.toggle('con-sel', !!seleccion);
         if (!seleccion) return;
         $('sel-txt').innerHTML = seleccion.length ? '<b>' + seleccion.length + ' lote' + (seleccion.length === 1 ? '' : 's') + '</b> · ' + esc(seleccion.join(', '))
-            : '<b>Toque los lotes</b> para la pre-ruta';
+            : '<b>Toque los lotes</b> para la pre-ruta o para marcarlos sin novedad';
         $('sel-crear').disabled = !seleccion.length;
+        $('sel-sinnov').disabled = !seleccion.length;
     }
     function modoSel(on) {
         var antes = seleccion || [];
@@ -2397,8 +2452,19 @@
         if (on) toast(activas.length ? 'Toque los lotes que quiere en la pre-ruta.' : 'Elija una cuadrilla y toque sus lotes.');
     }
     $('sel-cancelar').onclick = function () { modoSel(false); };
+    // ✅ Sin novedad a todos los elegidos: una visita sin novedad por lote, revisando la fecha de ejecución de cada uno
+    $('sel-sinnov').onclick = function () {
+        if (!seleccion || !seleccion.length || !window.MapaRapido) return;
+        window.MapaRapido.varios(lotesSel(false), function () { modoSel(false); });
+    };
+    // Lotes elegidos con lo que necesitan las acciones rápidas (src/mapa/rapido.js)
+    function lotesSel(paraRuta) {
+        return (seleccion || []).map(function (id) { var c = partesDe(id)[0]; return c ? datoLote(c, paraRuta) : null; }).filter(Boolean);
+    }
     $('sel-crear').onclick = function () {
         if (!seleccion || !seleccion.length) return;
+        // ➕ La pre-ruta se arma aquí mismo (cuadrilla y fecha por lote); sin el módulo, como antes en Subsanaciones
+        if (window.MapaRapido) return window.MapaRapido.preruta(lotesSel(true), function () { modoSel(false); });
         // Cuadrilla: la de los lotes si todos son de la misma
         var cuads = seleccion.map(function (id) { var c = partesDe(id)[0]; return c ? String(c.lote.c || '') : ''; })
             .filter(function (c, i, a) { return a.indexOf(c) === i; });
@@ -3365,8 +3431,10 @@
             ((g && g.areas && g.areas.length) ? '<div class="sub-f">⬠ Se revisa por fuera, por el perímetro marcado.</div>' : '') +
             (c ? '<div class="datos">' + dato('Desde usted', o ? distTxt(o.distanceTo(c)) : 'sin GPS') + dato('Centro', coordTxt(c)) + '</div>' : '') +
             '<div class="acciones">' +
+                // ✅ Sin novedades: se marca revisado aquí mismo y sale el mensaje para el grupo (src/mapa/rapido.js)
+                (t.estado !== 'revisado' ? '<button type="button" class="boton sn-btn subs" data-tr-sn="' + esc(t.id) + '" data-seccion="tramos">✅ Revisado sin novedades</button>' : '') +
                 (c ? '<a class="boton primario" data-tr-ir href="' + esc(urlRuta(o, c)) + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' : '') +
-                '<a class="boton ' + (c ? 'secundario' : 'primario ancho') + '" href="tramos.html?revisar=' + encodeURIComponent(t.id) + '" data-seccion="tramos">✅ Registrar revisión</a>' +
+                '<a class="boton ' + (c ? 'secundario' : 'primario ancho') + '" href="tramos.html?revisar=' + encodeURIComponent(t.id) + '" data-seccion="tramos">' + (t.estado !== 'revisado' ? '📝 Registrar revisión' : '✅ Registrar revisión') + '</a>' +
                 '<button type="button" class="boton secundario" data-tr-dibujar="linea">✏️ Dibujar recorrido</button>' +
                 '<button type="button" class="boton secundario" data-tr-dibujar="area" title="Las esquinas del sitio: se revisa por fuera, por el borde">⬠ Dibujar perímetro</button>' +
                 '<button type="button" class="boton secundario" data-tr-dibujar="punto">📍 Marcar un punto</button>' +
