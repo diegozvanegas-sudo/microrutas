@@ -53,4 +53,5 @@ Toda pantalla, ventana (`<dialog>`) o herramienta nueva o cambiada cumple esto a
 - Migraciones de Supabase una por una y con confirmación (`db:esquema` falla en producción).
 - Cambios del mapa solo en `web/mapa_rapido.html`; `index.html` solo si lo piden.
 - Menú **🧹 Aseo** (recorridos de la interventoría de aseo): se agrega a todas las páginas desde `src/encabezado.js` (lista `ASEO`), no en cada `.html`. Su primera sección es 🚶 Tramos a revisar (`tramos.html`, `src/tramos/`, tabla `tramos_revisar` 0034); el dibujo del tramo se hace en el Mapa rápido (`?tramo=<id>`).
+- 📐 **Análisis de lotes** (`analisis.html`, `src/analisis/`, menú «Más»): si cada polígono cumple con su descripción (calles, área, tipo de zona, programación). Solo lee; los datos se recalculan con `node tools/generar_analisis_lotes.mjs` en `web/` cuando cambie la capa o la programación (salen en `public/data/analisis/`). Los límites se mueven en la página, sin recalcular. Lo único que guarda es «🔎 Mi revisión» por polígono (tabla `lotes_revisados`, 0035; sin sesión o sin la tabla no aparece).
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#167a55">
+    <link rel="icon" type="image/png" href="icons/icono-192.png">
+    <link rel="apple-touch-icon" href="icons/icono-192.png">
+    <title>Análisis de lotes</title>
+    <link rel="stylesheet" href="css/leaflet.css">
+</head>
+<body>
+<header>
+    <div class="marca">
+        <span class="logo" aria-hidden="true">📐</span>
+        <div class="nombre"><h1>Análisis de lotes</h1><div class="lema">Zonas verdes · ¿la delimitación de cada lote cumple con lo que dice su descripción?</div></div>
+    </div>
+    <!-- Un desplegable por servicio: Zonas verdes, General (sirve a todos) y LV y RyT. El mapa completo está en "Más" -->
+    <nav class="nav-app" aria-label="Secciones">
+        <details class="nav-menu">
+            <summary>🌿 <span>Zonas verdes</span></summary>
+            <div class="nav-menu-lista">
+                <a href="subsanaciones.html" title="Visitas a los lotes, novedades y pre-rutas">📋 Subsanaciones</a>
+                <a href="mapa_rapido.html" title="Mapa principal de lotes, rutas y visitas">🗺️ Mapa</a>
+                <a href="pqr.html" title="Leer una queja y armar la respuesta">📝 PQR</a>
+                <a href="radicar.html" title="Dejar lista una PQR para radicarla en el formulario de EMVARIAS">🏛️ Radicar PQR</a>
+                <a href="subsanaciones.html#auditar" title="Subir el ZIP de fotos de una cuadrilla y que el motor del PC haga la auditoría">🔍 Auditar ZIP</a>
+                <a href="cruce.html" title="Lo programado por quincena y día contra lo que las cuadrillas reportaron hecho: dónde va cada una">📊 Cruce programado / realizado</a>
+                <a href="optimizar.html" title="La programación del mes contra una armada por sectores: lotes cercanos el mismo día y quincenales a 14 días">🛣️ Programación por cercanía</a>
+                <a href="descuentos.html" title="Documento de descuento de área (cerramiento, predio privado, obra…) con el área dibujada en el mapa">💸 Descuentos</a>
+                <a href="contrato.html?doc=GUIA-CAMPO" id="nav-guia" hidden title="Qué revisar en campo del corte de césped, con ejemplos y lo que dice el contrato">🧭 Guía de campo</a>
+                <a href="requerimiento.html" id="nav-req" hidden title="Requerimientos de interventoría al contratista, en PDF para enviar por correo">📨 Requerimientos</a>
+                <a href="espartillos.html" title="Los espartillos por zona y comuna, con lo programado y ejecutado en el mes">🌾 Espartillos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>📂 <span>General</span></summary>
+            <div class="nav-menu-lista">
+                <a href="pendientes.html" title="Lo que queda por hacer">📌 Pendientes</a>
+                <a href="informe.html" title="Reporte diario de actividades">🗒️ Informe</a>
+                <a href="contrato.html" id="nav-contrato" hidden title="Contratos, convenios y mapas mentales">📜 Contrato</a>
+                <a href="cronogramas.html" title="Recorridos y frecuencias por zona, con su guía en el mapa">🗓️ Cronogramas</a>
+                <a href="programados.html" title="Mensajes de WhatsApp que salen solos a la hora elegida">⏰ Envíos programados</a>
+                <a href="preguntar.html" title="Preguntas sobre el mapa, las revisiones, las visitas y el contrato; las responde Claude desde el PC">🤖 Pregúntale a Claude</a>
+                <a href="instrumento.html" title="Formularios de Google de los instrumentos (plan de choque y domingos), ya llenos para revisar y enviar">🧾 Instrumentos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>🚛 <span>LV y RyT</span></summary>
+            <div class="nav-menu-lista">
+                <a href="horas.html" title="Validar las horas extras con la hora real y los horarios">⏱️ Horas extras</a>
+                <a href="horarios.html" title="Horario de salida de cada ruta de recolección">🕒 Horarios de rutas</a>
+                <a href="revision.html" title="Checklist de LV, RyT y plan de choque, por ruta y por operario">✅ Revisión</a>
+                <a href="despacho.html" title="Reporte de asignación, retrasos, volquetas, motocarros y Stand By">🚦 Despacho</a>
+            </div>
+        </details>
+    </nav>
+    <details class="menu-mas">
+        <summary aria-label="Más opciones">⋯ <span class="largo">Más</span></summary>
+        <div class="menu-lista">
+            <button type="button" class="item-menu" id="btn-recargar">↻ Actualizar</button>
+            <hr>
+            <a class="item-menu" href="index.html" title="Mapa con todas las capas">🗺️ Mapa completo</a>
+            <a class="item-menu" id="menu-usuarios" href="usuarios.html" hidden>👥 Usuarios</a>
+            <a class="item-menu" id="menu-whatsapp" href="whatsapp.html" hidden>💬 WhatsApp</a>
+            <button type="button" class="item-menu" id="btn-salir" hidden>⎋ Salir</button>
+        </div>
+    </details>
+</header>
+<main class="al">
+    <div id="estado" class="al-estado" role="status">Cargando…</div>
+    <div id="aviso"></div>
+    <section class="panel al-panel" id="al-datos" hidden>
+        <div class="al-cab">
+            <h2>📐 Análisis de lotes</h2>
+            <button type="button" class="secundario" id="al-excel">⬇️ Excel de lo filtrado</button>
+        </div>
+        <p class="sub">Cada polígono de la capa se compara con su descripción: si queda junto a las <b>calles que nombra</b>, si su <b>área</b> se parece a la de campo,
+            si la <b>forma</b> va con lo que dice (un sardinel es angosto, un parque no) y si el <b>lote y la microrruta</b> coinciden con la programación.
+            Es una ayuda para saber dónde mirar: un «no cumple» se confirma en el mapa antes de pedir la corrección.</p>
+        <div id="al-cuenta" class="al-cuenta"></div>
+        <p class="sub al-marcas-resumen" id="al-marcas-resumen" hidden></p>
+        <div class="al-filtros">
+            <label>Revisión <select id="al-revision">
+                <option value="general">Todas (el peor resultado)</option>
+            </select></label>
+            <label>Zona <select id="al-zona"><option value="">Todas</option></select></label>
+            <label>Cuadrilla <select id="al-cuad"><option value="">Todas</option></select></label>
+            <label>Motivo <select id="al-motivo"><option value="">Cualquiera</option></select></label>
+            <label id="al-marca-caja" hidden>Mi revisión <select id="al-marca">
+                <option value="">Todos</option>
+                <option value="sin">Sin revisar (y los que cambiaron)</option>
+                <option value="revisados">Ya revisados</option>
+                <option value="bien">✓ Está bien</option>
+                <option value="corregir">✗ Hay que corregir</option>
+                <option value="cambio">⚠ El dibujo cambió</option>
+            </select></label>
+            <label class="al-buscar">Buscar <input type="search" id="al-texto" placeholder="Lote, microrruta, comuna, calle…" autocomplete="off"></label>
+            <label class="al-check"><input type="checkbox" id="al-revisar"> Solo los que hay que revisar</label>
+            <button type="button" class="secundario al-limpiar" id="al-limpiar" hidden>✕ Quitar filtros</button>
+        </div>
+        <details class="al-limites" id="al-limites">
+            <summary>⚙️ Ajustar los límites <span class="sub" id="al-lim-resumen"></span></summary>
+            <div class="al-lim-rejilla">
+                <label>Calle: cumple hasta <span><input type="number" id="u-calle" min="5" max="1000" step="5"> m</span></label>
+                <label>Calle: dudoso hasta <span><input type="number" id="u-calleDuda" min="5" max="3000" step="5"> m</span></label>
+                <label>Calles de referencia hasta <span><input type="number" id="u-ref" min="10" max="3000" step="10"> m</span></label>
+                <label>Área: cumple si una es hasta <span><input type="number" id="u-area" min="1" max="10" step="0.1"> veces la otra</span></label>
+                <label>Área: dudoso hasta <span><input type="number" id="u-areaMal" min="1" max="20" step="0.1"> veces</span></label>
+                <label>Área: no contar diferencias de menos de <span><input type="number" id="u-minDif" min="0" max="500" step="5"> m²</span></label>
+                <label>Sardinel, separador o andén: ancho hasta <span><input type="number" id="u-ancho" min="1" max="50" step="0.5"> m</span></label>
+                <label>Parque, glorieta o cancha: ancho desde <span><input type="number" id="u-anchoMin" min="0.5" max="20" step="0.5"> m</span></label>
+            </div>
+            <div class="al-lim-pie">
+                <span class="sub">Los límites quedan guardados en este equipo. Al moverlos, los conteos y gráficos cambian al instante.</span>
+                <button type="button" class="secundario" id="al-lim-defecto">↺ Volver a los de siempre</button>
+            </div>
+        </details>
+        <div id="al-cuantos" class="al-cuantos" role="status" aria-live="polite"></div>
+        <div class="al-tabs" role="tablist" aria-label="Vistas">
+            <button type="button" role="tab" id="tab-graficos" aria-controls="vista-graficos" aria-selected="true">📊 Gráficos</button>
+            <button type="button" role="tab" id="tab-mapa" aria-controls="vista-mapa" aria-selected="false">🗺️ Mapa</button>
+            <button type="button" role="tab" id="tab-lista" aria-controls="vista-lista" aria-selected="false">📋 Lista</button>
+            <button type="button" role="tab" id="tab-mrs" aria-controls="vista-mrs" aria-selected="false">🧮 Microrrutas</button>
+        </div>
+        <div id="vista-graficos" role="tabpanel" aria-labelledby="tab-graficos" class="al-graficos"></div>
+        <div id="vista-mapa" role="tabpanel" aria-labelledby="tab-mapa" hidden>
+            <div class="al-mapa-barra">
+                <span class="al-leyenda" id="al-leyenda-mapa"></span>
+                <label>Fondo <select id="al-fondo">
+                    <option value="calles">Calles</option>
+                    <option value="satelite">Satélite</option>
+                    <option value="orto">Ortofoto Medellín</option>
+                </select></label>
+            </div>
+            <div id="al-mapa" class="al-mapa"></div>
+            <p class="sub">Un punto por polígono, del color de su resultado. Toque uno para ver su ficha. Se muestran los del filtro (hasta 3.000; filtre por zona o cuadrilla para ver todos).</p>
+        </div>
+        <div id="vista-lista" role="tabpanel" aria-labelledby="tab-lista" hidden>
+            <div class="al-orden">
+                <label>Ordenar <select id="al-orden">
+                    <option value="estado">Lo peor primero</option>
+                    <option value="calle">Más lejos de su calle</option>
+                    <option value="area">Más diferencia de área</option>
+                    <option value="lote">Por lote</option>
+                    <option value="mr">Por microrruta</option>
+                </select></label>
+            </div>
+            <div id="al-lista" class="al-lista"></div>
+            <div class="al-paginas" id="al-paginas"></div>
+        </div>
+        <div id="vista-mrs" role="tabpanel" aria-labelledby="tab-mrs" hidden>
+            <p class="sub">Suma del área dibujada de los polígonos de cada microrruta contra el área de la programación. Arriba las que más se separan.
+                Toque una para ver sus polígonos en la lista.</p>
+            <div id="al-mrs" class="al-mrs"></div>
+        </div>
+    </section>
+    <p class="nota-privada" id="al-fuente"></p>
+</main>
+
+<dialog id="dlg-ficha">
+    <div class="cuerpo">
+        <h2 id="fi-titulo">📐 Lote</h2>
+        <p class="sub" id="fi-sub"></p>
+        <blockquote class="al-texto" id="fi-texto"></blockquote>
+        <div class="al-fi-rejilla">
+            <div id="fi-mapa" class="al-fi-mapa" aria-label="El polígono y las calles que nombra su texto"></div>
+            <div id="fi-revisiones" class="al-fi-revisiones"></div>
+        </div>
+        <p class="sub" id="fi-mapa-nota"></p>
+        <section class="al-fi-marca" id="fi-marca" hidden aria-labelledby="fi-marca-titulo">
+            <div class="al-fi-marca-cab"><b id="fi-marca-titulo">🔎 Mi revisión</b><span id="fi-marca-estado"></span></div>
+            <label class="al-fi-nota">Nota (opcional) <textarea id="fi-nota" rows="2" maxlength="1000" placeholder="Qué se vio: «el texto dice carrera 50 pero el dibujo está bien», «falta el pedazo del sardinel norte»…"></textarea></label>
+            <div class="al-fi-marca-botones">
+                <button type="button" class="secundario al-bien" id="fi-bien">✓ Está bien</button>
+                <button type="button" class="secundario al-corregir" id="fi-corregir">✗ Hay que corregir</button>
+                <button type="button" class="secundario" id="fi-quitar" hidden>Quitar la marca</button>
+            </div>
+            <p class="sub" id="fi-marca-ayuda">La marca la ve todo el equipo. Con «Mi revisión: Sin revisar», al marcar uno se pasa solo al siguiente.</p>
+        </section>
+        <div class="pie">
+            <button type="button" class="secundario" id="fi-cerrar">Cerrar</button>
+            <button type="button" class="secundario" id="fi-ant" title="El anterior de la lista filtrada" aria-label="Anterior">◀<span class="al-largo"> Anterior</span></button>
+            <button type="button" class="secundario" id="fi-sig" title="El siguiente de la lista filtrada" aria-label="Siguiente"><span class="al-largo">Siguiente </span>▶</button>
+            <a class="boton primario" id="fi-mapa-abrir" href="#" target="_blank" rel="noopener" data-seccion="mapa">🗺️ Abrir en el mapa</a>
+        </div>
+    </div>
+</dialog>
+<div class="toast" id="toast"></div>
+<div class="al-tip" id="al-tip" role="tooltip" hidden></div>
+<script src="js/leaflet.js"></script>
+<script type="module" src="/src/analisis/main.js"></script>
+</body>
+</html>
