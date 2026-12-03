@@ -13,6 +13,8 @@ import { crucesDelTexto, lugarDelTexto, quitarLejanos, ordenarEsquinas, geoLimpi
 import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
 import { estiloInstalacion } from '../sesion.js';
+import { crearApi } from '../api.js';
+import { registroSinNovedad, visitaDeHoy } from './sinnovedad.js';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
@@ -41,6 +43,32 @@ window.FichaLote = {
     encuadre: encuadre, urlEarth: urlEarth, kmlLote: kmlLote, alturaTerreno: alturaTerreno
 };
 window.dispatchEvent(new Event('ficha-lista'));
+
+// ✅ Revisado sin novedad: se guarda desde la ficha, sin salir del mapa (sinnovedad.js). Necesita sesión, el interventor
+// (el último que se usó en Subsanaciones) y la fecha del último reporte de ejecución; si falta algo -> { falta } y la
+// ficha abre Subsanaciones como antes. Lo guardado entra a la copia del equipo para que la ficha y los colores lo muestren.
+window.FichaLote.visitaDeHoy = function (mr, lote) { return visitaDeHoy((leer('subsanaciones_cache', null) || {}).registros, mr, lote, hoy()); };
+window.FichaLote.guardarSinNovedad = async function (d) {
+    if (!configurado || !supabase) return { falta: ['la conexión con la base de datos'] };
+    var s = await supabase.auth.getSession();
+    if (!s.data || !s.data.session) return { falta: ['iniciar sesión'] };
+    var c = leer('subsanaciones_cache', null) || {};
+    var ultimo = (c.registros || []).filter(function (r) { return String(r.INTERVENTOR || '').trim(); })[0];
+    var items = await supabase.from('items').select('nombre').eq('tipo', 'EJECUCION').eq('activo', true).order('orden');
+    var armado = registroSinNovedad(Object.assign({}, d, {
+        interventor: localStorage.getItem('subsanaciones_interventor') || (ultimo ? ultimo.INTERVENTOR : ''),
+        usuario: localStorage.getItem('subsanaciones_usuario') || '',
+        items: items.error ? c.items : items.data.map(function (i) { return i.nombre; }),
+        hoy: hoy()
+    }));
+    if (armado.falta) return armado;
+    var nuevo = (await crearApi(supabase).enviar('crear', { registro: armado.registro, tipo: 'EJECUCIÓN' })).registro;
+    c = leer('subsanaciones_cache', null) || {};
+    c.registros = [nuevo].concat((c.registros || []).filter(function (r) { return r.ID !== nuevo.ID; }));
+    try { localStorage.setItem('subsanaciones_cache', JSON.stringify(c)); } catch (e) { /* sin espacio: queda en la base */ }
+    window.dispatchEvent(new Event('ficha-datos'));
+    return { registro: nuevo };
+};
 
 // ⚙️ Esta instalación (0031): el mapa no pide sesión, así que lee lo apagado con config_instalacion (abierta a todos) y
 // esconde los enlaces y botones a esas secciones (⚠️ ✅ 📋 📝, los de la ficha…). Primero lo último guardado en el equipo,

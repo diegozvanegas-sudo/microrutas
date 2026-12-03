@@ -73,6 +73,7 @@
     .ruta-estado.subsanar { color: #9a3412; background: #ffedd5; }
     .ficha-lote .acciones a.subsanar-btn { color: #fff; background: #15803d; }
     .ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; }
+    .ficha-lote .acciones a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
     #leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; }
     #leyenda span { display: inline-flex; align-items: center; gap: 5px; }
     #leyenda i { width: 12px; height: 12px; border-radius: 3px; border: 2px solid; }
@@ -664,6 +665,42 @@
                 setTimeout(function () { URL.revokeObjectURL(enlace.href); }, 4000);
                 toast('KML descargado: ábralo con Google Earth. En Earth Pro, el vuelo alrededor está en la lista de lugares.');
             }
+        }
+        // ✅ Revisado sin novedad: se guarda aquí mismo (src/mapa/main.js) y la ficha queda abierta con la visita nueva.
+        // Si falta algo (sesión, interventor, fecha de ejecución) se abre Subsanaciones como antes para completarlo.
+        var sn = ev.target.closest && ev.target.closest('a[data-sin-novedad]');
+        if (sn && capaFicha && window.FichaLote && window.FichaLote.guardarSinNovedad) {
+            ev.preventDefault();
+            if (sn.dataset.guardando) return;
+            var cl = capaFicha, pl = cl.lote, lt = pl.l && pl.l !== 'NA' ? String(pl.l) : '', inf = infoFicha(cl) || {};
+            var yaHoy = window.FichaLote.visitaDeHoy(pl.m, lt);
+            if (yaHoy && sn.dataset.otraVez !== yaHoy) {
+                sn.dataset.otraVez = yaHoy;
+                toast('Este lote ya tiene una visita de hoy (' + yaHoy + '). Si quiere registrar otra, toque de nuevo «Revisado sin novedad».');
+                return;
+            }
+            sn.dataset.guardando = '1';
+            sn.classList.add('guardando');
+            sn.textContent = '⏳ Guardando…';
+            window.FichaLote.guardarSinNovedad({ mr: pl.m, lote: lt, cuad: (inf.reporte && inf.reporte.cuad) || pl.c, area: pl.a, ejec: inf.reporte && inf.reporte.fecha })
+                .then(function (res) {
+                    if (res.falta) {
+                        toast('Falta ' + res.falta.join(' y ') + ' para guardarla desde el mapa: se abre Subsanaciones para completarlo.');
+                        setTimeout(function () { location.href = sn.href; }, 1600);
+                        return;
+                    }
+                    copiaSubs = null; ultimas = null;
+                    repintarLotes();
+                    refrescarFicha();
+                    toast('✅ Guardado ' + res.registro.ID + ' · ' + (lt ? 'lote ' + lt : pl.m) + ' revisado sin novedad (ejecutado el ' + res.registro['FECHA DE EJECUCIÓN'] + ').');
+                })
+                .catch(function (err) {
+                    delete sn.dataset.guardando;
+                    sn.classList.remove('guardando');
+                    sn.textContent = '✅ Revisado sin novedad';
+                    toast('No se guardó: ' + (err && err.message || err) + '. Intente de nuevo.');
+                });
+            return;
         }
         var punto = ev.target.closest && ev.target.closest('[data-aqui-punto]');
         if (punto) {
