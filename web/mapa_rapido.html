@@ -75,6 +75,8 @@
     .ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; }
     .ficha-lote .acciones .sn-btn { color: #fff; background: #15803d; }
     .ficha-lote .acciones .sn-btn:hover { background: #166534; }
+    .ficha-lote .acciones .quitar-pr { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+    .ficha-lote .acciones .quitar-pr:hover { background: #fee2e2; }
     .ficha-lote .acciones .sn-btn:disabled { opacity: .7; cursor: progress; }
     .ficha-lote .acciones a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
     #leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; }
@@ -705,6 +707,12 @@
         }
         var pr = ev.target.closest && ev.target.closest('a[data-preruta]');
         if (pr && capaFicha && R) { ev.preventDefault(); R.preruta([datoLote(capaFicha, true)]); return; }
+        var qpr = ev.target.closest && ev.target.closest('[data-quitar-preruta]');
+        if (qpr && capaFicha) {
+            if (!R) return toast('Para quitar el lote de la pre-ruta, ábrala en Subsanaciones.');
+            R.quitarPreruta(datoLote(capaFicha));
+            return;
+        }
         var subs = ev.target.closest && ev.target.closest('a[data-subsanar]');
         if (subs && capaFicha && R) {
             ev.preventDefault();
@@ -1528,6 +1536,8 @@
                 '<a class="boton secundario" href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">📋 Registrar subsanación</a>' +
                 // Arma la pre-ruta con solo este lote (en subsanaciones se confirma la cuadrilla y la fecha)
                 '<a class="boton secundario" data-preruta href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '">➕ Pre-ruta</a>' +
+                // Ya está en la pre-ruta de alguna cuadrilla (copia de Subsanaciones): se puede sacar desde aquí
+                (function (cs) { return cs.length ? '<button type="button" class="boton secundario ancho quitar-pr" data-quitar-preruta>✕ Quitar de la pre-ruta · C' + esc(cs.join(', C')) + '</button>' : ''; })(cuadsPreruta(capa)) +
                 // Otras formas de llegar, más pequeñas: ocupan un solo renglón
                 '<div class="acc-otras"><a class="boton secundario" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>' +
                 '<a class="boton secundario" data-calle href="' + esc(urlCalle(puntoCercano(capa))) + '" target="_blank" rel="noopener">🚶 Street View</a>' +
@@ -1713,6 +1723,16 @@
         var p = capa.lote, lote = p.l && p.l !== 'NA' ? String(p.l) : '', inf = infoFicha(capa) || {}, u = visitaDeCapa(capa), rep = inf.reporte || {};
         return { id: idCapa(capa), mr: p.m || '', lote: lote, nombre: lote ? 'Lote ' + lote : (p.m || 'Lote'), area: p.a || '', ejec: rep.fecha || '',
             cuad: paraRuta ? p.c || rep.cuad || '' : rep.cuad || p.c || '', pendiente: !!(u && u.ESTADO === 'PENDIENTE') };
+    }
+    // Cuadrillas cuya pre-ruta tiene este lote (mismo identificador que Subsanaciones: lote sin ceros o la microrruta)
+    function cuadsPreruta(capa) {
+        var norma = function (v) { var t = String(v == null ? '' : v).trim(); return /^\d+$/.test(t) ? String(+t) : t.toUpperCase(); };
+        var id = norma(idCapa(capa)), out = [];
+        ((copia() || {}).rutas || []).forEach(function (r) {
+            var c = String(r.cuadrilla || '').trim().replace(/^C\s*/i, '');
+            if (id && norma(r.lote) === id && out.indexOf(c) === -1) out.push(c);
+        });
+        return out;
     }
     function enProceso(b, texto) { b.dataset.guardando = '1'; b.dataset.texto = b.textContent; b.classList.add('guardando'); b.textContent = texto; }
     function finProceso(b) { delete b.dataset.guardando; b.classList.remove('guardando'); if (b.dataset.texto) b.textContent = b.dataset.texto; }

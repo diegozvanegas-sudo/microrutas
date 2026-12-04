@@ -4,7 +4,7 @@
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
 import { crearApi } from '../api.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
-import { mezclarParadas, porCuadrilla, aCopia, cuadDe } from './preruta.js';
+import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
 import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSinNovedad } from './revisar.js';
 import { aFilaTramo } from '../tramos/tramos.js';
@@ -302,6 +302,58 @@ export function crearRapido(supabase, configurado) {
         }
     }
 
+    // ---------- 2b. ✕ Quitar de la pre-ruta ----------
+    // d: { id, nombre }. Se lee la pre-ruta de la base justo antes y se guarda sin ese lote (las visitas no se tocan);
+    // ↶ Deshacer vuelve a guardar la lista como estaba
+    function cuadrillasDe(id) { return cuadrillasConLote(copia().rutas, id); }
+    async function guardarParadas(cuad, paradas) {
+        var res = await supabase.rpc('guardar_ruta', { cuadrilla: cuad, paradas: paradas });
+        if (res.error) throw res.error;
+        var c = copia();
+        c.rutas = (c.rutas || []).filter(function (x) { return cuadDe(x.cuadrilla) !== cuad; }).concat(aCopia(res.data || []));
+        guardarLS('subsanaciones_cache', c);
+    }
+    async function quitarPreruta(d) {
+        var u = await usuario();
+        if (!u) return sinSesion('✕ Quitar de la pre-ruta', 'subsanaciones.html');
+        var cuads = cuadrillasDe(d.id);
+        if (!cuads.length) return avisar(d.nombre + ' no está en ninguna pre-ruta.');
+        abrir({
+            titulo: '✕ Quitar de la pre-ruta · ' + d.nombre,
+            sub: 'Sale de la pre-ruta de la ' + (cuads.length === 1 ? 'cuadrilla ' : 'cuadrillas ') + cuads.join(', ') + '. Los demás lotes siguen igual y las visitas registradas no se borran.',
+            foco: false,
+            acciones: [{ texto: '✕ Quitar', clase: 'peligro', id: 'ok', fn: quitar }]
+        });
+        async function quitar() {
+            trabajando(true);
+            var hechos = [], antes = {}, error = '';
+            for (var cuad of cuads) {
+                estado('Quitando de la pre-ruta de la cuadrilla ' + cuad + '…');
+                try {
+                    var r = await supabase.from('rutas').select('*').eq('cuadrilla', cuad).eq('usuario', u.id);
+                    if (r.error) throw r.error;
+                    var q = quitarParadas(r.data, d.id);
+                    if (!q.quitado) { var c = copia(); c.rutas = (c.rutas || []).filter(function (x) { return !(cuadDe(x.cuadrilla) === cuad && cuadrillasConLote([x], d.id).length); }); guardarLS('subsanaciones_cache', c); continue; }
+                    await guardarParadas(cuad, q.paradas);
+                    antes[cuad] = q.antes;
+                    hechos.push('C' + cuad + (q.paradas.length ? ' (quedan ' + q.paradas.length + ')' : ' (quedó vacía)'));
+                } catch (e) { error = 'Cuadrilla ' + cuad + ': ' + mensajeError(e); break; }
+            }
+            trabajando(false);
+            cambio('subs-cambio');
+            if (error) return estado((hechos.length ? 'Quitado de ' + hechos.join(', ') + '. ' : '') + 'No se pudo: ' + error + '. Intente de nuevo.', 'error');
+            dlg.close();
+            if (!hechos.length) return avisar(d.nombre + ' ya no estaba en la pre-ruta (otro equipo lo quitó).');
+            avisar('✕ ' + d.nombre + ' quitado de la pre-ruta ' + hechos.join(', ') + '.', { texto: '↶ Deshacer', fn: async function () {
+                try {
+                    for (var k of Object.keys(antes)) await guardarParadas(k, antes[k]);
+                    cambio('subs-cambio');
+                    avisar('↶ Deshecho: ' + d.nombre + ' volvió a la pre-ruta.');
+                } catch (e) { avisar('No se deshizo: ' + mensajeError(e) + '. Agréguelo de nuevo con ➕ Pre-ruta.'); }
+            } });
+        }
+    }
+
     // ---------- 3. ✓ Subsanar con evidencia ----------
     // d: { id, nombre } -> { abrir: true } si no se puede aquí (sin sesión o la visita no está en la copia)
     async function subsanar(d) {
@@ -440,6 +492,6 @@ export function crearRapido(supabase, configurado) {
         return { tramo: n };
     }
 
-    return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
+    return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
         visitaDeHoy: function (mr, lote) { return visitaDeHoy(copia().registros, mr, lote, hoy()); } };
 }

@@ -47,3 +47,34 @@ test('pre-ruta desde el mapa: grupos por cuadrilla, identificadores y copia del 
     assert.equal(c.cargada, '28/11/2026 10:30:00');
     assert.equal(c.orden, '1');
 });
+
+// ✕ Quitar de la pre-ruta desde la ficha del mapa
+import { quitarParadas, cuadrillasConLote } from '../src/mapa/preruta.js';
+
+test('quitarParadas saca solo ese lote y conserva el orden y lo demás', () => {
+    var base = [
+        { lote: '0297', fecha_ejecucion: '2026-12-01', orden: 2, cargada: 'a', sin_fotos: 'x', despues: true },
+        { lote: '371', fecha_ejecucion: '2026-12-02', orden: 1 },
+        { lote: 'z2cc0100', orden: 3 },
+    ];
+    var q = quitarParadas(base, '297');
+    assert.equal(q.quitado, true);
+    assert.deepEqual(q.paradas.map((p) => p.lote), ['371', 'Z2CC0100']);
+    assert.deepEqual(q.antes.map((p) => p.lote), ['371', '297', 'Z2CC0100']);
+    assert.equal(q.antes[1].sinfotos, 'x');
+    assert.equal(quitarParadas(base, 'Z2CC0100').paradas.length, 2);
+});
+
+test('quitarParadas: si no estaba, no cambia nada; si era el único, queda vacía', () => {
+    assert.equal(quitarParadas([{ lote: '371' }], '297').quitado, false);
+    var q = quitarParadas([{ lote: '297' }], '297');
+    assert.equal(q.quitado, true);
+    assert.deepEqual(q.paradas, []);
+});
+
+test('cuadrillasConLote mira la copia de Subsanaciones', () => {
+    var rutas = [{ cuadrilla: '2', lote: '297' }, { cuadrilla: 'C5', lote: '0297' }, { cuadrilla: '2', lote: '371' }];
+    assert.deepEqual(cuadrillasConLote(rutas, '297'), ['2', '5']);
+    assert.deepEqual(cuadrillasConLote(rutas, '999'), []);
+    assert.deepEqual(cuadrillasConLote(null, '297'), []);
+});

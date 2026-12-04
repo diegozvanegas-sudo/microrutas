@@ -33,6 +33,20 @@ export function mezclarParadas(filas, nuevas, ahora) {
     return res;
 }
 
+// ✕ Quitar de la pre-ruta: las paradas de la base sin ese lote, conservando el orden y lo demás de cada una.
+// -> { paradas (para guardar_ruta), antes (todas, para ↶ Deshacer), quitado: true si estaba }
+export function quitarParadas(filas, id) {
+    var todas = mezclarParadas(filas, [], '').paradas, q = idParada(id);
+    var paradas = todas.filter(function (p) { return p.lote !== q; });
+    return { paradas: paradas, antes: todas, quitado: paradas.length !== todas.length };
+}
+// Cuadrillas cuya pre-ruta (copia de Subsanaciones: [{ cuadrilla, lote }]) tiene el lote -> ['2', …]
+export function cuadrillasConLote(rutas, id) {
+    var q = idParada(id), out = [];
+    (rutas || []).forEach(function (r) { var c = cuadDe(r.cuadrilla); if (q && idParada(r.lote) === q && out.indexOf(c) === -1) out.push(c); });
+    return out;
+}
+
 // Lotes elegidos agrupados por cuadrilla (en el orden en que aparecen); los que no tienen cuadrilla van en '' (falta elegirla)
 export function porCuadrilla(lotes) {
     var grupos = [];
