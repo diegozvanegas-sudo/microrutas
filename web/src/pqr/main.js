@@ -9,6 +9,7 @@ import { leerPqr, hablaDeCobro, hablaDeBarrido, armarRespuestas, RESULTADOS, tem
 import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
+import { revisarRespuesta, huecosDe } from './validar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 
 var CACHE = 'pqr_cache';
@@ -317,8 +318,39 @@ function actualizar() {
         return '<div class="propuesta' + (r.oficial ? ' oficial' : '') + '"><div class="cab"><b>' + (r.oficial ? '✅ ' : '') + esc(r.titulo) + '</b>' +
             '<button type="button" class="secundario pequeno" data-copiar="' + i + '">📋 Copiar</button>' +
             '<button type="button" class="primario pequeno" data-usar="' + i + '">Usar esta</button></div>' +
-            '<p>' + esc(r.texto).replace(/\n/g, '<br>') + '</p></div>';
+            '<p>' + esc(r.texto).replace(/\[[^\]\n]{1,60}\]/g, '<mark class="pqr-hueco">$&</mark>').replace(/\n/g, '<br>') + '</p></div>';
     }).join('');
+    pintarRevision();
+}
+
+// ---------- Antes de responder: datos que faltan y fechas que no pueden ser (validar.js) ----------
+// Arriba de las propuestas: en rojo lo que impide responder, en naranja lo que conviene revisar; cada línea lleva al cuadro
+function revision() { return revisarRespuesta(datos(), propuestas, $('respuesta').value, hoy()); }
+function pintarRevision() {
+    var r = revision(), caja = $('pqr-revision');
+    document.querySelectorAll('.pqr-falta').forEach(function (el) { el.classList.remove('pqr-falta'); });
+    r.errores.forEach(function (e) { if ($(e.campo)) $(e.campo).classList.add('pqr-falta'); });
+    caja.hidden = !r.errores.length && !r.avisos.length;
+    caja.innerHTML = (r.errores.length ? '<b>Para responder falta:</b>' : '') +
+        r.errores.map(function (e) { return '<button type="button" class="pqr-rev-error" data-ir="' + esc(e.campo) + '">⛔ ' + esc(e.texto) + '</button>'; }).join('') +
+        r.avisos.map(function (e) { return '<button type="button" class="pqr-rev-aviso" data-ir="' + esc(e.campo) + '">⚠ ' + esc(e.texto) + '</button>'; }).join('');
+    return r;
+}
+// Lleva el cursor al cuadro que hay que llenar
+function irA(campo) {
+    var el = $(campo);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+}
+// No se usa ni se copia un texto con espacios sin llenar: dice qué falta y lleva al cuadro
+function bloqueaHuecos(texto) {
+    var h = huecosDe(texto);
+    if (!h.length) return false;
+    var r = pintarRevision(), e = r.errores.find(function (x) { return x.campo !== 'respuesta'; }) || r.errores[0];
+    toast('La respuesta tiene ' + h.join(', ') + ' sin llenar. ' + (e ? e.texto : 'Llene el dato antes de usarla.'));
+    if (e) irA(e.campo);
+    return true;
 }
 
 // Lo que contestó Precoodes -> cómo terminó (si no se eligió a mano)
@@ -738,6 +770,14 @@ async function guardar(estado) {
     if (!f.radicado && !f.direccion && !f.queja) return toast('Escriba o lea la queja antes de guardar.');
     if (revisarRepetido()) return toast('El ID ' + f.radicado + ' ya se encuentra guardado: abra ese PQR.');
     if ((estado === 'respondido' || estado === 'trasladopoda') && !f.respuesta) return toast('Falta la respuesta final: toque «Usar esta» en una propuesta.');
+    // Respondido o remitido a poda: sin espacios sin llenar ni fechas imposibles (Guardar a secas deja guardar el borrador)
+    if (estado === 'respondido' || estado === 'trasladopoda') {
+        var rev = pintarRevision();
+        if (rev.errores.length) {
+            $('pqr-revision').scrollIntoView({ block: 'center' });
+            return toast('No se puede responder todavía: ' + rev.errores[0].texto + (rev.errores.length > 1 ? ' (y ' + (rev.errores.length - 1) + ' más, en rojo arriba de las propuestas)' : ''));
+        }
+    }
     // El día en que se atendió (FECHA ATENCIÓN del Excel): la primera vez que se responde o se traslada
     if ((estado === 'respondido' || estado === 'trasladado' || estado === 'trasladopoda') && !f.visita.fechaCierre) f.visita.fechaCierre = hoy();
     ['btn-guardar', 'btn-respondido', 'btn-trasladado', 'btn-poda'].forEach(function (id) { $(id).disabled = true; });
@@ -941,10 +981,15 @@ async function arrancar() {
     $('contrato-buscar').addEventListener('input', pintarBusqueda);
     $('propuestas').onclick = function (ev) {
         var c = ev.target.closest('[data-copiar]'), u = ev.target.closest('[data-usar]');
-        if (c) copiar(propuestas[+c.dataset.copiar].texto);
-        if (u) { $('respuesta').value = propuestas[+u.dataset.usar].texto; $('respuesta').focus(); }
+        if (c && !bloqueaHuecos(propuestas[+c.dataset.copiar].texto)) copiar(propuestas[+c.dataset.copiar].texto);
+        if (u && !bloqueaHuecos(propuestas[+u.dataset.usar].texto)) { $('respuesta').value = propuestas[+u.dataset.usar].texto; pintarRevision(); $('respuesta').focus(); }
     };
-    $('btn-copiar').onclick = function () { if ($('respuesta').value.trim()) copiar($('respuesta').value); else toast('La respuesta está vacía.'); };
+    $('btn-copiar').onclick = function () {
+        if (!$('respuesta').value.trim()) return toast('La respuesta está vacía.');
+        if (!bloqueaHuecos($('respuesta').value)) copiar($('respuesta').value);
+    };
+    $('respuesta').addEventListener('input', pintarRevision);
+    $('pqr-revision').onclick = function (ev) { var b = ev.target.closest('[data-ir]'); if (b) irA(b.dataset.ir); };
     $('btn-foto').onclick = function () { $('foto').click(); };
     // Una foto: llena este PQR. Varias en un PQR nuevo: un PQR por foto (ventana 📷 Varias fotos)
     $('foto').onchange = function () {
