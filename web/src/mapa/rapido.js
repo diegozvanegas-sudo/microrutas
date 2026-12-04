@@ -343,11 +343,13 @@ export function crearRapido(supabase, configurado) {
             cambio('subs-cambio');
             if (error) return estado((hechos.length ? 'Quitado de ' + hechos.join(', ') + '. ' : '') + 'No se pudo: ' + error + '. Intente de nuevo.', 'error');
             dlg.close();
+            cambio('preruta-quitado', { id: d.id });   // el mapa lo saca también de la ruta que está mostrando
             if (!hechos.length) return avisar(d.nombre + ' ya no estaba en la pre-ruta (otro equipo lo quitó).');
             avisar('✕ ' + d.nombre + ' quitado de la pre-ruta ' + hechos.join(', ') + '.', { texto: '↶ Deshacer', fn: async function () {
                 try {
                     for (var k of Object.keys(antes)) await guardarParadas(k, antes[k]);
                     cambio('subs-cambio');
+                    cambio('preruta-quitado', { id: d.id, volver: true });
                     avisar('↶ Deshecho: ' + d.nombre + ' volvió a la pre-ruta.');
                 } catch (e) { avisar('No se deshizo: ' + mensajeError(e) + '. Agréguelo de nuevo con ➕ Pre-ruta.'); }
             } });

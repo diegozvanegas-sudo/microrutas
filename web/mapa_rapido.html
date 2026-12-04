@@ -2349,7 +2349,9 @@
     // Varios lotes separados por coma = una ruta: se resaltan y se numeran en ese orden
     var marcadores = L.layerGroup().addTo(map);
     // abrirId: con varios lotes, el que queda con la ficha abierta (al volver de "Texto a imagen")
-    function ir(valores, abrirVentana, abrirId) {
+    // quieto: solo repinta números y colores (p. ej. al quitar un lote de la pre-ruta), sin mover el mapa ni abrir fichas
+    function ir(valores, abrirVentana, abrirId, quieto) {
+        rutaVista = valores.slice();
         // n: número de parada según el orden recibido, aunque algún lote no se encuentre
         var claves = valores.map(clave).map(function (v, i) {
             if (!v) return null;
@@ -2399,6 +2401,7 @@
             pintarLeyenda(estadoRuta ? cuenta : null);
             if (!capas.length) return;
             if (!estadoRuta) resaltar(capas);
+            if (quieto) return;
             var unico = abrirId && (porLote[clave(abrirId)] || porMr[clave(abrirId)] || [])[0];
             var abrir = abrirVentana && (claves.length === 1 || !!unico), cual = unico || capas[0];
             if (movil.matches) plegarBarra(true);
@@ -2416,6 +2419,40 @@
         var abajo = conFicha && movil.matches ? $('ficha').offsetHeight : 0;
         map.fitBounds(bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 30 + abajo], maxZoom: 19, animate: !conFicha });
     }
+    // ✕ Quitar de la pre-ruta (src/mapa/rapido.js, evento «preruta-quitado»): el lote sale también de la ruta que se está
+    // viendo y del enlace (al recargar no vuelve); con ↶ Deshacer (detail.volver) regresa a su puesto
+    var puestoQuitado = {}, rutaVista = [];
+    window.addEventListener('preruta-quitado', function (e) {
+        var d = e.detail || {}, id = clave(d.id), q = new URLSearchParams(location.search), param = q.get('lote') ? 'lote' : q.get('mr') ? 'mr' : '';
+        if (!id || !rutaVista.length && !d.volver) return;
+        var lista = rutaVista.filter(function (v) { return String(v).trim(); }), i = lista.map(clave).indexOf(id);
+        if (d.volver) {
+            if (i !== -1 || !(id in puestoQuitado)) return;
+            lista.splice(Math.min(puestoQuitado[id], lista.length), 0, d.id);
+            delete puestoQuitado[id];
+        } else {
+            if (i === -1) return;
+            puestoQuitado[id] = i;
+            lista.splice(i, 1);
+        }
+        // Si la ruta vino en el enlace, el enlace queda igual a lo que se ve
+        if (param && q.get(param).split(',').map(clave).join() === rutaVista.map(clave).join()) {
+            if (lista.length) q.set(param, lista.join(',')); else q.delete(param);
+            if (q.get('abrir') && clave(q.get('abrir')) === id && !d.volver) q.delete('abrir');
+            var busq = q.toString();
+            history.replaceState(history.state, '', location.pathname + (busq ? '?' + busq : ''));
+            $('btn-completo').href = 'index.html' + location.search;
+        }
+        rutaVista = lista;
+        $('buscar').value = lista.join(', ');
+        if (lista.length) return ir(lista, false, null, true);
+        // Era el último: la ruta deja de pintarse
+        marcadores.clearLayers();
+        enRuta.forEach(function (c) { delete c.rutaEstado; delete c.rutaVisita; c.setStyle(estiloBase(c)); });
+        enRuta = [];
+        estadoRuta = null;
+        pintarLeyenda(null);
+    });
     // Mismo formato que IDX: mayúsculas y lotes sin ceros a la izquierda
     function clave(v) { v = String(v || '').trim().toUpperCase(); return /^\d+$/.test(v) ? String(+v) : v; }
     function pintarLeyenda(cuenta) {
