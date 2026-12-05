@@ -6,7 +6,8 @@ import { permitida } from '../sesion.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
-import { parsearMensaje as leerMensaje } from './mensaje.js';
+import { parsearMensaje as leerMensaje, separarDias, limpiarOcr } from './mensaje.js';
+import { juntarDias } from './dias_ruta.js';
 import { recorridoCorto as recorrer } from './recorrido.js';
 import { textoSupervisores } from './supervisores.js';
 import { exportarExcel, hojasExcel, htmlHoja, filasParaCopiar } from './excel.js';
@@ -2173,9 +2174,10 @@ export function iniciar(api, CFG) {
         soltarRutaImgs();
         // Siempre con fecha de ejecución: la del mensaje si la trae, si no hoy (se puede cambiar)
         $('ruta-fecha').value = hoy();
-        rutaQuitados = []; rutaAgregados = [];
+        rutaQuitados = []; rutaAgregados = []; rutaElegidas = {};
         $('ruta-tipo-hecho').checked = true;
         document.querySelector('[for="ruta-tipo-auto"]').hidden = true;
+        document.querySelector('[for="ruta-tipo-curso"]').hidden = false;
         vistaRuta();
         $('dlg-ruta').showModal();
     }
@@ -2188,6 +2190,20 @@ export function iniciar(api, CFG) {
     function lotesEnCurso(p, lista) {
         return $('ruta-tipo-curso').checked ? lista : $('ruta-tipo-auto').checked ? p.enCurso.filter(function (v) { return lista.indexOf(v) !== -1; }) : [];
     }
+    // Lo que se va a crear. Con un día, como siempre (la fecha del cuadro). Con varios días en el texto o el pantallazo, cada lote
+    // con la fecha de su día; los que salen ejecutados en varios días quedan «pendientes» hasta que se elija (dias_ruta.js).
+    var rutaElegidas = {};
+    function leerRuta() {
+        var texto = $('ruta-texto').value, bloques = separarDias(texto);
+        if (bloques.length < 2) {
+            var p = parsearMensaje(texto), lista = lotesRuta(p);
+            return { p: p, lista: lista, fecha: $('ruta-fecha').value || hoy(), cursoIds: lotesEnCurso(p, lista), porDia: null, fechaDe: {}, pendientes: [], cruceExtra: [], cuads: [] };
+        }
+        var ds = bloques.map(function (b) { return { fecha: b.fecha, p: parsearMensaje(b.texto) }; }), u = ds[ds.length - 1];
+        var j = juntarDias(ds, rutaQuitados, rutaAgregados, rutaElegidas, $('ruta-tipo-auto').checked ? u.p.enCurso : []);
+        return { p: { lotes: j.lista, enCurso: j.cursoIds, sinFotos: j.sinFotos }, lista: j.lista, fecha: u.fecha, cursoIds: j.cursoIds,
+                 porDia: j.porDia, fechaDe: j.fechaDe, pendientes: j.pendientes, cruceExtra: j.cruceExtra, cuads: j.cuads };
+    }
     function repartoTexto(lista) {
         var n = {};
         lista.forEach(function (id) { var c = cuadDe(id); n[c] = (n[c] || 0) + 1; });
@@ -2195,21 +2211,43 @@ export function iniciar(api, CFG) {
             .map(function (c) { return (c ? 'C' + c : 'sin cuadrilla') + ': ' + n[c]; }).join(' · ');
     }
     function vistaRuta() {
-        var p = parsearMensaje($('ruta-texto').value), lista = lotesRuta(p), cuad = $('ruta-cuad').value.trim().replace(/^C/i, ''), curso = lotesEnCurso(p, lista);
-        $('ruta-vista').innerHTML = lista.length ? '<div class="sub">' + lista.length + ' lote' + (lista.length === 1 ? '' : 's') + ' en la pre-ruta (toque × para quitar):</div>' +
-            lista.map(function (id) {
-                var x = infoLote(id), aviso = !x.mr ? 'no está en la programación' : cuad && x.cuad && x.cuad !== cuad ? 'es de la cuadrilla ' + x.cuad : '';
-                return '<span class="chip-ruta' + (aviso ? ' aviso' : '') + (p.sinFotos[id] ? ' sinfotos' : '') + '"' + (p.sinFotos[id] ? ' title="' + esc(p.sinFotos[id]) + ': sin fotos"' : '') + '>' +
-                    (curso.indexOf(id) !== -1 ? '<span class="curso">▶ </span>' : '') + (p.sinFotos[id] ? '🚫📷 ' : '') +
-                    esc(x.lote || x.mr || id) + (x.lote && x.mr ? ' · ' + esc(x.mr) : '') + (aviso ? ' ⚠ ' + esc(aviso) : '') +
-                    '<button type="button" class="quitar-lote" data-quitar-lote="' + esc(id) + '" aria-label="Quitar ' + esc(id) + '">×</button></span>';
-            }).join('') + (curso.length ? '<div class="sub" style="margin-top:6px"><span class="curso" style="color:#1d4ed8">▶</span> = <b>en ejecución ahora</b>' +
+        var r = leerRuta(), p = r.p, lista = r.lista, cuad = $('ruta-cuad').value.trim().replace(/^C/i, ''), curso = r.cursoIds, varios = !!r.porDia;
+        var pend = r.pendientes.map(function (x) { return x.id; });
+        $('ruta-fecha').disabled = varios;
+        $('ruta-fecha').title = varios ? 'El texto trae varios días: cada lote queda con la fecha de su día' : '';
+        var chip = function (id, fechaDia) {
+            var x = infoLote(id), aviso = !x.mr ? 'no está en la programación' : cuad && x.cuad && x.cuad !== cuad ? 'es de la cuadrilla ' + x.cuad : '';
+            // Con varios días: el lote que se repite dice con qué fecha queda (o que falta elegir)
+            var otra = fechaDia && r.fechaDe[id] && r.fechaDe[id] !== fechaDia ? r.fechaDe[id] : '', falta = fechaDia && pend.indexOf(id) !== -1;
+            var enCurso = curso.indexOf(id) !== -1 && (!fechaDia || fechaDia === r.fecha);
+            return '<span class="chip-ruta' + (aviso ? ' aviso' : '') + (p.sinFotos[id] ? ' sinfotos' : '') + (otra ? ' ruta-otro-dia' : '') + (falta ? ' ruta-falta-dia' : '') + '"' +
+                (p.sinFotos[id] ? ' title="' + esc(p.sinFotos[id]) + ': sin fotos"' : otra ? ' title="Queda con la fecha ' + aTexto(otra).slice(0, 5) + '"' : '') + '>' +
+                (enCurso ? '<span class="curso">▶ </span>' : '') + (p.sinFotos[id] ? '🚫📷 ' : '') + (falta ? '❓ ' : '') +
+                esc(x.lote || x.mr || id) + (x.lote && x.mr ? ' · ' + esc(x.mr) : '') + (aviso ? ' ⚠ ' + esc(aviso) : '') + (otra ? ' → ' + esc(aTexto(otra).slice(0, 5)) : '') +
+                '<button type="button" class="quitar-lote" data-quitar-lote="' + esc(id) + '" aria-label="Quitar ' + esc(id) + '">×</button></span>';
+        };
+        var cuerpo = !varios ? '<div class="sub">' + lista.length + ' lote' + (lista.length === 1 ? '' : 's') + ' en la pre-ruta (toque × para quitar):</div>' + lista.map(function (id) { return chip(id); }).join('')
+            : '<div class="sub">' + lista.length + ' lote' + (lista.length === 1 ? '' : 's') + ' en ' + r.porDia.length + ' días: cada uno queda con la fecha de su día (toque × para quitar).</div>' +
+              r.porDia.map(function (d) {
+                  return '<div class="ruta-dia"><div class="ruta-dia-tit">' + esc(diaCorto(d.fecha)) + ' · ' + d.ids.length + ' lote' + (d.ids.length === 1 ? '' : 's') + '</div>' +
+                      (d.ids.length ? d.ids.map(function (id) { return chip(id, d.fecha); }).join('') : '<div class="sub">Sin lotes.</div>') + '</div>';
+              }).join('') +
+              (r.pendientes.length ? '<div class="ruta-rep" role="group" aria-label="Lotes en varios días"><div><b>❓ ' + (r.pendientes.length === 1 ? '1 lote sale ejecutado' : r.pendientes.length + ' lotes salen ejecutados') +
+                  ' en varios días.</b> ¿Con qué fecha queda cada uno en la pre-ruta? En el 📊 Cruce cuenta en todos esos días.</div>' +
+                  r.pendientes.map(function (x) {
+                      var n = infoLote(x.id);
+                      return '<label class="ruta-rep-fila"><span>' + esc(n.lote || n.mr || x.id) + (n.lote && n.mr ? ' · ' + esc(n.mr) : '') + '</span><select data-ruta-elegir="' + esc(x.id) + '">' +
+                          '<option value="">Elegir día…</option>' + x.fechas.map(function (f) { return '<option value="' + f + '">' + esc(diaCorto(f)) + '</option>'; }).join('') + '</select></label>';
+                  }).join('') +
+                  '<button type="button" class="secundario pequeno" data-ruta-elegir-todos>Todos con el día más reciente</button></div>' : '') +
+              (r.cuads.length > 1 ? '<div class="aviso-cuad-ruta">⚠ El texto trae varias cuadrillas (' + r.cuads.map(function (c) { return 'C' + esc(c); }).join(', ') + '): pegue una cuadrilla a la vez.</div>' : '');
+        $('ruta-vista').innerHTML = lista.length ? cuerpo + (curso.length ? '<div class="sub" style="margin-top:6px"><span class="curso" style="color:#1d4ed8">▶</span> = <b>en ejecución ahora</b>' +
                 (cuad ? ' por la cuadrilla ' + esc(cuad) : '') + '. El lote donde estaba antes esa cuadrilla queda listo para revisar.</div>' : '') +
             (lista.some(function (id) { return p.sinFotos[id]; }) ? '<div class="sub" style="margin-top:6px">🚫📷 = <b>sin fotos</b>: la cuadrilla reporta que no se le pueden tomar fotos (orden público).</div>' : '') +
             (cuad ? '' : '<div class="sub" style="margin-top:6px">Sin cuadrilla: cada lote se suma a la de la programación → <b>' + esc(repartoTexto(lista)) + '</b></div>')
             : '<div class="sub">Se toman del mensaje la fecha, la cuadrilla y los números de lote (o códigos de microrruta), o agréguelos a mano.</div>';
-        $('ruta-crear').disabled = !lista.length;
-        $('ruta-crear').textContent = curso.length && curso.length === lista.length ? 'Marcar en ejecución' : 'Crear pre-ruta';
+        $('ruta-crear').disabled = !lista.length || r.pendientes.length > 0 || r.cuads.length > 1;
+        $('ruta-crear').textContent = varios ? 'Crear pre-ruta (' + r.porDia.length + ' días)' : curso.length && curso.length === lista.length ? 'Marcar en ejecución' : 'Crear pre-ruta';
     }
     // A mano: uno o varios separados por coma o espacio ("532, 371" o "Z1CC0123"); un lote quitado antes vuelve si se agrega
     function agregarLotesRuta() {
@@ -2226,7 +2264,17 @@ export function iniciar(api, CFG) {
     }
     $('ruta-agregar-btn').onclick = agregarLotesRuta;
     $('ruta-agregar').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregarLotesRuta(); } });
+    $('ruta-vista').addEventListener('change', function (ev) {
+        var s = ev.target.closest('[data-ruta-elegir]');
+        if (!s) return;
+        if (s.value) rutaElegidas[s.dataset.rutaElegir] = s.value; else delete rutaElegidas[s.dataset.rutaElegir];
+        vistaRuta();
+    });
     $('ruta-vista').addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-ruta-elegir-todos]')) {
+            leerRuta().pendientes.forEach(function (x) { rutaElegidas[x.id] = x.fechas[x.fechas.length - 1]; });
+            return vistaRuta();
+        }
         var b = ev.target.closest('[data-quitar-lote]');
         if (!b) return;
         var v = b.dataset.quitarLote;
@@ -2235,11 +2283,16 @@ export function iniciar(api, CFG) {
         vistaRuta();
     });
     $('ruta-texto').addEventListener('input', function () {
-        var p = parsearMensaje(this.value);
+        // Con varios días: la fecha y lo «en ejecución» del último día; la cuadrilla, la primera que traiga el texto.
+        // «En ejecución ahora» (todos) no aplica: lo de los días anteriores ya se ejecutó.
+        var bloques = separarDias(this.value), varios = bloques.length > 1, p = parsearMensaje(varios ? bloques[bloques.length - 1].texto : this.value);
+        var cuadTxt = varios ? bloques.map(function (b) { return parsearMensaje(b.texto).cuad; }).filter(Boolean)[0] : p.cuad;
         if (p.fecha) $('ruta-fecha').value = p.fecha;
-        if (p.cuad) $('ruta-cuad').value = p.cuad;
-        document.querySelector('[for="ruta-tipo-auto"]').hidden = p.tipo !== 'mixto';
-        $(p.tipo === 'curso' ? 'ruta-tipo-curso' : p.tipo === 'mixto' ? 'ruta-tipo-auto' : 'ruta-tipo-hecho').checked = true;
+        if (cuadTxt) $('ruta-cuad').value = cuadTxt;
+        var auto = p.tipo === 'mixto' || (varios && p.tipo === 'curso');
+        document.querySelector('[for="ruta-tipo-auto"]').hidden = !auto;
+        document.querySelector('[for="ruta-tipo-curso"]').hidden = varios;
+        $(auto ? 'ruta-tipo-auto' : p.tipo === 'curso' ? 'ruta-tipo-curso' : 'ruta-tipo-hecho').checked = true;
         vistaRuta();
     });
     $('ruta-cuad').addEventListener('input', vistaRuta);
@@ -2263,7 +2316,34 @@ export function iniciar(api, CFG) {
         }).join('');
         $('ruta-img-nota').textContent = rutaImgs.length ? rutaImgs.length + (rutaImgs.length === 1 ? ' imagen: se guarda' : ' imágenes: se guardan') + ' al crear la pre-ruta como «📋 Reporte de ejecución» de esa fecha y cuadrilla. Se borra a los 30 días.'
             : 'Se guarda como «📋 Reporte de ejecución» de esa fecha y cuadrilla, y entra sola al requerimiento si un lote no se corrige. Se borra a los 30 días.';
+        // Con imagen, se ofrece sacar los lotes de ahí mismo (si no se pegó el texto)
+        $('ruta-img-leer-caja').hidden = !rutaImgs.length;
+        if (!rutaImgs.length) $('ruta-img-leer-estado').textContent = '';
     }
+    // 🔎 Lotes del pantallazo: se lee la imagen en este equipo (ocr.js), se arreglan los códigos (O→0) y el texto va al cuadro,
+    // donde se revisa como si se hubiera pegado. Si se cierra la ventana mientras lee, el resultado se descarta.
+    var rutaOcrTurno = 0;
+    $('ruta-img-leer').onclick = async function () {
+        if (!rutaImgs.length) return;
+        if ($('ruta-texto').value.trim() && !(await confirmar('¿Reemplazar el texto?', 'El cuadro ya tiene un mensaje. Lo que se lea de la imagen lo reemplaza.', 'Reemplazar', 'Cancelar'))) return;
+        var turno = ++rutaOcrTurno, b = this, est = $('ruta-img-leer-estado');
+        b.disabled = true;
+        est.textContent = 'Leyendo… (la primera vez descarga el lector, ~5 MB)';
+        try {
+            var res = await leerImagenes(rutaImgs.map(function (x) { return x.file; }), function (i, n) { if (turno === rutaOcrTurno) est.textContent = 'Leyendo imagen ' + (i + 1) + ' de ' + n + '…'; });
+            if (turno !== rutaOcrTurno) return;
+            var texto = limpiarOcr(res.map(function (x) { return x.texto; }).filter(Boolean).join('\n\n'));
+            var n = parsearMensaje(texto).lotes.length;
+            if (!n) { est.textContent = 'No se encontraron lotes en la imagen: pegue el texto del mensaje o agréguelos a mano.'; return; }
+            $('ruta-texto').value = texto;
+            $('ruta-texto').dispatchEvent(new Event('input'));
+            est.textContent = n + (n === 1 ? ' lote leído' : ' lotes leídos') + ': revise que estén todos (la lectura de imágenes puede fallar en algún número).';
+        } catch (e) {
+            if (turno === rutaOcrTurno) est.textContent = 'No se pudo leer la imagen: ' + ((e && e.message) || 'revise la conexión') + '.';
+        } finally {
+            if (turno === rutaOcrTurno) b.disabled = false;
+        }
+    };
     function soltarRutaImgs() { rutaImgs.forEach(function (x) { URL.revokeObjectURL(x.url); }); rutaImgs = []; pintarRutaImgs(); }
     function agregarRutaImgs(lista, reemplazar) {
         var imgs = Array.prototype.slice.call(lista || []).filter(function (f) { return /^image\//.test(f.type); });
@@ -2280,7 +2360,7 @@ export function iniciar(api, CFG) {
         var files = Array.prototype.slice.call((ev.clipboardData && ev.clipboardData.files) || []).filter(function (f) { return /^image\//.test(f.type); });
         if (files.length) { ev.preventDefault(); agregarRutaImgs(files, false); }
     });
-    $('dlg-ruta').addEventListener('close', soltarRutaImgs);
+    $('dlg-ruta').addEventListener('close', function () { rutaOcrTurno++; $('ruta-img-leer').disabled = false; soltarRutaImgs(); });
     var zonaImg = $('ruta-img-zona');
     zonaImg.addEventListener('dragover', function (ev) { ev.preventDefault(); zonaImg.classList.add('encima'); });
     zonaImg.addEventListener('dragleave', function () { zonaImg.classList.remove('encima'); });
@@ -2315,19 +2395,22 @@ export function iniciar(api, CFG) {
         return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.85); });
     }
     // Una copia por cuadrilla de la pre-ruta (si el mensaje no traía cuadrilla, cada lote fue a la suya)
-    async function guardarReporte(imgs, fecha, cuads) {
+    // fechas: una o varias (texto con varios días: una copia por día)
+    async function guardarReporte(imgs, fechas, cuads) {
         if (!supabase) return toast('Sin base de datos: la imagen del reporte no se guardó.');
+        fechas = [].concat(fechas);
         var an = crearAnexos(supabase), bien = 0, error = '';
         for (var i = 0; i < imgs.length; i++) {
             var blob;
             try { blob = await reducirImagen(imgs[i].file); } catch (e) { error = 'no se pudo leer la imagen'; continue; }
-            for (var k = 0; k < cuads.length; k++) {
-                try { await an.subir(carpetaReporte(fecha, cuads[k]), blob, imgs[i].file.name, 'reporte'); bien++; }
+            for (var f = 0; f < fechas.length; f++) for (var k = 0; k < cuads.length; k++) {
+                try { await an.subir(carpetaReporte(fechas[f], cuads[k]), blob, imgs[i].file.name, 'reporte'); bien++; }
                 catch (e) { error = (e && e.message) || 'revise la conexión'; }
             }
         }
+        var fecha = fechas.map(function (x) { return aTexto(x).slice(0, 5); }).join(', ');
         if (error) return toast('La imagen del reporte no se guardó' + (bien ? ' completa' : '') + ': ' + error + ' Agréguela en Requerimientos › 📎 Agregar imagen.');
-        toast('📋 Imagen del reporte guardada (' + cuads.map(function (c) { return c ? 'C' + c : 'sin cuadrilla'; }).join(', ') + ' · ejec. ' + aTexto(fecha).slice(0, 5) + '): entra sola al requerimiento.');
+        toast('📋 Imagen del reporte guardada (' + cuads.map(function (c) { return c ? 'C' + c : 'sin cuadrilla'; }).join(', ') + ' · ejec. ' + fecha + '): entra sola al requerimiento.');
     }
     // ---------- Lo ejecutado de la pre-ruta también queda en el 📊 Cruce (src/cruce/) ----------
     // Se suma al reporte de ese día y cuadrilla (no lo reemplaza: si allá se pegó el reporte completo, queda igual).
@@ -2399,16 +2482,16 @@ export function iniciar(api, CFG) {
     // Lotes del mensaje que ya están en alguna tarjeta con otra fecha de ejecución: se pregunta con cuál se quedan.
     // usarNueva: true = la del mensaje, false = la que ya tenían; en las dos el lote queda en una sola tarjeta.
     $('ruta-crear').onclick = function () {
-        var lista = lotesRuta(parsearMensaje($('ruta-texto').value)), fecha = $('ruta-fecha').value || hoy();
-        if (!lista.length) return;
-        var dup = [];
+        var lr = leerRuta(), lista = lr.lista, fecha = lr.fecha;
+        if (!lista.length || lr.pendientes.length || lr.cuads.length > 1) return;
+        var dup = [], fechaNueva = function (id) { return lr.fechaDe[id] || fecha; };
         rutas.forEach(function (r) {
-            r.paradas.forEach(function (q) { if (lista.indexOf(q.id) !== -1 && q.fecha && q.fecha !== fecha) dup.push({ r: r, q: q }); });
+            r.paradas.forEach(function (q) { if (lista.indexOf(q.id) !== -1 && q.fecha && q.fecha !== fechaNueva(q.id)) dup.push({ r: r, q: q }); });
         });
         if (!dup.length) return crearRuta(null);
         confirmar('⚠ ' + (dup.length === 1 ? 'Este lote ya está' : 'Estos lotes ya están') + ' en la pre-ruta',
             dup.map(function (d) { return 'Lote ' + d.q.id + ' · ' + (d.r.cuad ? 'C' + d.r.cuad : 'sin cuadrilla') + ' · ejec. ' + aTexto(d.q.fecha).slice(0, 5); }).join('\n') +
-            '\n\n¿Con qué fecha de ejecución se dejan? Quedan una sola vez.', 'Usar la nueva (' + aTexto(fecha).slice(0, 5) + ')', 'Dejar la que tenían')
+            '\n\n¿Con qué fecha de ejecución se dejan? Quedan una sola vez.', lr.porDia ? 'Usar la del mensaje' : 'Usar la nueva (' + aTexto(fecha).slice(0, 5) + ')', 'Dejar la que tenían')
             .then(function (nueva) {
                 if (nueva === null) return;
                 var antes = {};
@@ -2418,9 +2501,10 @@ export function iniciar(api, CFG) {
     };
     // fechaDe: { lote: fecha } para dejar la ejecución que ya tenían (null: la del mensaje para todos)
     function crearRuta(fechaDe) {
-        var p = parsearMensaje($('ruta-texto').value), lista = lotesRuta(p);
-        if (!lista.length) return;
-        var cuad = $('ruta-cuad').value.trim().replace(/^C/i, ''), fecha = $('ruta-fecha').value || hoy();
+        var lr = leerRuta(), p = lr.p, lista = lr.lista;
+        if (!lista.length || lr.pendientes.length) return;
+        var cuad = $('ruta-cuad').value.trim().replace(/^C/i, ''), fecha = lr.fecha;
+        fechaDe = Object.assign({}, lr.fechaDe, fechaDe || {});   // varios días: cada lote con la de su día
         // Lote que ya tiene la visita de esa ejecución (o una de hoy): la pre-ruta lo quitaría apenas se pinta, sin decir
         // nada. Se avisa cuál visita lo cubre; si son todos, el diálogo sigue abierto para cambiar la fecha o el lote.
         var revisados = lista.map(function (id) {
@@ -2447,13 +2531,15 @@ export function iniciar(api, CFG) {
         });
         quitadas.forEach(subirRuta);
         rutas = rutas.filter(function (r) { return r.paradas.length; });
-        var cursoIds = lotesEnCurso(p, lista), curso = cursoIds.length > 0, ahora = new Date(), enCurso = marca(ahora);
+        var cursoIds = lr.cursoIds.filter(function (id) { return lista.indexOf(id) !== -1; }), curso = cursoIds.length > 0, ahora = new Date(), enCurso = marca(ahora);
         // Sin cuadrilla en el mensaje: cada lote va a la tarjeta de su cuadrilla en la programación (no se crea otra tarjeta)
         var grupos = {};
         lista.forEach(function (id) { var c = cuad || cuadDe(id); (grupos[c] = grupos[c] || []).push(id); });
         var nuevas = [], existian = [];
         var alCruce = delMensaje.filter(function (id) { return cursoIds.indexOf(id) === -1; })
-            .map(function (id) { return { id: id, fecha: fechaDe && fechaDe[id] || fecha, cuad: cuad || cuadDe(id) }; });
+            .map(function (id) { return { id: id, fecha: fechaDe && fechaDe[id] || fecha, cuad: cuad || cuadDe(id) }; })
+            // Varios días: el lote ejecutado en otro día también cuenta ese día en el Cruce
+            .concat(lr.cruceExtra.map(function (x) { return { id: x.id, fecha: x.fecha, cuad: cuad || cuadDe(x.id) }; }));
         Object.keys(grupos).forEach(function (c) {
             if (rutas.some(function (r) { return r.cuad === c; })) existian.push(c);
             // La cuadrilla pasó a otro lote: el que estaba ejecutando ya terminó y queda listo para revisar
@@ -2479,13 +2565,15 @@ export function iniciar(api, CFG) {
         rutaImgs = [];
         $('dlg-ruta').close();
         pintarRutas();
-        if (imgsReporte.length) guardarReporte(imgsReporte, fecha, Object.keys(grupos)).then(function () { imgsReporte.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
+        // Varios días: una copia por cada día con lotes ejecutados
+        var fechasImg = lr.porDia ? lr.porDia.filter(function (d) { return d.ids.some(function (id) { return cursoIds.indexOf(id) === -1; }); }).map(function (d) { return d.fecha; }) : [fecha];
+        if (imgsReporte.length) guardarReporte(imgsReporte, fechasImg, Object.keys(grupos)).then(function () { imgsReporte.forEach(function (x) { URL.revokeObjectURL(x.url); }); });
         aCruce(alCruce);
         var nombres = Object.keys(grupos).map(function (c) { return (c ? 'C' + c : 'sin cuadrilla') + ' (' + grupos[c].length + ')'; }).join(', ');
         toast(curso ? 'Trabajando ahora en ' + cursoIds.join(', ') + ' · ' + nombres + '.'
             : (nuevas.length > 1 ? 'Lotes repartidos por cuadrilla: ' + nombres
                 : existian.length ? 'Se sumaron a la cuadrilla ' + nuevas[0].cuad + ' y se reordenó la ruta' : 'Pre-ruta creada y ordenada') +
-              ' · ejec. ' + aTexto(fecha).slice(0, 5) + '.');
+              ' · ejec. ' + (lr.porDia ? lr.porDia.length + ' días (' + aTexto(lr.porDia[0].fecha).slice(0, 5) + ' a ' + aTexto(fecha).slice(0, 5) + ')' : aTexto(fecha).slice(0, 5)) + '.');
         if (revisados.length) confirmar('No se agregó ' + (revisados.length === 1 ? 'un lote ya revisado' : revisados.length + ' lotes ya revisados'), textoRevisados, 'Entendido');
         var tarjeta = $('ruta').querySelectorAll('.ruta-card:not(.ruta-completa)')[rutas.indexOf(nuevas[0])];
         if (tarjeta) tarjeta.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { parsearMensaje } from '../src/subsanaciones/mensaje.js';
+import { parsearMensaje, separarDias, limpiarOcr } from '../src/subsanaciones/mensaje.js';
 import { recorridoCorto } from '../src/subsanaciones/recorrido.js';
 import { textoDia, textoResumen, textoNovedadesDia } from '../src/subsanaciones/whatsapp.js';
 import { fijarItems, calcularEstado, limpiarObs } from '../src/subsanaciones/estado.js';
@@ -229,6 +229,46 @@ test('mensaje: lotes sin fotos por orden público', () => {
     assert.deepEqual(p.sinFotos, { '80': 'Orden público', '93': 'Orden público' });
     assert.deepEqual(parsearMensaje('532 no se pudo tomar fotos\n371', {}).sinFotos, { '532': 'Sin fotos' });
     assert.deepEqual(parsearMensaje('532\n371', {}).sinFotos, {});
+});
+
+test('mensaje: las horas de WhatsApp no son lotes', () => {
+    const p = parsearMensaje('[16:37, 1/12/2026] Jose Daniel R C2: Lotes ejecutados\nZ2cc0339 (339)\n532\nEnviado 4:35 p. m.', LOTES);
+    assert.equal(p.fecha, '2026-12-01');
+    assert.equal(p.cuad, '2');
+    assert.deepEqual(p.lotes, ['339', '532']);
+});
+
+test('mensaje: «en ejecución» al final del renglón es solo de ese lote', () => {
+    const p = parsearMensaje('Jueves 03/12/2026 (enviado 17:22)\nZ2CC0103 (292)\nZ2CC0104 (293)\nZ2CC0106 (295) – en ejecución', {});
+    assert.deepEqual(p.lotes, ['292', '293', '295']);
+    assert.deepEqual(p.enCurso, ['295']);
+    assert.equal(p.tipo, 'mixto');
+    assert.deepEqual(parsearMensaje('Z2CC0278 (498) - iniciado\n532', {}).enCurso, ['498']);
+    // Lo de siempre no cambia: "inicia labores Lote de inicio X" y "terminó uno, pasamos al otro"
+    assert.equal(parsearMensaje('Cuadrilla #4 inicia labores Lote de inicio 339', {}).tipo, 'curso');
+    assert.deepEqual(parsearMensaje('Terminó el lote 532, pasamos al 371', {}).enCurso, ['371']);
+});
+
+test('mensaje: varios días en un solo texto', () => {
+    const t = 'Reportes de la cuadrilla #2\n\nMiércoles 02/12/2026 (enviado 16:47)\nZ2CC0249 (469)\n\nMartes 01/12/2026 (enviado 16:37)\nZ2CC0100 (297)\n\nMartes 01/12/2026\n532';
+    const d = separarDias(t);
+    assert.deepEqual(d.map((x) => x.fecha), ['2026-12-01', '2026-12-02']);
+    // Lo de antes de la primera fecha (la cuadrilla) va con el primer bloque del texto; la misma fecha se junta
+    assert.deepEqual(parsearMensaje(d[1].texto, {}).lotes, ['469']);
+    assert.equal(parsearMensaje(d[1].texto, {}).cuad, '2');
+    assert.deepEqual(parsearMensaje(d[0].texto, {}).lotes, ['297', '532']);
+    assert.equal(parsearMensaje(d[0].texto, {}).fecha, '2026-12-01');
+    // Una sola fecha o ninguna: un solo bloque con el texto tal cual
+    assert.deepEqual(separarDias('Lotes del 14-10-2026\n532'), [{ fecha: '2026-10-14', texto: 'Lotes del 14-10-2026\n532' }]);
+    assert.deepEqual(separarDias('532\n371'), [{ fecha: '', texto: '532\n371' }]);
+    // La hora no abre un bloque ni se confunde con fecha
+    assert.equal(separarDias('01/12/2026 16:37\n532\n01/12/2026 17:02\n371').length, 1);
+});
+
+test('mensaje: lo que el lector de imágenes confunde en los códigos', () => {
+    assert.equal(limpiarOcr('ZZCCO1O0 (297)'), 'ZZCCO1O0 (297)');   // sin dígito de zona no es un código
+    assert.equal(limpiarOcr('Z2CCO1O0 (297)\nZlCC0042\nz2 cc 0249\n22CC0083'), 'Z2CC0100 (297)\nZ1CC0042\nZ2CC0249\nZ2CC0083');
+    assert.equal(limpiarOcr('Lote 532 y 371'), 'Lote 532 y 371');
 });
 
 test('PQR: datos de la queja como vienen del sistema', () => {
