@@ -34,6 +34,7 @@ import { iniciarUbicar } from './ubicar_ui.js';
 import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, registroDeLote as registroDeLoteVl, nombreLote as nombreLoteVl } from './varios.js';
 import { crearLibreta } from './lugares.js';
 import { supabase } from '../supabase.js';
+import { pendientesDeVisita, resumen as resumenRec } from '../mapa/recordatorios.js';
 import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
@@ -671,7 +672,30 @@ export function iniciar(api, CFG) {
         $('dlg-direccion').innerHTML = p ? (p.d ? 'Dirección: ' + esc(p.d) + ' · ' : '') +
             '<a class="enlace-mapa" target="_blank" rel="noopener" href="' + esc(urlMapa(mr, p.lote)) + '">Ver en mapa ›</a>' : '';
         mostrarReciente();
+        mostrarRecLote();
     }
+    // 🔔 Recordatorios de lote (tabla lotes_recordatorios, 0036; se crean y se cierran en el mapa rápido): si quien tiene la
+    // sesión dejó uno pendiente para el lote de esta visita, se avisa aquí. Se leen una vez al abrir la primera visita;
+    // sin sesión, sin señal o sin la tabla no aparece nada.
+    var recsLote = null, leyendoRecs = false;
+    function leerRecsLote() {
+        if (leyendoRecs || recsLote || !CFG.url || !supabase) return;
+        leyendoRecs = true;
+        supabase.from('lotes_recordatorios').select('id, lote_id, mr, lote, motivo, texto, fecha_limite, estado').eq('estado', 'pendiente').limit(1000)
+            .then(function (r) { leyendoRecs = false; recsLote = r.error ? [] : r.data || []; if (dlg.open) mostrarRecLote(); }, function () { leyendoRecs = false; });
+    }
+    function mostrarRecLote() {
+        var caja = $('dlg-rc-lote');
+        if (!recsLote) { caja.hidden = true; return leerRecsLote(); }
+        var mr = form.querySelector('[data-campo="MICRORRUTA"]').value, lote = form.querySelector('[data-campo="LOTE"]').value;
+        var lista = pendientesDeVisita(recsLote, mr, lote), h = hoy0();
+        caja.hidden = !lista.length;
+        caja.innerHTML = lista.length ? '<b>🔔 ' + (lista.length === 1 ? 'Tiene un recordatorio' : 'Tiene ' + lista.length + ' recordatorios') + ' para este lote</b><ul>' +
+            lista.map(function (r) { return '<li>' + esc(resumenRec(r, h)) + '</li>'; }).join('') + '</ul>' +
+            '<a class="enlace-mapa" target="_blank" rel="noopener" href="mapa_rapido.html?lote=' + encodeURIComponent(lista[0].lote_id) + '&abrir=' + encodeURIComponent(lista[0].lote_id) + '">Marcarlo hecho en el mapa ›</a>' : '';
+    }
+    function hoy0() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+    form.querySelector('[data-campo="LOTE"]').addEventListener('input', mostrarRecLote);
     // "Este lote fue visitado hace 8 días": compara con la frecuencia para saber si ya le toca otra visita
     function mostrarReciente() {
         var el = $('dlg-reciente'), val = function (c) { return form.querySelector('[data-campo="' + c + '"]').value; };

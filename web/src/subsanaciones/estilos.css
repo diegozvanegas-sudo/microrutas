@@ -127,6 +127,11 @@ dialog { overscroll-behavior: contain; }
 .recordatorios b { display: block; margin-bottom: 4px; font-size: 13px; color: #92400e; }
 .recordatorios ul { margin: 0; padding-left: 18px; }
 .recordatorios li + li { margin-top: 3px; }
+/* 🔔 Recordatorio de lote (del mapa rápido) dentro de la visita */
+.rc-visita { margin: 0 0 14px; padding: 10px 12px 10px 14px; border-radius: 10px; background: #eef4ff; border: 1px solid #c7d7fe; border-left: 4px solid #3b5bdb; font-size: 13px; line-height: 1.45; color: #1e3a8a; overflow-wrap: anywhere; }
+.rc-visita b { display: block; margin-bottom: 4px; font-size: 13px; }
+.rc-visita ul { margin: 0 0 6px; padding-left: 18px; }
+.rc-visita li + li { margin-top: 3px; }
 #dlg-confirmar { width: min(420px, calc(100% - 32px)); height: auto; margin: auto; border-radius: 14px; }
 #dlg-confirmar .cuerpo { padding: 18px; }
 #dlg-confirmar h2 { margin: 0 0 8px; font-size: 17px; }

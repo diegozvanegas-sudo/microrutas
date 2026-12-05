@@ -64,3 +64,24 @@
     .mr-fila-pr { grid-template-columns: minmax(0, 1fr) 64px; }
     .mr-fila-pr input[type=date] { grid-column: 1 / -1; }
 }
+
+/* 🔔 Recordatorios de lote: bloque en la ficha, lista y marca en el mapa (prefijo rc-) */
+.mr-dlg select { font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--line, #dce4e8); border-radius: 9px; min-height: 42px; width: 100%; background: #fff; color: inherit; }
+.rc-bloque { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: #eef4ff; border: 1px solid #c7d7fe; border-left: 4px solid #3b5bdb; }
+.rc-et { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: #3b5bdb; }
+.rc-item + .rc-item { border-top: 1px dashed #c7d7fe; padding-top: 6px; }
+.rc-linea { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 14.5px; }
+.rc-plazo { font-size: 12.5px; font-weight: 600; color: #475569; }
+.rc-vencido .rc-plazo, .rc-hoy .rc-plazo { color: #b91c1c; font-weight: 800; }
+.rc-pronto .rc-plazo { color: #b45309; font-weight: 700; }
+.rc-txt { font-size: 13.5px; line-height: 1.45; color: #334155; overflow-wrap: anywhere; white-space: pre-line; }
+.rc-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.rc-acc .boton, .rc-acc button { flex: 1 1 130px; min-height: 40px; padding: 8px 12px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.rc-lista { gap: 8px; }
+.rc-fila { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line, #dce4e8); border-left: 4px solid #3b5bdb; border-radius: 10px; }
+.rc-fila.rc-vencido, .rc-fila.rc-hoy { border-left-color: #dc2626; background: #fef2f2; }
+.rc-fila.rc-pronto { border-left-color: #f59e0b; background: #fffbeb; }
+.rc-fila.rc-hecho { border-left-color: #16a34a; background: #f0fdf4; }
+.rc-pin { background: none; border: 0; }
+.rc-pin span { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #3b5bdb; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); font-size: 16px; line-height: 1; }
+.rc-pin.rc-vencido span, .rc-pin.rc-hoy span { background: #dc2626; }

@@ -687,6 +687,16 @@
         // ⚡ Acciones rápidas de la ficha (src/mapa/rapido.js → window.MapaRapido): se guardan aquí mismo y la ficha queda
         // abierta. Sin sesión (o si algo no se puede desde el mapa) se abre la página de siempre con el enlace del botón.
         var R = window.MapaRapido;
+        // 🔔 Recordatorio del lote: crear (botón de la ficha), y ✓ Hecho / ✏️ Editar del bloque de la ficha
+        var rec = ev.target.closest && ev.target.closest('.ficha-lote [data-rec-nuevo], .ficha-lote [data-rec-hecho], .ficha-lote [data-rec-editar]');
+        if (rec && capaFicha) {
+            ev.preventDefault();
+            if (!R || !R.recordatorios) return toast('Los recordatorios todavía están cargando. Intente de nuevo en un momento.');
+            if (rec.dataset.recHecho) return R.recordatorios.hecho(rec.dataset.recHecho);
+            if (rec.dataset.recEditar) return R.recordatorios.editar(rec.dataset.recEditar);
+            var drc = datoLote(capaFicha), prc = puntoLote(capaFicha);
+            return R.recordatorios.nuevo({ id: drc.id, mr: drc.mr, lote: drc.lote, nombre: drc.nombre, lat: prc.lat, lon: prc.lng });
+        }
         var sn = ev.target.closest && ev.target.closest('a[data-sin-novedad]');
         if (sn && capaFicha && R) {
             ev.preventDefault();
@@ -1512,6 +1522,8 @@
             '<div class="mr">' + [lote ? p.m : '', zona ? 'Zona ' + zona : '', p.k].filter(Boolean).map(esc).join(' · ') + '</div>' +
             (p.u ? '<div class="aviso-aprox">⚠ <b>Sin polígono oficial.</b> ' + esc(p.u.replace(/\s*No es el polígono oficial\.?$/, '')) + ' La forma y el sitio exacto hay que confirmarlos en campo.</div>' : '') +
             bloqueEstado(capa, info) +
+            // 🔔 Recordatorios pendientes de este lote (solo los de quien tiene la sesión)
+            bloqueRec(capa) +
             // Lo que hay que atender: pendientes con su plazo, descuentos de área, requerimientos y PQR
             (info ? window.FichaLote.htmlAvisos(info) : '') +
             '<div class="datos">' + datoArea + dato('Frecuencia', p.f) + '</div>' +
@@ -1538,6 +1550,7 @@
                 '<a class="boton secundario" data-preruta href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '">➕ Pre-ruta</a>' +
                 // Ya está en la pre-ruta de alguna cuadrilla (copia de Subsanaciones): se puede sacar desde aquí
                 (function (cs) { return cs.length ? '<button type="button" class="boton secundario ancho quitar-pr" data-quitar-preruta>✕ Quitar de la pre-ruta · C' + esc(cs.join(', C')) + '</button>' : ''; })(cuadsPreruta(capa)) +
+                '<button type="button" class="boton secundario ancho" data-rec-nuevo title="Recordarse volver a este lote (p. ej. para evaluar si se agranda)">🔔 Recordatorio</button>' +
                 // Otras formas de llegar, más pequeñas: ocupan un solo renglón
                 '<div class="acc-otras"><a class="boton secundario" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>' +
                 '<a class="boton secundario" data-calle href="' + esc(urlCalle(puntoCercano(capa))) + '" target="_blank" rel="noopener">🚶 Street View</a>' +
@@ -1739,6 +1752,31 @@
     // Lo guardado desde la ficha (visitas, subsanado, pre-ruta) ya está en la copia del equipo: colores y ficha al día
     window.addEventListener('subs-cambio', function () { copiaSubs = null; ultimas = null; repintarLotes(); refrescarFicha(); });
     window.addEventListener('tramos-cambio', function (e) { sincronizarTramos(e.detail).then(refrescarFichaTramo); });
+    // 🔔 Recordatorios de lote (src/mapa/rapido.js → MapaRapido.recordatorios): bloque en la ficha, 🔔 sobre cada lote con
+    // pendientes (roja si venció o es para hoy; tocarla abre el lote) y la cuenta en el chip de Herramientas
+    function bloqueRec(capa) { var R = window.MapaRapido; return R && R.recordatorios ? R.recordatorios.htmlLote(idCapa(capa)) : ''; }
+    var capaRec = null;
+    function pintarRec() {
+        var R = window.MapaRapido;
+        if (!R || !R.recordatorios) return;
+        if (!capaRec) capaRec = L.layerGroup().addTo(map);
+        capaRec.clearLayers();
+        var porId = {}, peso = { vencido: 4, hoy: 3, pronto: 2, 'al-dia': 1, sin: 0 };
+        R.recordatorios.todos().forEach(function (r) {
+            if (r.estado === 'hecho' || r.lat == null || r.lon == null) return;
+            var k = clave(r.lote_id), est = R.recordatorios.plazo(r).estado, x = porId[k];
+            if (!x) porId[k] = { r: r, n: 1, est: est };
+            else { x.n++; if (peso[est] > peso[x.est]) x.est = est; }
+        });
+        Object.keys(porId).forEach(function (k) {
+            var x = porId[k], nom = x.r.lote ? 'Lote ' + x.r.lote : x.r.lote_id;
+            L.marker([x.r.lat, x.r.lon], { icon: L.divIcon({ className: 'rc-pin rc-' + x.est, html: '<span>🔔</span>', iconSize: [30, 30], iconAnchor: [15, 34] }),
+                title: '🔔 ' + nom + (x.n > 1 ? ' · ' + x.n + ' recordatorios' : ''), zIndexOffset: 1500, keyboard: true })
+                .on('click', function () { ir([x.r.lote_id], true, x.r.lote_id); })
+                .addTo(capaRec);
+        });
+    }
+    window.addEventListener('recordatorios-cambio', function () { pintarRec(); refrescarFicha(); pintarChips(); });
     function visitaDeCapa(capa) {
         if (capa.rutaVisita) { var v = visitaGuardada(capa.rutaVisita); return v ? v.r : null; }
         var c = copia(), p = capa.lote, lote = p.l && p.l !== 'NA' ? String(p.l) : '', mr = String(p.m || '').toUpperCase();
@@ -2179,6 +2217,7 @@
             seccion('modos', 'Herramientas', modos.join(', ') || 'ninguna', '<span class="separador"></span>',
                 '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' +
                 '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' +
+                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>'; })(window.MapaRapido) +
                 '<button type="button" class="chip modo" data-precision aria-pressed="' + !!verPrecision + '" title="Círculo azul alrededor de su ubicación: el margen de error del GPS">◎ Precisión GPS</button>') +
             // Revisión de predios (catastro de Medellín): cada una se prende y se apaga sola; todas arrancan apagadas
             seccion('predios', '🏛️ Revisión de predios', OPC_PREDIOS.filter(function (o) { return predPref[o[0]]; }).map(function (o) { return o[1]; }).join(', ') || 'apagada', '<span class="separador"></span>',
@@ -2308,6 +2347,12 @@
         if (b.dataset.pred) return alternarPredio(b.dataset.pred);
         if (b.dataset.predLista) { if (movil.matches) plegarBarra(true); return b.dataset.predLista === 'areas' ? verAreas() : revisarVista(); }
         if (b.hasAttribute('data-sel')) return modoSel(!seleccion);
+        if (b.hasAttribute('data-rec-lista')) {
+            var R = window.MapaRapido;
+            if (!R || !R.recordatorios) return toast('Los recordatorios todavía están cargando. Intente de nuevo en un momento.');
+            if (movil.matches) plegarBarra(true);
+            return R.recordatorios.lista(function (r) { ir([r.lote_id], true, r.lote_id); });
+        }
         if (b.hasAttribute('data-precision')) {
             verPrecision = !verPrecision;
             guardar('rapido_precision', verPrecision);

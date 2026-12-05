@@ -1,5 +1,6 @@
 // HTML de la ventana de acciones rápidas del mapa (src/mapa/rapido.js). Sin nada de la página: se prueba y se captura aparte.
-// Clases con prefijo mr- (estilos en src/mapa/rapido.css).
+// Clases con prefijo mr- y rc- (estilos en src/mapa/rapido.css).
+import { MOTIVOS, MAX_TEXTO, MAX_RESULTADO, plazo, cuentas, textoMotivo } from './recordatorios.js';
 
 export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 function dma(f) { var m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
@@ -86,4 +87,64 @@ export function htmlMensaje(d) {
 export function htmlSinSesion(enlace) {
     return '<p class="mr-txt">Para guardar desde el mapa hay que tener la sesión iniciada en este equipo. ' +
         '<a href="' + esc(enlace) + '">Inicie sesión</a> y vuelva al mapa.</p>';
+}
+
+// ---------- 🔔 Recordatorios de lote (lógica en recordatorios.js) ----------
+// Bloque de la ficha con los pendientes del lote (vacío si no hay)
+export function htmlRecLote(pendientes, hoy) {
+    if (!pendientes || !pendientes.length) return '';
+    return '<div class="rc-bloque"><span class="rc-et">🔔 ' + (pendientes.length === 1 ? 'Recordatorio' : pendientes.length + ' recordatorios') + '</span>' +
+        pendientes.map(function (r) {
+            var p = plazo(r, hoy);
+            return '<div class="rc-item rc-' + p.estado + '"><div class="rc-linea"><b>' + esc(textoMotivo(r.motivo)) + '</b>' +
+                (p.texto ? '<span class="rc-plazo">' + esc(p.texto) + '</span>' : '') + '</div>' +
+                (r.texto ? '<div class="rc-txt">' + esc(r.texto) + '</div>' : '') +
+                '<div class="rc-acc"><button type="button" class="boton secundario" data-rec-editar="' + esc(r.id) + '">✏️ Editar</button>' +
+                '<button type="button" class="boton primario" data-rec-hecho="' + esc(r.id) + '">✓ Hecho</button></div></div>';
+        }).join('') + '</div>';
+}
+
+// Crear o editar. d: { motivo, texto, fecha_limite, hoy, nuevo }
+export function htmlRecForm(d) {
+    return campo('Motivo', '<select data-mr="motivo">' + MOTIVOS.map(function (m) {
+        return '<option value="' + esc(m.id) + '"' + (m.id === (d.motivo || 'agrandar') ? ' selected' : '') + '>' + esc(m.texto) + '</option>';
+    }).join('') + '</select>') +
+        campo('Qué hay que hacer', '<textarea data-mr="texto" rows="3" maxlength="' + MAX_TEXTO + '" placeholder="Opcional con un motivo de la lista; obligatorio con «Otro»">' + esc(d.texto || '') + '</textarea>') +
+        campo('Fecha límite', '<input type="date" data-mr="fecha" value="' + esc(d.fecha_limite || '') + '"' + (d.nuevo ? ' min="' + esc(d.hoy) + '"' : '') + '>', 'Opcional. Se pone en rojo cuando pasa.');
+}
+
+// Cerrar. d: { resumen, driveBoton, driveOff, driveTxt }
+export function htmlRecHecho(d) {
+    return '<p class="mr-txt">' + esc(d.resumen) + '</p>' +
+        campo('Resultado de la visita', '<textarea data-mr="resultado" rows="3" maxlength="' + MAX_RESULTADO + '" placeholder="Qué se encontró (p. ej. sí se agranda, unos 300 m² más hacia la quebrada)"></textarea>') +
+        '<div class="mr-evid"><span class="mr-et">📷 Fotos <span class="mr-ayuda">(opcional)</span></span>' +
+            '<div class="mr-linea"><button type="button" class="secundario" data-mr="fotos"' + (d.driveOff ? ' disabled' : '') + '>' + esc(d.driveBoton) + '</button>' +
+            '<input type="file" accept="image/*" multiple hidden data-mr="archivos"></div>' +
+            '<span class="mr-ayuda" data-mr="drive-txt">' + esc(d.driveTxt || '') + '</span>' +
+            campo('Enlace de las fotos', '<input type="url" data-mr="evidencia" placeholder="Se llena solo al subir las fotos, o péguelo">') +
+        '</div>';
+}
+
+// Lista. filas: ordenar(…, hoy); o: { hoy, hechos (ver también los hechos) }
+export function htmlRecLista(filas, o) {
+    var c = cuentas(filas, o.hoy), vis = filas.filter(function (r) { return o.hechos || r.estado !== 'hecho'; });
+    return '<div class="mr-cuenta"><b>' + c.pendientes + (c.pendientes === 1 ? ' pendiente' : ' pendientes') + '</b>' +
+            (c.vencidos ? ' · <span class="mr-falta">' + c.vencidos + (c.vencidos === 1 ? ' vencido' : ' vencidos') + '</span>' : '') +
+            (c.hoy ? ' · ' + c.hoy + ' para hoy' : '') + ' · ' + c.hechos + (c.hechos === 1 ? ' hecho' : ' hechos') + '</div>' +
+        (c.hechos ? '<label class="mr-casilla"><input type="checkbox" data-mr="ver-hechos"' + (o.hechos ? ' checked' : '') + '> Ver también los hechos</label>' : '') +
+        '<div class="mr-lista rc-lista">' + (vis.length ? vis.map(function (r) {
+            var nombre = r.lote ? 'Lote ' + r.lote : r.lote_id;
+            if (r.estado === 'hecho') {
+                return '<div class="rc-fila rc-hecho"><div class="rc-linea"><b>' + esc(nombre) + '</b><span class="rc-plazo">✓ ' + esc(textoMotivo(r.motivo)) +
+                    (r.cerrado ? ' · ' + esc(String(r.cerrado).slice(8, 10) + '/' + String(r.cerrado).slice(5, 7)) : '') + '</span></div>' +
+                    (r.resultado ? '<div class="rc-txt">' + esc(r.resultado) + '</div>' : '') +
+                    '<div class="rc-acc">' + (/^https?:\/\//i.test(r.evidencia || '') ? '<a class="boton secundario" href="' + esc(r.evidencia) + '" target="_blank" rel="noopener">📷 Fotos</a>' : '') +
+                    '<button type="button" class="boton secundario" data-rec-reabrir="' + esc(r.id) + '">↺ Reabrir</button></div></div>';
+            }
+            var p = r._plazo || plazo(r, o.hoy);
+            return '<div class="rc-fila rc-' + p.estado + '"><div class="rc-linea"><b>' + esc(nombre) + '</b><span class="rc-plazo">' + esc(textoMotivo(r.motivo) + (p.texto ? ' · ' + p.texto : '')) + '</span></div>' +
+                (r.texto ? '<div class="rc-txt">' + esc(r.texto) + '</div>' : '') +
+                '<div class="rc-acc"><button type="button" class="boton secundario" data-rec-ir="' + esc(r.id) + '">🗺️ Ver en el mapa</button>' +
+                '<button type="button" class="boton primario" data-rec-hecho="' + esc(r.id) + '">✓ Hecho</button></div></div>';
+        }).join('') : '<p class="mr-vacio">' + (filas.length ? 'No hay recordatorios pendientes.' : 'Aún no tiene recordatorios. Se crean desde la ficha del lote con «🔔 Recordatorio».') + '</p>') + '</div>';
 }

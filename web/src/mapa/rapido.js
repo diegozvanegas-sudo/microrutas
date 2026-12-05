@@ -10,6 +10,7 @@ import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSin
 import { aFilaTramo } from '../tramos/tramos.js';
 import { nombreRevision } from '../revision/comun.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
+import { filaNueva, cambioHecho, REABRIR, ordenar, cuentas, pendientesDe, textoMotivo, resumen, plazo } from './recordatorios.js';
 import * as H from './rapido_html.js';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -494,6 +495,187 @@ export function crearRapido(supabase, configurado) {
         return { tramo: n };
     }
 
+    // ---------- 6. 🔔 Recordatorios de lote (tabla lotes_recordatorios, 0036) ----------
+    // Solo los de quien tiene la sesión. Copia en el equipo (con el usuario, para no mostrar los de otro) para pintar rápido y
+    // sin señal; al cambiar avisa con «recordatorios-cambio» (la página repinta la 🔔 del mapa, la ficha y la cuenta).
+    var CLAVE_REC = 'lotes_recordatorios_cache', recs = [], recsUsuario = '', recsListos = false;
+    function ponerRecs(filas, uid) {
+        recs = filas || []; recsUsuario = uid || ''; recsListos = true;
+        guardarLS(CLAVE_REC, { u: recsUsuario, filas: recs });
+        cambio('recordatorios-cambio');
+    }
+    async function cargarRecs() {
+        var u = await usuario();
+        if (!u) { recs = []; recsListos = true; return cambio('recordatorios-cambio'); }
+        var c = leer(CLAVE_REC, null);
+        if (c && c.u === u.id && Array.isArray(c.filas)) { recs = c.filas; recsUsuario = u.id; cambio('recordatorios-cambio'); }
+        var r = await supabase.from('lotes_recordatorios').select('*').order('creado', { ascending: true }).limit(1000);
+        if (r.error) { recsListos = true; return; }   // base sin la 0036 o sin señal: queda la copia
+        ponerRecs(r.data, u.id);
+    }
+    if (api) cargarRecs().catch(function () { /* sin señal: queda la copia */ });
+    function recDe(id) { return recs.filter(function (r) { return r.id === id; })[0] || null; }
+    function cambiarRec(fila, quitar) {
+        var otras = recs.filter(function (r) { return r.id !== (fila ? fila.id : quitar); });
+        ponerRecs(fila ? otras.concat(fila) : otras, recsUsuario);
+    }
+    async function guardarRec(id, datos) {
+        var q = id ? supabase.from('lotes_recordatorios').update(datos).eq('id', id) : supabase.from('lotes_recordatorios').insert(datos);
+        var r = await q.select().single();
+        if (r.error) throw r.error;
+        cambiarRec(r.data);
+        return r.data;
+    }
+    function errorTabla(e) {
+        var m = mensajeError(e);
+        return /lotes_recordatorios|relation|schema cache/i.test(m) ? 'falta crear la tabla de recordatorios en la base (migración 0036)' : m;
+    }
+
+    // d: { id, mr, lote, nombre, lat, lon } del lote de la ficha
+    async function recNuevo(d) {
+        if (!(await usuario())) return sinSesion('🔔 Recordatorio · ' + d.nombre);
+        var h = hoy();
+        abrir({
+            titulo: '🔔 Recordatorio · ' + d.nombre,
+            sub: 'Para acordarse de volver a este lote. Solo usted lo ve; queda marcado con 🔔 en el mapa y aparece al registrar la visita del lote en Subsanaciones.',
+            html: H.htmlRecForm({ motivo: 'agrandar', texto: '', fecha_limite: '', hoy: h, nuevo: true }),
+            acciones: [{ texto: '🔔 Guardar recordatorio', clase: 'primario', id: 'ok', fn: async function () {
+                var a = filaNueva({ lote_id: d.id, mr: d.mr, lote: d.lote, lat: d.lat, lon: d.lon, motivo: el('motivo').value, texto: el('texto').value, fecha_limite: el('fecha').value });
+                if (a.error) return estado(a.error, 'error');
+                if (a.fila.fecha_limite && a.fila.fecha_limite < h) return estado('La fecha límite no puede ser anterior a hoy.', 'error');
+                trabajando(true); estado('Guardando…');
+                try {
+                    var nuevo = await guardarRec(null, a.fila);
+                    trabajando(false); dlg.close();
+                    avisar('🔔 Recordatorio guardado · ' + d.nombre + ' · ' + textoMotivo(nuevo.motivo) + '.', { texto: '↶ Deshacer', fn: function () { borrarRec(nuevo.id, true); } });
+                } catch (e) { trabajando(false); estado('No se guardó: ' + errorTabla(e) + '.', 'error'); }
+            } }]
+        });
+    }
+    async function recEditar(id) {
+        var r = recDe(id);
+        if (!r) return avisar('Ese recordatorio ya no está (se borró o es de otra sesión).');
+        var nombre = r.lote ? 'Lote ' + r.lote : r.lote_id;
+        abrir({
+            titulo: '✏️ Recordatorio · ' + nombre,
+            html: H.htmlRecForm({ motivo: r.motivo, texto: r.texto, fecha_limite: r.fecha_limite || '', hoy: hoy(), nuevo: false }),
+            acciones: [
+                { texto: '🗑 Borrar', clase: 'peligro', izq: true, fn: function () { dlg.close(); borrarRec(r.id); } },
+                { texto: 'Guardar cambios', clase: 'primario', id: 'ok', fn: async function () {
+                    var a = filaNueva({ lote_id: r.lote_id, mr: r.mr, lote: r.lote, motivo: el('motivo').value, texto: el('texto').value, fecha_limite: el('fecha').value });
+                    if (a.error) return estado(a.error, 'error');
+                    trabajando(true); estado('Guardando…');
+                    try {
+                        await guardarRec(r.id, { motivo: a.fila.motivo, texto: a.fila.texto, fecha_limite: a.fila.fecha_limite });
+                        trabajando(false); dlg.close(); avisar('✏️ Recordatorio actualizado · ' + nombre + '.');
+                    } catch (e) { trabajando(false); estado('No se guardó: ' + errorTabla(e) + '.', 'error'); }
+                } }]
+        });
+    }
+    // callado: el ↶ Deshacer de uno recién creado (no se ofrece volver a crearlo)
+    async function borrarRec(id, callado) {
+        var r = recDe(id);
+        if (!r) return;
+        var b = await supabase.from('lotes_recordatorios').delete().eq('id', id);
+        if (b.error) return avisar('No se borró: ' + errorTabla(b.error) + '.');
+        cambiarRec(null, id);
+        if (callado) return avisar('↶ Deshecho: se borró el recordatorio.');
+        avisar('🗑 Recordatorio borrado.', { texto: '↶ Deshacer', fn: async function () {
+            var copiaR = {};
+            ['id', 'lote_id', 'mr', 'lote', 'lat', 'lon', 'motivo', 'texto', 'fecha_limite', 'estado', 'resultado', 'evidencia', 'cerrado'].forEach(function (k) { copiaR[k] = r[k]; });
+            try { await guardarRec(null, copiaR); avisar('↶ Recordatorio recuperado.'); } catch (e) { avisar('No se recuperó: ' + errorTabla(e) + '.'); }
+        } });
+    }
+    async function recHecho(id) {
+        if (!(await usuario())) return sinSesion('✓ Recordatorio hecho');
+        var r = recDe(id);
+        if (!r) return avisar('Ese recordatorio ya no está (se borró o es de otra sesión).');
+        var nombre = r.lote ? 'Lote ' + r.lote : r.lote_id, h = hoy(), subiendo = false;
+        function textoBoton() { return driveConectado() ? '📷 Fotos → PDF → Drive' : '☁️ Conectar Drive para subir fotos'; }
+        abrir({
+            titulo: '✓ Hecho · ' + nombre,
+            sub: 'Escriba qué encontró. Las fotos se arman en un PDF y se suben a Drive (Mi unidad › Recordatorios › carpeta del día).',
+            html: H.htmlRecHecho({ resumen: resumen(r, h), driveBoton: textoBoton(), driveOff: !driveId(),
+                driveTxt: driveId() ? (driveConectado() ? 'Elija las fotos de la visita.' : 'Conecte su Drive (cuenta institucional) y luego elija las fotos.') : 'Drive no está configurado en este equipo: pegue el enlace de las fotos si las tiene.' }),
+            acciones: [{ texto: '✓ Marcar hecho', clase: 'primario', id: 'ok', fn: guardar }]
+        });
+        el('fotos').addEventListener('click', function () {
+            if (driveConectado()) { el('archivos').value = ''; return el('archivos').click(); }
+            el('drive-txt').textContent = 'Abriendo la ventana de Google…';
+            driveConectar(false).then(function () { el('fotos').textContent = textoBoton(); el('drive-txt').textContent = '✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'; },
+                function (e) { el('drive-txt').textContent = '⚠ ' + mensajeError(e); });
+        });
+        el('archivos').addEventListener('change', async function () {
+            var archivos = Array.from(this.files || []);
+            if (!archivos.length) return;
+            var txt = el('drive-txt'), p = h.split('-'), nom = [r.mr || '', r.lote ? 'Lote' + r.lote : '', 'recordatorio', p[2] + '-' + p[1] + '-' + p[0]].filter(Boolean).join('_');
+            subiendo = true; trabajando(true);
+            txt.textContent = 'Armando el PDF con ' + archivos.length + (archivos.length === 1 ? ' foto…' : ' fotos…');
+            var pdf = null;
+            try {
+                var fp = await import('../subsanaciones/fotospdf.js');
+                pdf = await fp.fotosAPdf(fp.ordenar(await fp.examinar(archivos), 'fecha'), { diseno: 'carta4', reducir: true, nombre: nom, devolver: true }, function () {});
+                if (!pdf.bytes) throw new Error('ninguna foto se pudo poner en el PDF');
+                txt.textContent = 'Subiendo a Drive…';
+                var sub = await subirPdf(pdf.bytes, pdf.nombre, h, 'Recordatorios');
+                el('evidencia').value = sub.enlace;
+                txt.textContent = '✓ Subido a Mi unidad › ' + nombreCarpeta(h, 'Recordatorios') + ' (' + sub.compartido + '). Falta tocar «✓ Marcar hecho».';
+            } catch (e) {
+                if (pdf && pdf.bytes) {
+                    var zp = await import('../subsanaciones/zippdf.js');
+                    zp.descargar(pdf.bytes, pdf.nombre, 'application/pdf');
+                    txt.textContent = '⚠ No se pudo subir (' + mensajeError(e) + '). Se descargó el PDF: súbalo y pegue el enlace.';
+                } else txt.textContent = '⚠ No se pudo armar el PDF: ' + mensajeError(e);
+            }
+            subiendo = false; trabajando(false);
+        });
+        async function guardar() {
+            if (subiendo) return;
+            var a = cambioHecho({ resultado: el('resultado').value, evidencia: el('evidencia').value });
+            if (a.error) { estado(a.error, 'error'); return el(/enlace/.test(a.error) ? 'evidencia' : 'resultado').focus(); }
+            trabajando(true); estado('Guardando…');
+            try {
+                await guardarRec(r.id, a.cambio);
+                trabajando(false); dlg.close();
+                avisar('✓ Recordatorio hecho · ' + nombre + '.', { texto: '↶ Deshacer', fn: function () { reabrirRec(r.id); } });
+            } catch (e) { trabajando(false); estado('No se guardó: ' + errorTabla(e) + '.', 'error'); }
+        }
+    }
+    async function reabrirRec(id) {
+        try { await guardarRec(id, REABRIR); avisar('↺ El recordatorio vuelve a estar pendiente.'); } catch (e) { avisar('No se pudo: ' + errorTabla(e) + '.'); }
+    }
+    // Lista de todos. irA(r): la página lleva el mapa al lote (la ventana se cierra antes)
+    async function recLista(irA) {
+        if (!(await usuario())) return sinSesion('🔔 Mis recordatorios');
+        var verHechos = false;
+        function pintar() { el('cont').innerHTML = H.htmlRecLista(ordenar(recs, hoy()), { hoy: hoy(), hechos: verHechos }); }
+        abrir({ titulo: '🔔 Mis recordatorios', sub: 'Los lotes que tiene que volver a visitar. Solo usted los ve.', foco: false,
+            alCerrar: function () { window.removeEventListener('recordatorios-cambio', repintar); } });
+        // Si desde la lista se abre «✓ Hecho», la ventana pasa a ser otra: deja de repintarse
+        var miCont = el('cont');
+        function repintar() { if (dlg.open && el('cont') === miCont) pintar(); else window.removeEventListener('recordatorios-cambio', repintar); }
+        window.addEventListener('recordatorios-cambio', repintar);
+        pintar();
+        el('cont').addEventListener('change', function (ev) { if (ev.target.dataset.mr === 'ver-hechos') { verHechos = ev.target.checked; pintar(); } });
+        el('cont').addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-rec-ir],[data-rec-hecho],[data-rec-reabrir]');
+            if (!b) return;
+            if (b.dataset.recIr) { var r = recDe(b.dataset.recIr); dlg.close(); if (r && irA) irA(r); }
+            else if (b.dataset.recHecho) recHecho(b.dataset.recHecho);
+            else reabrirRec(b.dataset.recReabrir);
+        });
+    }
+    var recordatorios = {
+        listos: function () { return recsListos; },
+        todos: function () { return recs.slice(); },
+        deLote: function (id) { return pendientesDe(recs, id); },
+        cuentas: function () { return cuentas(recs, hoy()); },
+        plazo: function (r) { return plazo(r, hoy()); },
+        htmlLote: function (id) { return H.htmlRecLote(pendientesDe(recs, id), hoy()); },
+        nuevo: recNuevo, editar: recEditar, hecho: recHecho, lista: recLista
+    };
+
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
+        recordatorios: recordatorios,
         visitaDeHoy: function (mr, lote) { return visitaDeHoy(copia().registros, mr, lote, hoy()); } };
 }
