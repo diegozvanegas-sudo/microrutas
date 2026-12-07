@@ -325,7 +325,8 @@ function actualizar() {
 
 // ---------- Antes de responder: datos que faltan y fechas que no pueden ser (validar.js) ----------
 // Arriba de las propuestas: en rojo lo que impide responder, en naranja lo que conviene revisar; cada línea lleva al cuadro
-function revision() { return revisarRespuesta(datos(), propuestas, $('respuesta').value, hoy()); }
+// La fecha del PQR va solo a la revisión (no a datos(), que es lo que se guarda de la visita)
+function revision() { return revisarRespuesta(Object.assign({}, datos(), { fechaPqr: $('f-fecha').value }), propuestas, $('respuesta').value, hoy()); }
 function pintarRevision() {
     var r = revision(), caja = $('pqr-revision');
     document.querySelectorAll('.pqr-falta').forEach(function (el) { el.classList.remove('pqr-falta'); });

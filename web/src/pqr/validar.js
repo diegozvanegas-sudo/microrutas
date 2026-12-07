@@ -46,6 +46,14 @@ export function revisarRespuesta(d, propuestas, respuesta, hoy) {
     // «Ya estaba ejecutado»: el corte fue antes de la visita (o ese día)
     if (d.resultado === 'ejecutado' && FECHA.test(d.fechaCorte || '') && FECHA.test(d.fechaVisita || '') && d.fechaCorte > d.fechaVisita)
         error('v-corte', 'La FECHA DEL CORTE es posterior a la visita, pero el resultado dice «Ya estaba ejecutado»: revise la fecha o el resultado.');
+    // Contra la fecha del PQR (d.fechaPqr, la de la queja): «Ya estaba ejecutado» = cortado antes de la queja (o ese día);
+    // si se cortó después, el resultado es «Se ejecutó después de la queja». Y la visita no puede ser anterior a la queja
+    if (FECHA.test(d.fechaPqr || '')) {
+        if (d.resultado === 'ejecutado' && FECHA.test(d.fechaCorte || '') && d.fechaCorte > d.fechaPqr)
+            error('v-corte', 'La FECHA DEL CORTE (' + d.fechaCorte + ') es posterior a la fecha del PQR (' + d.fechaPqr + '), pero el resultado dice «Ya estaba ejecutado»: si se cortó después de la queja, elija «Se ejecutó después de la queja»; si no, corrija la fecha.');
+        if (FECHA.test(d.fechaVisita || '') && d.fechaVisita < d.fechaPqr)
+            error('v-visita', 'La FECHA DE LA VISITA (' + d.fechaVisita + ') es anterior a la fecha del PQR (' + d.fechaPqr + '): la visita es por la queja, revise las dos fechas.');
+    }
     // Avisos (no bloquean): un corte muy viejo suele ser un error de año o de mes
     if (FECHA.test(d.fechaCorte || '') && FECHA.test(d.fechaVisita || '') && dias(d.fechaCorte, d.fechaVisita) > 45)
         aviso('v-corte', 'La FECHA DEL CORTE es de más de 45 días antes de la visita: confirme que el año y el mes estén bien.');

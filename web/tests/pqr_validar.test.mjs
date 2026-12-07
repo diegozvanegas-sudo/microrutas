@@ -66,3 +66,20 @@ test('cualquier otro texto entre corchetes en la respuesta final bloquea', () =>
     const r = revisar({ id: '441181', direccion: 'CR 38', resultado: 'ejecutado', fechaCorte: '2026-11-28', fechaVisita: '2026-12-03' }, 'Se atendió el [nombre del barrio].');
     assert.deepEqual(campos(r), ['respuesta']);
 });
+
+test('fecha del PQR: «Ya estaba ejecutado» con corte posterior a la queja no pasa', () => {
+    const base = { id: '441181', direccion: 'CR 38', resultado: 'ejecutado', fechaPqr: '2026-11-28', fechaVisita: '2026-12-03', contacto: 'si' };
+    const malo = revisar(Object.assign({ fechaCorte: '2026-11-30' }, base));
+    assert.ok(malo.errores.some((e) => e.campo === 'v-corte' && /posterior a la fecha del PQR/.test(e.texto)));
+    assert.ok(!revisar(Object.assign({ fechaCorte: '2026-11-28' }, base)).errores.some((e) => /fecha del PQR/.test(e.texto)));
+    assert.ok(!revisar(Object.assign({ fechaCorte: '2026-11-20' }, base)).errores.some((e) => /fecha del PQR/.test(e.texto)));
+});
+
+test('fecha del PQR: «Se ejecutó después de la queja» sí puede tener el corte después; la visita no antes de la queja', () => {
+    const d = { id: '441181', direccion: 'CR 38', resultado: 'subsanado', fechaPqr: '2026-11-28', fechaCorte: '2026-11-30', fechaVisita: '2026-12-03' };
+    assert.ok(!revisar(d).errores.some((e) => /fecha del PQR/.test(e.texto)));
+    const r = revisar(Object.assign({}, d, { fechaVisita: '2026-11-25' }));
+    assert.ok(r.errores.some((e) => e.campo === 'v-visita' && /anterior a la fecha del PQR/.test(e.texto)));
+    // Sin fecha del PQR no se compara
+    assert.ok(!revisar(Object.assign({}, d, { fechaPqr: '', fechaVisita: '2026-11-25' })).errores.some((e) => /fecha del PQR/.test(e.texto)));
+});
