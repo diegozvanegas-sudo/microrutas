@@ -5,6 +5,9 @@
 // "Z1cc0074 (80) sin fotos por orden público": el lote va en sinFotos con el motivo (no se le pueden tomar fotos)
 // La cuadrilla llega como "cuadrilla #2", "Cuadrilla: 4" o "C4". "Z1cc0062 (68)" es un solo lote: el número entre
 // paréntesis se usa si la programación no tiene esa microrruta
+// Espartillos: "04_05_ES_0177" (también "04 05 ES 0177") se lee como un código más, tal cual.
+// Varias cuadrillas en un mensaje, cada una en su renglón ("Cuadrilla 2 / 05_17_ES_0121 / Cuadrilla 4 / …"): cada lote
+// queda con la cuadrilla del encabezado de arriba (porCuad) y cuad queda vacía para que la pre-ruta los reparta.
 
 var RE_HECHO = /ejecutad|terminad|terminamos|termin[oó]|finaliz|culmin|realizad/i;
 var RE_SIN_FOTOS = /orden\s+p[uú]blico|sin\s+(registro\s+)?fotogr|sin\s+fotos?\b|no\s+(se\s+)?(pudo|puede|pudieron|permiti\w*)\s+(tomar\s+)?fotos?/i;
@@ -14,6 +17,11 @@ var RE_FECHA = /(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})\b/;
 // Horas de WhatsApp ("16:37", "[4:35 p. m., …]"): no son lotes
 var RE_HORA = /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\b\.?)?/gi;
 var RE_NOTA_CURSO = /((?:\bZ\d+[A-Z]{2}\d{3,5}(?:\s*\(\s*\d{1,5}\s*\))?|\b\d{1,5}\b(?:\s*\(\s*\d{1,5}\s*\))?)[^\S\n]*)([-–—:,]?[^\S\n]*(?:en\s+ejecuci[oó]n|iniciad[oa]|en\s+curso)[^\S\n]*)$/gim;
+// Encabezado de cuadrilla en su propio renglón: "Cuadrilla 2", "Cuadrilla #4", "C4", "Cuadrilla: 3"
+var RE_CUAD_LINEA = /^[^\S\n]*\*?(?:cuadrilla|C)[^\S\n]*(?:n[°º.o]*[^\S\n]*)?[#:]?[^\S\n]*(\d{1,2})\*?[^\S\n]*:?[^\S\n]*$/gim;
+// Código de espartillo: comuna_barrio_ES_número; en los corregimientos el barrio trae letra (60_E1_ES_0163, 80_C2_ES_0087)
+var RE_ESPARTILLO = /^\d{2}_[A-Z0-9]{2}_ES_\d{3,5}$/;
+export function esEspartillo(id) { return RE_ESPARTILLO.test(String(id || '')); }
 function aIso(m) { return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
 
 // LOTES: programación por microrruta (data/direcciones_lotes.js), para pasar códigos Z..CC.... a número de lote
@@ -21,8 +29,23 @@ export function parsearMensaje(texto, LOTES) {
     var t = String(texto || '').replace(RE_HORA, ' '), fecha = '', cuad = '', m, lotes = [], enCurso = [];
     m = t.match(RE_FECHA);
     if (m) { fecha = aIso(m); t = t.replace(new RegExp(RE_FECHA.source, 'g'), ' '); }   // la primera fecha manda; ninguna es lote
-    m = t.match(/cuadrilla\s*(?:n[°º.o]*\s*)?[#:]?\s*(\d+)/i) || t.match(/\bC\s?(\d{1,2})\b/i);
-    if (m) { cuad = String(+m[1]); t = t.replace(m[0], ' '); }
+    // Varias cuadrillas, cada una en su renglón: se guarda dónde empieza cada una y el número se borra (no es un lote)
+    var cabezas = [], cuads = [];
+    t = t.replace(RE_CUAD_LINEA, function (x, n, pos) {
+        cabezas.push({ pos: pos, cuad: String(+n) });
+        if (cuads.indexOf(String(+n)) === -1) cuads.push(String(+n));
+        return x.replace(/[^\n]/g, ' ');
+    });
+    if (cuads.length === 1) cuad = cuads[0];
+    else if (!cuads.length) {
+        m = t.match(/cuadrilla\s*(?:n[°º.o]*\s*)?[#:]?\s*(\d+)/i) || t.match(/\bC\s?(\d{1,2})\b/i);
+        if (m) { cuad = String(+m[1]); t = t.replace(m[0], ' '); }
+    }
+    var cuadEn = function (i) {
+        var c = '';
+        cabezas.forEach(function (h) { if (h.pos <= i) c = h.cuad; });
+        return c;
+    };
     // Nota al final del renglón de un lote ("Z2CC0106 (295) – en ejecución"): solo ese lote está en ejecución. La nota se
     // borra (con espacios, para no mover las posiciones) para que no ponga en ejecución a todo el mensaje.
     var notas = [];
@@ -43,20 +66,24 @@ export function parsearMensaje(texto, LOTES) {
         var fin = t.indexOf('\n', i), linea = t.slice(t.lastIndexOf('\n', i) + 1, fin === -1 ? t.length : fin);
         return !RE_SIN_FOTOS.test(linea) ? '' : /orden\s+p[uú]blico/i.test(linea) ? 'Orden público' : 'Sin fotos';
     };
-    var re = /\b(Z\d+[A-Z]{2}\d{3,5})\b(?:\s*\(\s*(\d{1,5})\s*\))?|\b\d{1,5}\b/gi;
+    var re = /\b(\d{2})[_ ]([A-Z0-9]{2})[_ ]ES[_ ](\d{3,5})\b|\b(Z\d+[A-Z]{2}\d{3,5})\b(?:\s*\(\s*(\d{1,5})\s*\))?|\b\d{1,5}\b/gi;
+    var porCuad = {};
     while ((m = re.exec(t))) {
         var v = m[0].toUpperCase();
-        if (m[1]) {
-            var z = m[1].toUpperCase();
-            v = LOTES[z] && LOTES[z].lote && LOTES[z].lote !== 'NA' ? LOTES[z].lote : m[2] ? String(+m[2]) : z;
+        if (m[1]) v = m[1] + '_' + m[2].toUpperCase() + '_ES_' + m[3];
+        else if (m[4]) {
+            var z = m[4].toUpperCase();
+            v = LOTES[z] && LOTES[z].lote && LOTES[z].lote !== 'NA' ? LOTES[z].lote : m[5] ? String(+m[5]) : z;
         } else v = String(+v);
         if (lotes.indexOf(v) !== -1) continue;
         lotes.push(v);
+        if (cuads.length > 1 && cuadEn(m.index)) porCuad[v] = cuadEn(m.index);
         if (esCurso(m.index)) enCurso.push(v);
         if (motivo(m.index)) sinFotos[v] = motivo(m.index);
     }
     var tipo = !enCurso.length ? 'hecho' : enCurso.length === lotes.length ? 'curso' : 'mixto';
-    return { fecha: fecha, cuad: cuad, lotes: lotes, enCurso: enCurso, tipo: tipo, sinFotos: sinFotos };
+    return { fecha: fecha, cuad: cuad, lotes: lotes, enCurso: enCurso, tipo: tipo, sinFotos: sinFotos,
+             porCuad: porCuad, cuads: cuads.length > 1 ? cuads : [] };
 }
 
 // Un texto con varios días ("Martes 01/12/2026 … Miércoles 02/12/2026 …"): un bloque por fecha, en orden de fecha.

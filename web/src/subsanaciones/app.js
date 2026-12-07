@@ -6,7 +6,7 @@ import { permitida } from '../sesion.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
-import { parsearMensaje as leerMensaje, separarDias, limpiarOcr } from './mensaje.js';
+import { parsearMensaje as leerMensaje, separarDias, limpiarOcr, esEspartillo } from './mensaje.js';
 import { juntarDias } from './dias_ruta.js';
 import { recorridoCorto as recorrer } from './recorrido.js';
 import { textoSupervisores } from './supervisores.js';
@@ -43,6 +43,9 @@ import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombr
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
     var LOTES = window.direccionesLotes || {};
+    // Espartillos (data/espartillos_lotes.js): aparte de LOTES para no sumarlos al cumplimiento ni a las listas de lotes
+    var ESP = window.espartillosLotes || {};
+    function progDe(mr) { return LOTES[mr] || ESP[mr]; }
     var FIJAS = ['MICRORRUTA', 'LOTE', 'ÁREA M2', 'ZONA', 'CUADRILLA', 'FECHA DE EJECUCIÓN', 'FECHA DE LA VISITA', 'INTERVENTOR',
         'OBSERVACIONES NOVEDADES', 'CANTIDAD DE NOVEDADES', 'ESTADO', 'FECHA SUBSANACIÓN', 'OBSERVACIÓN SUBSANACIÓN', 'EVIDENCIA', 'ID', 'REGISTRADO POR',
         'ÚLTIMA MODIFICACIÓN', 'ÍTEMS SUBSANADOS', 'FECHA DE REGISTRO', 'SUBSANADO POR', 'MODIFICADO POR', 'USUARIO'];
@@ -667,7 +670,7 @@ export function iniciar(api, CFG) {
         }).join('') : '<div class="sub">No hay ítems activos de ' + (tipoForm === OP ? 'operación' : 'lote ejecutado') + ' en la tabla items.</div>';
     }
     function mostrarDireccion() {
-        var mr = form.querySelector('[data-campo="MICRORRUTA"]').value.trim().toUpperCase(), p = LOTES[mr];
+        var mr = form.querySelector('[data-campo="MICRORRUTA"]').value.trim().toUpperCase(), p = progDe(mr);
         // target _blank: no perder lo que se lleva escrito en el formulario
         $('dlg-direccion').innerHTML = p ? (p.d ? 'Dirección: ' + esc(p.d) + ' · ' : '') +
             '<a class="enlace-mapa" target="_blank" rel="noopener" href="' + esc(urlMapa(mr, p.lote)) + '">Ver en mapa ›</a>' : '';
@@ -1187,14 +1190,14 @@ export function iniciar(api, CFG) {
     pintarEvDrive();
 
     function completar(mr) {
-        var p = LOTES[mr];
+        var p = progDe(mr);
         if (!p) return;
         var poner = function (c, v) { var el = form.querySelector('[data-campo="' + c + '"]'); if (v != null && v !== '') el.value = v; };
         poner('MICRORRUTA', mr);
         poner('LOTE', p.lote);
         poner('CUADRILLA', p.cuad);
         if (p.area) poner('ÁREA M2', Number(p.area).toLocaleString('es-CO'));
-        var z = mr.match(/^Z(\d+)/i);
+        var z = mr.match(/^Z(\d+)/i) || String(ESP[mr] && ESP[mr].z || '').match(/^Zona (\d+)$/);
         if (z) poner('ZONA', z[1]);
         mostrarDireccion();
     }
@@ -1577,13 +1580,15 @@ export function iniciar(api, CFG) {
 
     function parsearMensaje(texto) { return leerMensaje(texto, LOTES); }
     // id = número de lote, o la microrruta cuando no tiene lote
+    // Espartillo (04_05_ES_0177): el id es su código, sin número de lote; los datos salen de data/espartillos_lotes.js
     function infoLote(id) {
-        var mr = LOTES[id] ? id : mrPorLote[id] || '', p = LOTES[mr] || {};
-        return { id: id, mr: mr, lote: LOTES[id] ? '' : id, cuad: p.cuad || '', d: p.d || '', c: CENTROS[id] || null };
+        var esp = esEspartillo(id), mr = LOTES[id] || esp ? id : mrPorLote[id] || '', p = progDe(mr) || {};
+        return { id: id, mr: mr, lote: mr === id ? '' : id, cuad: p.cuad || '', d: p.d || '', c: CENTROS[id] || p.c || null, esp: esp };
     }
     // Descripción y frecuencia de la programación, y la última visita registrada de ese lote
     function fichaLote(x) {
-        var p = LOTES[x.mr] || {}, html = '';
+        var p = progDe(x.mr) || {}, html = '';
+        if (x.esp) html += '<br>🌾 Espartillo' + (ESP[x.mr] ? [p.z, p.com].filter(Boolean).map(function (v) { return ' · ' + esc(v); }).join('') : ' · no está en la capa Espartillos del mapa');
         if (p.frec || p.area) html += '<br>' + (p.frec ? 'Frecuencia ' + esc(p.frec) : '') + (p.frec && p.area ? ' · ' : '') + (p.area ? esc(Number(p.area).toLocaleString('es-CO')) + ' m²' : '');
         if (p.desc) html += '<div class="desc" data-desc title="Toque para ver completa">' + esc(p.desc) + '</div>';
         var previas = registros.filter(function (r) {
@@ -1617,7 +1622,7 @@ export function iniciar(api, CFG) {
     // Distancia entre dos lotes = la de sus partes más cercanas (puntos repartidos por los lotes largos;
     // los demás usan su centro). desde puede ser [lat, lon] (su ubicación) o un id de lote.
     var PUNTOS = window.puntosLotes || {};
-    function puntosDe(id) { return PUNTOS[id] || (CENTROS[id] ? [CENTROS[id]] : []); }
+    function puntosDe(id) { var c = CENTROS[id] || (ESP[id] && ESP[id].c); return PUNTOS[id] || (c ? [c] : []); }
     function distLotes(a, b) {
         var pa = typeof a === 'string' ? puntosDe(a) : [a], pb = typeof b === 'string' ? puntosDe(b) : [b], min = Infinity;
         pa.forEach(function (x) { pb.forEach(function (y) { var d = metros(x, y); if (d < min) min = d; }); });
@@ -2028,7 +2033,7 @@ export function iniciar(api, CFG) {
                     var llego = !x.visita && horaCarga(x.carga);
                     return '<li class="parada' + (x.visita ? ' hecha' : x.encurso ? ' encurso' : x === sig ? ' siguiente' : '') + (x === aqui ? ' aqui' : '') + (x.sinfotos ? ' sinfotos' : '') + '">' +
                         '<span class="n">' + (x.visita ? (cerrada(x) ? '🔒' : '✓') : x.encurso ? '▶' : i + 1) + '</span>' +
-                        '<div class="info"><div class="titulo"><b>' + esc(x.lote ? 'Lote ' + x.lote : x.mr) + '</b>' +
+                        '<div class="info"><div class="titulo"><b>' + (x.esp ? '🌾 ' : '') + esc(x.lote ? 'Lote ' + x.lote : x.mr) + '</b>' +
                             (x.lote && x.mr ? ' <span class="sub">' + esc(x.mr) + '</span>' : '') +
                             (fechas.length > 1 && x.fecha ? ' <span class="sub">· ejec. ' + esc(aTexto(x.fecha).slice(0, 5)) + '</span>' : '') +
                             (llego && !x.encurso ? ' <span class="sub">· 🕒 ' + esc(llego) + '</span>' : '') +
@@ -2225,12 +2230,17 @@ export function iniciar(api, CFG) {
         }
         var ds = bloques.map(function (b) { return { fecha: b.fecha, p: parsearMensaje(b.texto) }; }), u = ds[ds.length - 1];
         var j = juntarDias(ds, rutaQuitados, rutaAgregados, rutaElegidas, $('ruta-tipo-auto').checked ? u.p.enCurso : []);
-        return { p: { lotes: j.lista, enCurso: j.cursoIds, sinFotos: j.sinFotos }, lista: j.lista, fecha: u.fecha, cursoIds: j.cursoIds,
+        var porCuad = {};
+        ds.forEach(function (d) { Object.assign(porCuad, d.p.porCuad); });
+        return { p: { lotes: j.lista, enCurso: j.cursoIds, sinFotos: j.sinFotos, porCuad: porCuad }, lista: j.lista, fecha: u.fecha, cursoIds: j.cursoIds,
                  porDia: j.porDia, fechaDe: j.fechaDe, pendientes: j.pendientes, cruceExtra: j.cruceExtra, cuads: j.cuads };
     }
-    function repartoTexto(lista) {
+    // Cuadrilla de un lote del mensaje: la del encabezado «Cuadrilla N» de arriba (varias cuadrillas en un texto, p. ej. el
+    // reporte de espartillos) o, si no, la de la programación
+    function cuadMensaje(p, id) { return (p && p.porCuad && p.porCuad[id]) || cuadDe(id); }
+    function repartoTexto(lista, p) {
         var n = {};
-        lista.forEach(function (id) { var c = cuadDe(id); n[c] = (n[c] || 0) + 1; });
+        lista.forEach(function (id) { var c = cuadMensaje(p, id); n[c] = (n[c] || 0) + 1; });
         return Object.keys(n).sort(function (a, b) { return (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b, 'es', { numeric: true }); })
             .map(function (c) { return (c ? 'C' + c : 'sin cuadrilla') + ': ' + n[c]; }).join(' · ');
     }
@@ -2240,7 +2250,7 @@ export function iniciar(api, CFG) {
         $('ruta-fecha').disabled = varios;
         $('ruta-fecha').title = varios ? 'El texto trae varios días: cada lote queda con la fecha de su día' : '';
         var chip = function (id, fechaDia) {
-            var x = infoLote(id), aviso = !x.mr ? 'no está en la programación' : cuad && x.cuad && x.cuad !== cuad ? 'es de la cuadrilla ' + x.cuad : '';
+            var x = infoLote(id), aviso = !x.mr ? 'no está en la programación' : x.esp && !ESP[id] ? 'no está en la capa de espartillos' : cuad && x.cuad && x.cuad !== cuad ? 'es de la cuadrilla ' + x.cuad : '';
             // Con varios días: el lote que se repite dice con qué fecha queda (o que falta elegir)
             var otra = fechaDia && r.fechaDe[id] && r.fechaDe[id] !== fechaDia ? r.fechaDe[id] : '', falta = fechaDia && pend.indexOf(id) !== -1;
             var enCurso = curso.indexOf(id) !== -1 && (!fechaDia || fechaDia === r.fecha);
@@ -2268,7 +2278,7 @@ export function iniciar(api, CFG) {
         $('ruta-vista').innerHTML = lista.length ? cuerpo + (curso.length ? '<div class="sub" style="margin-top:6px"><span class="curso" style="color:#1d4ed8">▶</span> = <b>en ejecución ahora</b>' +
                 (cuad ? ' por la cuadrilla ' + esc(cuad) : '') + '. El lote donde estaba antes esa cuadrilla queda listo para revisar.</div>' : '') +
             (lista.some(function (id) { return p.sinFotos[id]; }) ? '<div class="sub" style="margin-top:6px">🚫📷 = <b>sin fotos</b>: la cuadrilla reporta que no se le pueden tomar fotos (orden público).</div>' : '') +
-            (cuad ? '' : '<div class="sub" style="margin-top:6px">Sin cuadrilla: cada lote se suma a la de la programación → <b>' + esc(repartoTexto(lista)) + '</b></div>')
+            (cuad ? '' : '<div class="sub" style="margin-top:6px">' + (Object.keys(p.porCuad || {}).length ? 'Cada uno va a la cuadrilla que dice el mensaje' : 'Sin cuadrilla: cada lote se suma a la de la programación') + ' → <b>' + esc(repartoTexto(lista, p)) + '</b></div>')
             : '<div class="sub">Se toman del mensaje la fecha, la cuadrilla y los números de lote (o códigos de microrruta), o agréguelos a mano.</div>';
         $('ruta-crear').disabled = !lista.length || r.pendientes.length > 0 || r.cuads.length > 1;
         $('ruta-crear').textContent = varios ? 'Crear pre-ruta (' + r.porDia.length + ' días)' : curso.length && curso.length === lista.length ? 'Marcar en ejecución' : 'Crear pre-ruta';
@@ -2313,6 +2323,7 @@ export function iniciar(api, CFG) {
         var cuadTxt = varios ? bloques.map(function (b) { return parsearMensaje(b.texto).cuad; }).filter(Boolean)[0] : p.cuad;
         if (p.fecha) $('ruta-fecha').value = p.fecha;
         if (cuadTxt) $('ruta-cuad').value = cuadTxt;
+        else if ((p.cuads || []).length > 1) $('ruta-cuad').value = '';   // varias cuadrillas: cada lote va a la suya
         var auto = p.tipo === 'mixto' || (varios && p.tipo === 'curso');
         document.querySelector('[for="ruta-tipo-auto"]').hidden = !auto;
         document.querySelector('[for="ruta-tipo-curso"]').hidden = varios;
@@ -2547,7 +2558,7 @@ export function iniciar(api, CFG) {
         var delMensaje = lista.slice();
         if (revisados.length) lista = lista.filter(function (id) { return !revisados.some(function (x) { return x.id === id; }); });
         // El lote que se vuelve a ingresar sale de cualquier otra tarjeta: queda solo en la nueva
-        var destino = function (id) { return cuad || cuadDe(id); }, quitadas = [];
+        var destino = function (id) { return cuad || cuadMensaje(p, id); }, quitadas = [];
         rutas.forEach(function (r) {
             var antes = r.paradas.length;
             r.paradas = r.paradas.filter(function (q) { return lista.indexOf(q.id) === -1 || r.cuad === destino(q.id); });
@@ -2558,12 +2569,12 @@ export function iniciar(api, CFG) {
         var cursoIds = lr.cursoIds.filter(function (id) { return lista.indexOf(id) !== -1; }), curso = cursoIds.length > 0, ahora = new Date(), enCurso = marca(ahora);
         // Sin cuadrilla en el mensaje: cada lote va a la tarjeta de su cuadrilla en la programación (no se crea otra tarjeta)
         var grupos = {};
-        lista.forEach(function (id) { var c = cuad || cuadDe(id); (grupos[c] = grupos[c] || []).push(id); });
+        lista.forEach(function (id) { var c = destino(id); (grupos[c] = grupos[c] || []).push(id); });
         var nuevas = [], existian = [];
         var alCruce = delMensaje.filter(function (id) { return cursoIds.indexOf(id) === -1; })
-            .map(function (id) { return { id: id, fecha: fechaDe && fechaDe[id] || fecha, cuad: cuad || cuadDe(id) }; })
+            .map(function (id) { return { id: id, fecha: fechaDe && fechaDe[id] || fecha, cuad: destino(id) }; })
             // Varios días: el lote ejecutado en otro día también cuenta ese día en el Cruce
-            .concat(lr.cruceExtra.map(function (x) { return { id: x.id, fecha: x.fecha, cuad: cuad || cuadDe(x.id) }; }));
+            .concat(lr.cruceExtra.map(function (x) { return { id: x.id, fecha: x.fecha, cuad: destino(x.id) }; }));
         Object.keys(grupos).forEach(function (c) {
             if (rutas.some(function (r) { return r.cuad === c; })) existian.push(c);
             // La cuadrilla pasó a otro lote: el que estaba ejecutando ya terminó y queda listo para revisar
@@ -2861,7 +2872,7 @@ export function iniciar(api, CFG) {
         hallSoloArb = !!soloArb;
         $('hall-buscar').value = q || '';
         // Con la visita abierta, la dirección del lote ya queda puesta (se puede cambiar)
-        var mr = dlg.open ? form.querySelector('[data-campo="MICRORRUTA"]').value.trim().toUpperCase() : '', p = mr && LOTES[mr];
+        var mr = dlg.open ? form.querySelector('[data-campo="MICRORRUTA"]').value.trim().toUpperCase() : '', p = mr && progDe(mr);
         $('hall-dir').value = p && p.d ? p.d : '';
         pintarHallazgos();
         $('hall-lista').scrollTop = 0;
@@ -2987,7 +2998,7 @@ export function iniciar(api, CFG) {
             .then(function (x) { clearTimeout(t); return x; });
     }
     function loteDato(lote, mr) {
-        var p = LOTES[mr] || {}, l = String(lote || p.lote || '').trim();
+        var p = progDe(mr) || {}, l = String(lote || p.lote || '').trim();
         return { lote: l && l !== 'NA' ? l : '', mr: mr || '', d: p.d || '' };
     }
     function lotesAqui(lat, lon) {
@@ -3151,7 +3162,7 @@ export function iniciar(api, CFG) {
         var v = $('fotos-rotulo').value.trim(), mr = v.toUpperCase().replace(/\s+/g, '');
         if (!v) return '';
         if (/^\d+$/.test(v)) return 'Lote ' + v + (mrPorLote[v] ? ' · ' + mrPorLote[v] : '');
-        if (LOTES[mr]) return mr + (LOTES[mr].lote && LOTES[mr].lote !== 'NA' ? ' · Lote ' + LOTES[mr].lote : '');
+        if (progDe(mr)) return mr + (progDe(mr).lote && progDe(mr).lote !== 'NA' ? ' · Lote ' + progDe(mr).lote : '');
         return v;
     }
     $('fotos-rotulo').addEventListener('input', function () {
@@ -4057,7 +4068,7 @@ export function iniciar(api, CFG) {
         var mr = v.toUpperCase().replace(/\s+/g, '');
         if (!v) return '';
         if (/^\d+$/.test(v)) return mrPorLote[v] ? mrPorLote[v] + ' · Lote ' + v : 'Lote ' + v;
-        if (LOTES[mr]) return mr + (LOTES[mr].lote && LOTES[mr].lote !== 'NA' ? ' · Lote ' + LOTES[mr].lote : '');
+        if (progDe(mr)) return mr + (progDe(mr).lote && progDe(mr).lote !== 'NA' ? ' · Lote ' + progDe(mr).lote : '');
         return v;
     }
     // Estado de cada foto: dentro (verde), en el borde a pocos metros (verde claro: es el error normal del GPS),
@@ -4118,7 +4129,7 @@ export function iniciar(api, CFG) {
     }
     // Volver a empezar: al cerrar la ventana queda vacía para la próxima vez (las opciones elegidas se conservan)
     // Lote en el nombre del .zip o de la carpeta de cada foto (118.zip, carpeta «Lote 118»). Si todas vienen del mismo, va arriba
-    function existeLote(v) { return !!(LOTES[v] || mrPorLote[v]); }
+    function existeLote(v) { return !!(progDe(v) || mrPorLote[v]); }
     // Fotos en el orden en que salen: todas las de un lote seguidas (lotes de menor a mayor; las sin lote al final) y, dentro de
     // cada lote, por fecha o por nombre según lo elegido. Cada una con los datos de su lote para ponerlos debajo de la foto
     function numeroLote(r) { var m = String(r || '').match(/Lote (\d+)/); return m ? Number(m[1]) : Infinity; }
@@ -4134,7 +4145,7 @@ export function iniciar(api, CFG) {
     }
     // «Z1CC0034 · Lote 34» → ['Z1CC0034 · Lote 34 · Cuadrilla 4 · Mensual · 1.980 m²', 'Dirección: …', 'Descripción: …'] (de la programación)
     function datosDeLote(rotulo) {
-        var mr = (String(rotulo || '').match(/Z\d+CC\d+/) || [])[0], p = mr && LOTES[mr];
+        var mr = (String(rotulo || '').match(/Z\d+CC\d+|\d{2}_[A-Z0-9]{2}_ES_\d{3,5}/) || [])[0], p = mr && progDe(mr);
         if (!p) return rotulo ? [rotulo] : [];
         return [[rotulo, p.cuad ? 'Cuadrilla ' + p.cuad : '', p.frec || '', p.area ? Math.round(p.area).toLocaleString('es-CO') + ' m²' : ''].filter(Boolean).join(' · '),
             p.d ? 'Dirección: ' + p.d : '', p.desc ? 'Descripción: ' + p.desc : ''].filter(Boolean);

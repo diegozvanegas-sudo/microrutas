@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { parsearMensaje, separarDias, limpiarOcr } from '../src/subsanaciones/mensaje.js';
+import { parsearMensaje, separarDias, limpiarOcr, esEspartillo } from '../src/subsanaciones/mensaje.js';
 import { recorridoCorto } from '../src/subsanaciones/recorrido.js';
 import { textoDia, textoResumen, textoNovedadesDia } from '../src/subsanaciones/whatsapp.js';
 import { fijarItems, calcularEstado, limpiarObs } from '../src/subsanaciones/estado.js';
@@ -103,6 +103,36 @@ test('mensaje: "Cuadrilla: 4", "C4" y "Z1cc0062 (68)"', () => {
     const c = parsearMensaje('C4 ejecutados\n532\n371', LOTES);
     assert.equal(c.cuad, '4');
     assert.deepEqual(c.lotes, ['532', '371']);
+});
+
+test('mensaje: reporte de espartillos con dos cuadrillas', () => {
+    const t = 'REPORTE MICRORRUTAS EJECUTADAS CW394406\nFecha: 06/12/2026/\nCuadrilla: SIF\n\nEspartillo \n\nCuadrilla 2\n05_17_ES_0121\n\nCuadrilla 4\n04_05_ES_0177\n04_05_ES_0123\n04_01_ES_0186\n03_06_ES_0181';
+    const p = parsearMensaje(t, LOTES);
+    assert.equal(p.fecha, '2026-12-06');
+    assert.equal(p.cuad, '', 'con dos cuadrillas no se fija una sola');
+    assert.deepEqual(p.cuads, ['2', '4']);
+    assert.deepEqual(p.lotes, ['05_17_ES_0121', '04_05_ES_0177', '04_05_ES_0123', '04_01_ES_0186', '03_06_ES_0181']);
+    assert.equal(p.porCuad['05_17_ES_0121'], '2');
+    assert.equal(p.porCuad['03_06_ES_0181'], '4');
+    assert.equal(p.tipo, 'hecho');
+    assert.ok(esEspartillo('04_05_ES_0177') && !esEspartillo('532') && !esEspartillo('Z2CC0339'));
+});
+
+test('mensaje: espartillo con espacios, una sola cuadrilla y mezclado con lotes', () => {
+    const p = parsearMensaje('Cuadrilla 3\n04 05 es 0177\n532\nZ2cc0339 (339)', LOTES);
+    assert.equal(p.cuad, '3');
+    assert.deepEqual(p.lotes, ['04_05_ES_0177', '532', '339']);
+    assert.deepEqual(p.cuads, []);
+    assert.deepEqual(p.porCuad, {});
+    // Corregimientos: el barrio trae letra
+    assert.deepEqual(parsearMensaje('60_e1_ES_0163\n80_C2_ES_0087', LOTES).lotes, ['60_E1_ES_0163', '80_C2_ES_0087']);
+    assert.ok(esEspartillo('60_E1_ES_0163'));
+});
+
+test('mensaje: varias cuadrillas con lotes de microrruta', () => {
+    const p = parsearMensaje('Ejecutados 05-12-2026\nC2\n532\n371\nC4\nZ2cc0339 (339)', LOTES);
+    assert.deepEqual(p.lotes, ['532', '371', '339']);
+    assert.deepEqual(p.porCuad, { 532: '2', 371: '2', 339: '4' });
 });
 
 test('mensaje: terminó uno y pasó al otro', () => {
