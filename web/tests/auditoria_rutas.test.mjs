@@ -2,7 +2,7 @@
 // Las reglas de las rutas son las del backend (Aplicaciones/modulos/zonas_verdes/backend/zv).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { limpiarRuta, ubicaciones, archivosZip, opcionesDe, tipoRuta, periodoInforme, nombreSugerido, choqueInforme, pasoSiguiente } from '../src/subsanaciones/auditoria.js';
+import { limpiarRuta, ubicaciones, archivosZip, opcionesDe, tipoRuta, periodoInforme, nombreSugerido, choqueInforme, pasoSiguiente, puedeBorrar } from '../src/subsanaciones/auditoria.js';
 
 test('auditar ZIP: los Excel de cada ZIP quedan donde los deja el motor', () => {
     const raiz = 'C:\\Users\\diego\\Documents\\Envarias\\Revisar IA reporte\\Zonas verdes';
@@ -101,7 +101,18 @@ test('pasoSiguiente: qué hacer con cada ZIP según su estado', () => {
     assert.match(pasoSiguiente({}, 20).txt, /Probar con 20 fotos/);
     assert.equal(pasoSiguiente({ estado: 'CORRIENDO' }).txt, '');
     assert.match(pasoSiguiente({ estado: 'TERMINADA', tipo: 'lectura', comando: 'python x.py C2.zip --prueba 20' }).txt, /Prueba lista/);
-    assert.match(pasoSiguiente({ estado: 'TERMINADA', tipo: 'lectura', comando: 'python x.py C2.zip' }).txt, /paso 3/);
+    assert.match(pasoSiguiente({ estado: 'TERMINADA', tipo: 'lectura', comando: 'python x.py C2.zip' }).txt, /paso 2/);
     assert.match(pasoSiguiente({ estado: 'DETENIDA' }).txt, /Seguir leyendo/);
     assert.equal(pasoSiguiente({ estado: 'LIMITE' }).primero, 'lectura');
+});
+
+test('puedeBorrar: solo sin revisiones y sin lectura corriendo', () => {
+    assert.equal(puedeBorrar({ revisiones: 0, fuentes: [{}] }).si, true);
+    assert.equal(puedeBorrar({ revisiones: 2, fuentes: [] }).si, false);
+    assert.match(puedeBorrar({ revisiones: 1, fuentes: [] }).por, /1 revisión/);
+    assert.equal(puedeBorrar({ revisiones: 0, fuentes: [{}] }, true).si, false);
+    // Motor viejo (no dice cuántas revisiones): solo si no tiene fotos
+    assert.equal(puedeBorrar({ fuentes: [] }).si, true);
+    assert.match(puedeBorrar({ fuentes: [{}] }).por, /Reinicie el motor/);
+    assert.equal(puedeBorrar(null).si, false);
 });

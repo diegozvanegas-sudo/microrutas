@@ -691,6 +691,36 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 .aud-q-informe > span:first-of-type { flex: 1 1 260px; overflow-wrap: anywhere; }
 .aud-q-informe .aud-ruta-txt { flex-basis: 100%; order: 3; font-size: 12px; }
 .aud-q-informe .aud-q-choque { order: 4; }
+/* Auditar ZIP · estilo CRUD: tabla de quincenas y tabla de fotos (en celular, tarjetas) */
+.aud-detalle { display: grid; gap: 12px; min-width: 0; }
+.aud-cab { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.aud-cab h3 { margin: 0; }
+.aud-cab-sub { margin: 0; }
+.aud-crud { display: grid; gap: 6px; min-width: 0; }
+.aud-crud-cab, .aud-crud-fila { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) 84px 250px; gap: 6px 12px; align-items: center; }
+.aud-crud-f .aud-crud-cab, .aud-crud-f .aud-crud-fila { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) 300px; }
+.aud-crud-cab { border: 1px solid transparent; }
+.aud-crud-cab { font-size: 11px; font-weight: 700; color: var(--muted); padding: 0 12px; text-transform: uppercase; letter-spacing: .03em; }
+.aud-crud-fila { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; min-width: 0; }
+.aud-crud-fila > span { min-width: 0; overflow-wrap: anywhere; }
+.aud-crud-fila.sel { border-color: var(--brand); box-shadow: inset 4px 0 0 var(--brand); background: #f8fdfa; }
+.aud-crud-fila.ultima { background: #fbfdfc; }
+.aud-crud-nombre { display: flex; flex-direction: column; gap: 2px; }
+.aud-crud-tag { font-size: 11px; color: var(--brand-dark); font-weight: 600; }
+.aud-crud-choque { font-size: 12px; color: #991b1b; line-height: 1.35; }
+.aud-crud-acc { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.aud-crud-acc button { min-height: 36px; }
+.aud-crud-link { background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 32px; }
+.aud-crud-link:hover b, .aud-crud-link:focus-visible b { text-decoration: underline; }
+.aud-crud-fila .aud-mini { display: block; margin-top: 4px; height: 6px; }
+.aud-q-actual b { font-size: 18px; }
+@media (max-width: 720px) {
+  .aud-crud-cab { display: none; }
+  .aud-crud-fila, .aud-crud-f .aud-crud-fila { grid-template-columns: minmax(0, 1fr); }
+  .aud-crud-fila [data-et]::before { content: attr(data-et) ": "; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .aud-crud-acc { justify-content: flex-start; }
+  .aud-crud-acc button { flex: 1 1 auto; }
+}
 .aud-fuente.abierta { border-left: 4px solid var(--brand); }
 .aud-lista-zip { display: grid; gap: 6px; }
 .aud-lista-tit { font-size: 12.5px; color: var(--muted); }
