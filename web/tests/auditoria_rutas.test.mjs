@@ -2,7 +2,7 @@
 // Las reglas de las rutas son las del backend (Aplicaciones/modulos/zonas_verdes/backend/zv).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { limpiarRuta, ubicaciones, archivosZip, opcionesDe } from '../src/subsanaciones/auditoria.js';
+import { limpiarRuta, ubicaciones, archivosZip, opcionesDe, tipoRuta, periodoInforme, nombreSugerido, choqueInforme, pasoSiguiente } from '../src/subsanaciones/auditoria.js';
 
 test('auditar ZIP: los Excel de cada ZIP quedan donde los deja el motor', () => {
     const raiz = 'C:\\Users\\diego\\Documents\\Envarias\\Revisar IA reporte\\Zonas verdes';
@@ -61,4 +61,47 @@ test('auditar ZIP: dónde quedan el informe, la caché al lado del ZIP, las lect
     assert.deepEqual(ubicaciones(raiz, null).map((x) => x.ruta), [raiz + '\\datos\\zonasverdes.db', raiz + '\\entradas\\fotos', raiz + '\\entradas\\informes']);
     // Nombre sin letras: carpeta quincena_<id>
     assert.equal(ubicaciones(raiz, { id: 9, nombre: ' · ', informe: 'x.xlsx', fuentes: [] }).find((x) => /exportado/.test(x.que)).ruta, raiz + '\\salidas\\aplicacion\\quincena_9');
+});
+
+test('tipoRuta: ZIP, carpeta (con o sin barra, con puntos en el nombre) y archivos que no sirven', () => {
+    assert.equal(tipoRuta('C:\\Fotos\\C2.zip'), 'zip');
+    assert.equal(tipoRuta('C:\\Fotos\\C2.ZIP'), 'zip');
+    assert.equal(tipoRuta('C:\\Fotos\\C2'), 'carpeta');
+    assert.equal(tipoRuta('C:\\Fotos\\C2\\'), 'carpeta');
+    assert.equal(tipoRuta('C:\\Users\\diego\\Downloads\\C2'), 'carpeta');
+    assert.equal(tipoRuta('C:\\Fotos\\Cuadrilla 4 nov.16-30'), 'carpeta');
+    assert.equal(tipoRuta('C:\\Fotos\\INFORME_16_30.xlsx'), 'otro');
+    assert.equal(tipoRuta('C:\\Fotos\\foto.jpg'), 'otro');
+    assert.equal(tipoRuta('C:\\'), 'otro');
+    assert.equal(tipoRuta(''), 'otro');
+});
+
+test('periodoInforme y nombreSugerido: el período sale del nombre del informe', () => {
+    const p = periodoInforme('C:\\x\\INFORME_16_30_NOVIEMBRE_2026_CC.xlsx');
+    assert.deepEqual([p.q, p.desde, p.hasta, p.mes, p.anio, p.texto], [2, 16, 30, 11, 2026, 'días 16-30 de noviembre 2026']);
+    assert.equal(periodoInforme('INFORME_1_15_NOVIEMBRE 2026 CC.xlsx').q, 1);
+    assert.equal(periodoInforme('INFORME_15_31_OCTUBRE 2026 CC.xlsx').q, 2);
+    assert.equal(periodoInforme('LOTES_EJECUTADOS_CW394406_Q1_OCT_2026.xlsx').texto, 'quincena 1 de octubre 2026');
+    assert.equal(periodoInforme('informe_raro.xlsx'), null);
+    assert.equal(nombreSugerido('INFORME_16_30_NOVIEMBRE_2026_CC.xlsx'), 'Q2 noviembre 2026');
+    assert.equal(nombreSugerido('INFORME_1_15_DICIEMBRE 2026 CC.xlsx'), 'Q1 diciembre 2026');
+    assert.equal(nombreSugerido('otro.xlsx'), '');
+});
+
+test('choqueInforme: avisa si el nombre y el informe no son del mismo período', () => {
+    assert.match(choqueInforme('Q1 C1', 'INFORME_16_30_NOVIEMBRE_2026_CC.xlsx'), /dice Q1.*días 16-30/);
+    assert.equal(choqueInforme('Q1 C1', 'INFORME_1_15_NOVIEMBRE 2026 CC.xlsx'), '');
+    assert.match(choqueInforme('Q2 octubre 2026', 'INFORME_16_30_NOVIEMBRE_2026_CC.xlsx'), /dice octubre/);
+    assert.equal(choqueInforme('Q2 noviembre 2026', 'INFORME_16_30_NOVIEMBRE_2026_CC.xlsx'), '');
+    assert.equal(choqueInforme('Cuadrilla 4', 'informe_raro.xlsx'), '');
+});
+
+test('pasoSiguiente: qué hacer con cada ZIP según su estado', () => {
+    assert.equal(pasoSiguiente({}, 20).primero, 'prueba');
+    assert.match(pasoSiguiente({}, 20).txt, /Probar con 20 fotos/);
+    assert.equal(pasoSiguiente({ estado: 'CORRIENDO' }).txt, '');
+    assert.match(pasoSiguiente({ estado: 'TERMINADA', tipo: 'lectura', comando: 'python x.py C2.zip --prueba 20' }).txt, /Prueba lista/);
+    assert.match(pasoSiguiente({ estado: 'TERMINADA', tipo: 'lectura', comando: 'python x.py C2.zip' }).txt, /paso 3/);
+    assert.match(pasoSiguiente({ estado: 'DETENIDA' }).txt, /Seguir leyendo/);
+    assert.equal(pasoSiguiente({ estado: 'LIMITE' }).primero, 'lectura');
 });

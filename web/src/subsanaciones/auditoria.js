@@ -44,6 +44,51 @@ export function limpiarRuta(texto) {
     if (/^file:\/\//i.test(r)) { try { r = decodeURIComponent(r.replace(/^file:\/+/i, '')).replace(/\//g, '\\'); } catch (e) { /* queda como vino */ } }
     return r;
 }
+// Fotos de una cuadrilla: un .zip o una carpeta (el motor lee las dos: «Archivo .zip o carpeta con las carpetas de microruta»).
+// → 'zip', 'carpeta' o 'otro' (un archivo que no es ZIP: .xlsx, .pdf, una foto…). Una carpeta puede tener puntos en el nombre.
+export function tipoRuta(ruta) {
+    var n = nombre(String(ruta || '').replace(/[\\/]+$/, ''));
+    if (!n || /^[A-Za-z]:$/.test(n)) return 'otro';
+    if (/\.zip$/i.test(n)) return 'zip';
+    return /\.(xlsx?|xlsm|csv|pdf|jpe?g|png|heic|webp|gif|mp4|mov|docx?|pptx?|rar|7z|tar|gz|txt|json|jsonl|kmz|kml)$/i.test(n) ? 'otro' : 'carpeta';
+}
+function icono(ruta) { return tipoRuta(ruta) === 'carpeta' ? '📁' : '📦'; }
+
+// Período de un informe por su nombre: «INFORME_16_30_NOVIEMBRE_2026_CC.xlsx» → { q: 2, desde: 16, hasta: 30, mes: 11, anio: 2026,
+// texto: 'días 16-30 de noviembre 2026' }; también «…_Q1_OCT_2026». null si el nombre no lo dice.
+var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function mesDe(txt) {
+    var t = String(txt || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    for (var i = 0; i < 12; i++) { if (t === MESES[i] || (t.length >= 3 && MESES[i].indexOf(t) === 0) || (i === 8 && t === 'setiembre')) return i + 1; }
+    return 0;
+}
+export function periodoInforme(ruta) {
+    var n = nombre(ruta).replace(/\.xlsx$/i, ''), m, r = null;
+    if ((m = n.match(/(?:^|[_\s-])(\d{1,2})[_\s-]+(\d{1,2})[_\s-]+([A-Za-zÁÉÍÓÚáéíóú]{3,})[_\s-]*(\d{4})?/)) && mesDe(m[3])) {
+        r = { desde: +m[1], hasta: +m[2], mes: mesDe(m[3]), anio: m[4] ? +m[4] : 0 };
+        r.q = r.desde >= 14 ? 2 : 1;
+    } else if ((m = n.match(/(?:^|[_\s-])Q([12])[_\s-]+([A-Za-zÁÉÍÓÚáéíóú]{3,})[_\s-]*(\d{4})?/i)) && mesDe(m[2])) {
+        r = { q: +m[1], desde: 0, hasta: 0, mes: mesDe(m[2]), anio: m[3] ? +m[3] : 0 };
+    }
+    if (!r) return null;
+    r.texto = (r.desde ? 'días ' + r.desde + '-' + r.hasta : 'quincena ' + r.q) + ' de ' + MESES[r.mes - 1] + (r.anio ? ' ' + r.anio : '');
+    return r;
+}
+// Nombre que se propone al crear la quincena: «Q2 noviembre 2026» (vacío si el informe no dice su período)
+export function nombreSugerido(ruta) {
+    var p = periodoInforme(ruta);
+    return p ? 'Q' + p.q + ' ' + MESES[p.mes - 1] + (p.anio ? ' ' + p.anio : '') : '';
+}
+// Aviso si el nombre de la quincena y su informe no son del mismo período («Q1 …» con el informe de los días 16-30)
+export function choqueInforme(nombreQ, ruta) {
+    var p = periodoInforme(ruta), n = String(nombreQ || '');
+    if (!p) return '';
+    var q = n.match(/\bQ\s?([12])\b/i), mes = 0;
+    n.split(/[^A-Za-zÁÉÍÓÚáéíóú]+/).some(function (w) { return w.length >= 3 && (mes = mesDe(w)); });
+    if (q && +q[1] !== p.q) return 'El nombre dice Q' + q[1] + ', pero el informe es de los ' + p.texto + ' (Q' + p.q + ').';
+    if (mes && mes !== p.mes) return 'El nombre dice ' + MESES[mes - 1] + ', pero el informe es de ' + MESES[p.mes - 1] + '.';
+    return '';
+}
 // Dónde deja cada cosa el motor (mismas reglas que el backend: zv/config.py, infra/ejecutor_proceso.py,
 // infra/motor_auditoria.py y servicios/casos_uso.py). raiz = la carpeta de trabajo del motor (GET /archivos → raiz).
 // → [{ que, ruta, nota }]
@@ -232,53 +277,98 @@ async function cargarQuincenas(elegir) {
     quincenas = await pedir('/quincenas');
     var sel = $('aud-quincena'), antes = elegir != null ? String(elegir) : sel.value;
     sel.innerHTML = quincenas.length ? quincenas.map(function (q) {
-        return '<option value="' + q.id + '">' + esc(q.nombre) + ' · ' + q.fuentes.length + (q.fuentes.length === 1 ? ' ZIP' : ' ZIP') + '</option>';
+        // «Q1 noviembre 2026 · días 1-15 de noviembre 2026 · 3 fotos»: se ve de una cuál es cuál
+        var p = periodoInforme(q.informe), n = q.fuentes.length;
+        return '<option value="' + q.id + '">' + esc(q.nombre) + (p ? ' · ' + esc(p.texto) : '') + ' · ' + (n ? n + (n === 1 ? ' ZIP o carpeta' : ' ZIP o carpetas') : 'sin fotos') +
+            (choqueInforme(q.nombre, q.informe) ? ' ⚠' : '') + '</option>';
     }).join('') : '<option value="">Aún no hay quincenas: cree una</option>';
     if (antes && quincenas.some(function (q) { return String(q.id) === antes; })) sel.value = antes;
     else {
         try { var g = localStorage.getItem('auditoria_quincena'); if (g && quincenas.some(function (q) { return String(q.id) === g; })) sel.value = g; } catch (e) {}
     }
-    $('aud-nueva').hidden = !!quincenas.length && $('aud-nueva').hidden;
+    // Sin quincenas: el formulario de la nueva abre solo
+    if (!quincenas.length && $('aud-nueva').hidden) abrirNueva();
     pintarQuincena();
 }
 function quincena() { var id = +$('aud-quincena').value; return quincenas.find(function (q) { return q.id === id; }) || null; }
 
-function pintarInformes() {
-    $('aud-informe').innerHTML = archivos.informes.length ? archivos.informes.map(function (r) {
-        return '<option value="' + esc(r) + '">' + esc(nombre(r)) + '</option>';
-    }).join('') : '<option value="">No hay informes: súbalo</option>';
+// Informes de la carpeta, el más reciente primero (el de la quincena nueva suele ser el último que llegó)
+function informesOrdenados() {
+    var clave = function (r) { var p = periodoInforme(r); return p ? (p.anio || 0) * 10000 + p.mes * 100 + (p.desde || p.q * 15) : 0; };
+    return archivos.informes.slice().sort(function (a, b) { return clave(b) - clave(a); });
 }
-// Informe de la quincena elegida, con el botón para cambiarlo
+function etiquetaInforme(r) { var p = periodoInforme(r); return nombre(r) + (p ? ' (' + p.texto + ')' : ''); }
+// Informes que ya usa otra quincena: se marcan para no crear dos con el mismo
+function quincenaDeInforme(r) { return quincenas.filter(function (q) { return String(q.informe).toLowerCase() === String(r).toLowerCase(); })[0]; }
+function pintarInformes() {
+    var lista = informesOrdenados();
+    $('aud-informe').innerHTML = lista.length ? lista.map(function (r) {
+        var ya = quincenaDeInforme(r);
+        return '<option value="' + esc(r) + '">' + esc(etiquetaInforme(r)) + (ya ? ' · ya lo usa «' + esc(ya.nombre) + '»' : '') + '</option>';
+    }).join('') : '<option value="">No hay informes en la carpeta: súbalo o pegue su ruta</option>';
+    // Queda elegido el más reciente (el primero); si otra quincena ya lo usa, la lista lo dice
+    sugerirNombre();
+}
+// El nombre se llena solo con el período del informe elegido, mientras no lo haya escrito a mano
+var nombreAMano = false;
+function sugerirNombre() {
+    if (nombreAMano) return;
+    var r = limpiarRuta($('aud-ruta-informe').value) || $('aud-informe').value;
+    $('aud-nombre').value = nombreSugerido(r);
+}
+function errorForm(id, txt) { var p = $(id); p.textContent = txt || ''; p.hidden = !txt; }
+function abrirNueva() {
+    cerrarCambio();
+    nombreAMano = false;
+    $('aud-ruta-informe').value = ''; $('aud-otra-n').open = false; errorForm('aud-n-error', '');
+    pintarInformes();
+    $('aud-nueva').hidden = false;
+    $('aud-btn-nueva').hidden = true;
+    $('aud-informe').focus();
+}
+function cerrarNueva() {
+    $('aud-nueva').hidden = true; $('aud-btn-nueva').hidden = false;
+    $('aud-nombre').value = ''; $('aud-ruta-informe').value = ''; errorForm('aud-n-error', '');
+}
+// Quincena elegida: «Está trabajando en …», su informe y su período, con aviso si no cuadran
 function pintarInformeQuincena() {
     var q = quincena();
     $('aud-q-informe').hidden = !q;
     if (!q) { $('aud-cambio').hidden = true; return; }
-    $('aud-q-informe').innerHTML = '<span>📄 Informe: <b>' + esc(nombre(q.informe)) + '</b></span><span class="sub aud-ruta-txt">' + esc(q.informe) + '</span>' +
-        '<button type="button" class="secundario pequeno" id="aud-btn-cambiar"' + ($('aud-cambio').hidden ? '' : ' hidden') + '>📝 Cambiar informe</button>';
+    var p = periodoInforme(q.informe), choque = choqueInforme(q.nombre, q.informe);
+    $('aud-q-informe').innerHTML = '<div class="aud-q-actual">Está trabajando en <b>' + esc(q.nombre) + '</b></div>' +
+        '<span>📄 Informe: <b>' + esc(nombre(q.informe)) + '</b>' + (p ? ' <span class="aud-q-periodo">' + esc(p.texto) + '</span>' : '') + '</span>' +
+        '<span class="sub aud-ruta-txt">' + esc(q.informe) + '</span>' +
+        '<button type="button" class="secundario pequeno" id="aud-btn-cambiar"' + ($('aud-cambio').hidden ? '' : ' hidden') + '>📝 Cambiar informe</button>' +
+        (choque ? '<div class="aud-q-choque" role="alert">⚠ <b>Revise:</b> ' + esc(choque) + ' Si se equivocó de informe, toque «📝 Cambiar informe»; si es otra quincena, créela con «+ Nueva quincena».</div>' : '');
 }
 function abrirCambio() {
     var q = quincena();
     if (!q) return;
-    var lista = archivos.informes.slice();
+    if (!$('aud-nueva').hidden) cerrarNueva();
+    var lista = informesOrdenados();
     if (q.informe && !lista.some(function (r) { return r.toLowerCase() === q.informe.toLowerCase(); })) lista.unshift(q.informe);
     $('aud-c-informe').innerHTML = lista.map(function (r) {
-        return '<option value="' + esc(r) + '"' + (r === q.informe ? ' selected' : '') + '>' + esc(nombre(r)) + (r === q.informe ? ' (el de ahora)' : '') + '</option>';
+        var ya = r !== q.informe && quincenaDeInforme(r);
+        return '<option value="' + esc(r) + '"' + (r === q.informe ? ' selected' : '') + '>' + esc(etiquetaInforme(r)) + (r === q.informe ? ' · el de ahora' : ya ? ' · ya lo usa «' + esc(ya.nombre) + '»' : '') + '</option>';
     }).join('') || '<option value="">No hay informes en la carpeta: pegue la ruta o súbalo</option>';
-    $('aud-c-ruta').value = '';
+    $('aud-c-tit').innerHTML = '📝 Cambiar el informe de <b>' + esc(q.nombre) + '</b> <span class="sub">(solo de esta quincena; las fotos ya leídas se conservan)</span>';
+    $('aud-c-ruta').value = ''; $('aud-otra-c').open = false; errorForm('aud-c-error', '');
     $('aud-cambio').hidden = false;
     pintarInformeQuincena();
-    $('aud-c-ruta').focus();
+    $('aud-c-informe').focus();
 }
-function cerrarCambio() { $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; pintarInformeQuincena(); }
+function cerrarCambio() { $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; errorForm('aud-c-error', ''); pintarInformeQuincena(); }
 async function guardarInforme() {
     var q = quincena();
     if (!q) return;
     var ruta = limpiarRuta($('aud-c-ruta').value) || $('aud-c-informe').value;
-    if (!ruta) return toast('Pegue la ruta del informe o elíjalo de la lista.');
-    if (!/\.xlsx$/i.test(ruta)) return toast('El informe debe ser un Excel .xlsx (revise la ruta: ' + nombre(ruta) + ').');
+    errorForm('aud-c-error', '');
+    if (!ruta) return errorForm('aud-c-error', 'Elija el informe de la lista (o pegue su ruta en «¿El informe está en otra carpeta?»).');
+    if (!/\.xlsx$/i.test(ruta)) { $('aud-otra-c').open = true; return errorForm('aud-c-error', 'Lo escrito en «Ruta del informe» (' + nombre(ruta) + ') no es un Excel .xlsx. Bórrelo para usar el de la lista, o pegue la ruta completa del archivo.'); }
     if (ruta.toLowerCase() === String(q.informe).toLowerCase()) { cerrarCambio(); return toast('Ese ya es el informe de la quincena.'); }
     if (q.fuentes.some(function (f) { return (estados[f.id] || {}).estado === 'CORRIENDO'; }))
-        return toast('Hay una lectura corriendo con el informe de ahora: deténgala (⏸) o espere a que termine, y cámbielo después.');
+        return errorForm('aud-c-error', 'Hay una lectura corriendo con el informe de ahora: deténgala (⏸) o espere a que termine, y cámbielo después.');
     var b = $('aud-c-guardar'); b.disabled = true; b.textContent = 'Cambiando…';
     try {
         await pedir('/quincenas/' + q.id, json('PUT', { nombre: q.nombre, informe: ruta }));
@@ -288,7 +378,7 @@ async function guardarInforme() {
         await cargarQuincenas(q.id);
         toast('✓ La quincena usa ahora ' + nombre(ruta) + '. Las fotos ya leídas siguen; toque «📋 Ver el reporte» para cruzarlas con este informe.');
     } catch (e) {
-        toast(/No existe/.test(e.message) ? 'No se encontró ese archivo en el PC: revise la ruta (' + ruta + ').' : 'No se cambió el informe: ' + e.message);
+        errorForm('aud-c-error', /No existe/.test(e.message) ? 'No se encontró ese archivo en el PC: revise la ruta (' + ruta + ').' : 'No se cambió el informe: ' + e.message);
     } finally { b.disabled = false; b.textContent = 'Usar este informe'; }
 }
 function pintarDonde() {
@@ -298,31 +388,37 @@ function pintarDonde() {
     }).join('') + '<div class="aud-fila"><button type="button" class="secundario pequeno" id="aud-donde-copiar">📋 Copiar las rutas</button></div>';
 }
 async function agregarRutaZip() {
-    var ruta = limpiarRuta($('aud-zip-ruta').value);
-    if (!ruta) { $('aud-zip-ruta').focus(); return toast('Pegue la ruta del ZIP (clic derecho sobre el archivo → Copiar como ruta).'); }
-    if (!/\.zip$/i.test(ruta)) return toast('Debe ser un archivo .zip (revise la ruta: ' + nombre(ruta) + ').');
-    if (quincena() && quincena().fuentes.some(function (f) { return f.ruta.toLowerCase() === ruta.toLowerCase(); })) return toast('Ese ZIP ya está en la quincena.');
+    // Sin la barra del final («C:\…\C2\»): el motor y el servidor sacan el nombre de la carpeta de la última parte
+    var ruta = limpiarRuta($('aud-zip-ruta').value).replace(/(.)[\\/]+$/, '$1'), tipo = tipoRuta(ruta);
+    errorForm('aud-z-error', '');
+    if (!ruta) { $('aud-zip-ruta').focus(); return errorForm('aud-z-error', 'Pegue la ruta del ZIP o de la carpeta de fotos (en el Explorador: clic derecho → «Copiar como ruta»).'); }
+    if (tipo === 'otro') return errorForm('aud-z-error', 'Debe ser un archivo .zip o una carpeta con las fotos (revise la ruta: ' + nombre(ruta) + ').');
+    if (quincena() && quincena().fuentes.some(function (f) { return f.ruta.replace(/[\\/]+$/, '').toLowerCase() === ruta.toLowerCase(); }))
+        return errorForm('aud-z-error', tipo === 'carpeta' ? 'Esa carpeta ya está en la quincena.' : 'Ese ZIP ya está en la quincena.');
     var b = $('aud-agregar-ruta'); b.disabled = true;
     try {
         await agregarFuente(ruta);
         $('aud-zip-ruta').value = '';
-        toast('✓ ZIP agregado. Su caché de lectura queda al lado del ZIP, en esa misma carpeta.');
+        toast(tipo === 'carpeta' ? '✓ Carpeta agregada. Se lee donde está; su caché de lectura queda al lado de la carpeta (no dentro), con el mismo nombre.'
+            : '✓ ZIP agregado. Su caché de lectura queda al lado del ZIP, en esa misma carpeta.');
     } catch (e) {
-        toast(/No existe/.test(e.message) ? 'No se encontró ese ZIP en el PC: revise la ruta (' + ruta + ').' : 'No se agregó: ' + e.message);
+        errorForm('aud-z-error', /No existe/.test(e.message) ? 'No se encontró ' + (tipo === 'carpeta' ? 'esa carpeta' : 'ese ZIP') + ' en el PC: revise la ruta (' + ruta + ').' : 'No se agregó: ' + e.message);
     } finally { b.disabled = false; }
 }
 async function crearQuincena() {
     var nom = $('aud-nombre').value.trim(), inf = limpiarRuta($('aud-ruta-informe').value) || $('aud-informe').value;
-    if (!inf) return toast('Primero suba el informe de lotes ejecutados de la quincena (.xlsx) o pegue su ruta.');
-    if (!/\.xlsx$/i.test(inf)) return toast('El informe debe ser un Excel .xlsx (revise la ruta: ' + nombre(inf) + ').');
-    var b = $('aud-crear'); b.disabled = true;
+    errorForm('aud-n-error', '');
+    if (!inf) return errorForm('aud-n-error', 'Primero elija el informe de lotes ejecutados (o súbalo con «📤 Subir informe»).');
+    if (!/\.xlsx$/i.test(inf)) { $('aud-otra-n').open = true; return errorForm('aud-n-error', 'Lo escrito en «Ruta del informe» (' + nombre(inf) + ') no es un Excel .xlsx. Bórrelo para usar el de la lista, o pegue la ruta completa del archivo.'); }
+    if (!nom) { $('aud-nombre').focus(); return errorForm('aud-n-error', 'Escriba el nombre de la quincena (p. ej. «Q2 noviembre 2026»).'); }
+    var b = $('aud-crear'); b.disabled = true; b.textContent = 'Creando…';
     try {
         var q = await pedir('/quincenas', json('POST', { nombre: nom, informe: inf }));
-        $('aud-nueva').hidden = true; $('aud-nombre').value = ''; $('aud-ruta-informe').value = '';
+        cerrarNueva();
         await cargarQuincenas(q.id);
-        toast('✓ Quincena creada. Ahora suba o elija el ZIP de fotos.');
-    } catch (e) { toast(/No existe/.test(e.message) ? 'No se encontró ese informe en el PC: revise la ruta (' + inf + ').' : 'No se creó la quincena: ' + e.message); }
-    b.disabled = false;
+        toast('✓ Quincena «' + (q.nombre || nom) + '» creada y elegida. Ahora agregue las fotos en el paso 2.');
+    } catch (e) { errorForm('aud-n-error', /No existe/.test(e.message) ? 'No se encontró ese informe en el PC: revise la ruta (' + inf + ').' : 'No se creó la quincena: ' + e.message); }
+    b.disabled = false; b.textContent = 'Crear quincena';
 }
 
 // ---------- 2. ZIP de fotos ----------
@@ -368,7 +464,21 @@ function archivosHtml(f) {
                 (a.descargar && hay ? '<a class="boton secundario pequeno" href="' + esc(base + API + '/descargar?ruta=' + encodeURIComponent(a.ruta)) + '" download>⬇ Descargar</a>' : '') + '</span></div>';
         }).join('') + '<p class="sub">La carpeta no se puede abrir desde el navegador: copie la ruta y péguela en la barra del Explorador de Windows.</p></details>';
 }
-var archivosAbiertos = {};
+var archivosAbiertos = {}, masAbierto = {};
+// Qué hacer ahora con un ZIP, en palabras, según su estado (e = estado del motor; prueba = fotos de prueba)
+// → { txt, primero: 'prueba' | 'lectura' | '' } (primero = el botón que va resaltado)
+export function pasoSiguiente(e, prueba) {
+    e = e || {};
+    var deTipo = e.tipo || 'lectura', fuePrueba = /--prueba\b/.test(String(e.comando || ''));
+    if (e.estado === 'CORRIENDO') return { txt: '', primero: '' };
+    if (e.estado === 'ERROR') return { txt: 'Algo falló: abra «Consola del motor» abajo para ver qué pasó y vuelva a intentar.', primero: 'lectura' };
+    if (e.estado === 'LIMITE') return { txt: 'Se acabó el límite del plan de Claude. Más tarde toque «▶ Seguir leyendo»: sigue donde iba sin volver a pagar las fotos ya leídas.', primero: 'lectura' };
+    if (e.estado === 'DETENIDA') return { txt: 'Detenido. Toque «▶ Seguir leyendo»: sigue donde iba sin volver a pagar las fotos ya leídas.', primero: 'lectura' };
+    if (e.estado === 'TERMINADA' && deTipo === 'lectura' && fuePrueba) return { txt: '✓ Prueba lista. Si se ve bien, toque «▶ Leer todas» para leer el resto.', primero: 'lectura' };
+    if (e.estado === 'TERMINADA' && deTipo === 'lectura') return { txt: '✓ Fotos leídas. Siga al paso 3 y toque «📋 Ver el reporte».', primero: 'lectura' };
+    if (e.estado === 'TERMINADA') return { txt: 'Listo. Para el reporte, siga al paso 3 («📋 Ver el reporte»).', primero: 'lectura' };
+    return { txt: 'Empiece con «🧪 Probar con ' + (prueba || 20) + ' fotos» (tarda unos minutos) para ver que todo va bien; luego «▶ Leer todas».', primero: 'prueba' };
+}
 var ESTADO ={ SIN_INICIAR: 'Sin leer', CORRIENDO: 'Leyendo…', TERMINADA: '✓ Leído', DETENIDA: '⏸ Detenido', LIMITE: '⏳ Límite del plan', ERROR: '⚠ Error' };
 function pintarQuincena() {
     var q = quincena();
@@ -376,13 +486,18 @@ function pintarQuincena() {
     $('aud-paso-zip').hidden = !q;
     $('aud-paso-res').hidden = !q;
     pintarInformeQuincena();
-    if (!q) return;
+    if (!q) { $('aud-num-1').textContent = '1'; $('aud-num-1').classList.remove('hecho'); return; }
     pintarDonde();
     var usados = q.fuentes.map(function (f) { return f.ruta.toLowerCase(); });
     var libres = archivos.zips.filter(function (z) { return usados.indexOf(z.toLowerCase()) === -1; });
     $('aud-zip-lista').innerHTML = libres.length ? libres.map(function (z) { return '<option value="' + esc(z) + '">' + esc(nombre(z)) + '</option>'; }).join('')
         : '<option value="">Ningún otro ZIP en la carpeta de fotos</option>';
     $('aud-agregar').disabled = !libres.length;
+    $('aud-fila-lista').hidden = !libres.length;   // sin ZIP libres en la carpeta de fotos, la fila no se muestra
+    // Pasos con ✓: 1 listo con la quincena elegida; 2 listo cuando alguna fuente terminó de leer
+    var leido = q.fuentes.some(function (f) { var x = estados[f.id] || {}; return x.estado === 'TERMINADA' && (x.tipo || 'lectura') === 'lectura' && !/--prueba\b/.test(String(x.comando || '')); });
+    $('aud-num-1').textContent = '✓'; $('aud-num-1').classList.add('hecho');
+    $('aud-num-2').textContent = leido ? '✓' : '2'; $('aud-num-2').classList.toggle('hecho', leido);
     // Un ZIP a la vez: el abierto se ve completo; los demás, en una lista corta con su estado (y «En fila» si esperan turno)
     var abierto = zipAbierto(q), fila = colaDe(q);
     var otros = q.fuentes.filter(function (f) { return f.id !== abierto; });
@@ -391,34 +506,40 @@ function pintarQuincena() {
         // «Ver avance» solo cuenta (no lee): no se muestra como leído ni con su barra
         var cuenta = e.tipo === 'avance' && !corriendo;
         var etiqueta = cuenta && e.estado === 'TERMINADA' ? '📊 Avance listo' : e.tipo === 'metro' && e.estado === 'TERMINADA' ? '✓ Metro leído' : e.tipo === 'operacion' && e.estado === 'TERMINADA' ? '✓ Operación revisada' : (ESTADO[e.estado] || 'Sin leer');
-        var pct = e.total ? e.actual / e.total * 100 : null;
+        var pct = e.total ? e.actual / e.total * 100 : null, paso = pasoSiguiente(e, miles(leerOpciones().prueba));
         return '<div class="aud-fuente abierta" data-fuente="' + f.id + '">' +
-            '<div class="cab"><b>📦 ' + esc(f.nombre) + '</b><span class="aud-estado ' + esc((e.estado || 'SIN_INICIAR').toLowerCase()) + '">' + etiqueta + '</span></div>' +
+            '<div class="cab"><b>' + icono(f.ruta) + ' ' + esc(f.nombre) + '</b><span class="aud-estado ' + esc((e.estado || 'SIN_INICIAR').toLowerCase()) + '">' + etiqueta + '</span></div>' +
             (!cuenta && (corriendo || e.total) ? '<div class="aud-mini" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (pct == null ? '' : ' aria-valuenow="' + Math.round(pct) + '"') + '>' +
                 '<span style="width:' + (pct == null ? 35 : pct) + '%" class="' + (pct == null ? 'mueve' : '') + '"></span></div>' : '') +
-            '<div class="sub">' + esc(cuenta ? 'Se contó lo que va sin llamar a Claude: el resumen está en la consola.' : e.total ? miles(e.actual) + ' de ' + miles(e.total) + ' fotos' + (e.mensaje && !/fotos$/.test(e.mensaje) ? ' · ' + e.mensaje : '') : (e.mensaje || 'Toque «Probar con ' + leerOpciones().prueba + ' fotos» antes de leerlo completo.')) + '</div>' +
-            (e.estado === 'LIMITE' ? '<div class="sub aviso-limite">Se acabó el límite del plan de Claude. Vuelva a tocar «Leer todas» más tarde: sigue donde iba sin volver a pagar las fotos hechas.</div>' : '') +
+            (!cuenta && e.total ? '<div class="sub">' + esc(miles(e.actual) + ' de ' + miles(e.total) + ' fotos' + (e.mensaje && !/fotos$/.test(e.mensaje) ? ' · ' + e.mensaje : '')) + '</div>'
+                : cuenta ? '<div class="sub">Se contó lo que va sin llamar a Claude: el resumen está en la consola.</div>' : e.mensaje && e.estado !== 'SIN_INICIAR' ? '<div class="sub">' + esc(e.mensaje) + '</div>' : '') +
             (!cuenta && e.total && (corriendo || e.fin) ? '<div class="sub aud-tiempos">' + esc(tiempos(e)) + '</div>' : '') +
+            (paso.txt ? '<div class="aud-siguiente' + (e.estado === 'ERROR' || e.estado === 'LIMITE' ? ' malo' : '') + '">' + (e.estado === 'TERMINADA' || e.estado === 'ERROR' || e.estado === 'LIMITE' ? '' : '<b>Paso siguiente:</b> ') + esc(paso.txt) + '</div>' : '') +
+            // Lo de todos los días: probar y leer. El resto (metro, avance, operación, archivos) en «Más acciones»
             '<div class="acciones">' + (corriendo
-                ? '<button type="button" class="peligro-suave pequeno" data-detener>⏸ Detener</button>'
-                : '<button type="button" class="secundario pequeno" data-correr="prueba">🧪 Probar con ' + miles(leerOpciones().prueba) + ' fotos</button>' +
-                  '<button type="button" class="primario pequeno" data-correr="lectura">▶ ' + (e.estado === 'DETENIDA' || e.estado === 'LIMITE' ? 'Seguir leyendo' : 'Leer todas') + '</button>' +
-                  '<button type="button" class="secundario pequeno" data-correr="metro" title="Volver a leer solo las fotos del metro con el modelo de «Opciones del motor»">📏 Segunda pasada del metro</button>' +
-                  '<button type="button" class="secundario pequeno" data-correr="avance" title="Cuántas fotos van y un Excel parcial con las carpetas completas, sin llamar a Claude">📊 Ver avance (sin leer)</button>') +
-            '</div>' + (corriendo ? '' : '<div class="aud-operacion"><span class="sub">🦺 <b>Operación</b> (aparte de la lectura): fotos de DURANTE contra el contrato (PMT, vallas, EPP, carnet, combustible…)</span>' +
+                ? '<button type="button" class="peligro-suave" data-detener>⏸ Detener</button><span class="sub">Puede cerrar esta ventana: el motor sigue leyendo en el PC.</span>'
+                : '<button type="button" class="' + (paso.primero === 'prueba' ? 'primario' : 'secundario') + '" data-correr="prueba">🧪 Probar con ' + miles(leerOpciones().prueba) + ' fotos</button>' +
+                  '<button type="button" class="' + (paso.primero === 'prueba' ? 'secundario' : 'primario') + '" data-correr="lectura">▶ ' + (e.estado === 'DETENIDA' || e.estado === 'LIMITE' ? 'Seguir leyendo' : 'Leer todas') + '</button>') +
+            '</div>' +
+            '<details class="aud-mas" data-mas="' + f.id + '"' + (masAbierto[f.id] ? ' open' : '') + '><summary>Más acciones <span class="sub">· metro, avance, operación y dónde quedaron los Excel</span></summary>' +
+            (corriendo ? '<p class="sub">Mientras lee, estas acciones esperan.</p>' :
+                '<div class="aud-mas-item"><button type="button" class="secundario pequeno" data-correr="avance">📊 Ver avance (sin leer)</button><span class="sub">Cuántas fotos van y un Excel parcial, sin gastar el plan.</span></div>' +
+                '<div class="aud-mas-item"><button type="button" class="secundario pequeno" data-correr="metro">📏 Segunda pasada del metro</button><span class="sub">Vuelve a leer solo el metro con un modelo más fuerte.</span></div>' +
+                '<div class="aud-mas-item"><span class="sub">🦺 <b>Operación</b> (aparte de la lectura): fotos de DURANTE contra el contrato (PMT, vallas, EPP, carnet, combustible…)</span>' +
                 '<div class="acciones"><button type="button" class="secundario pequeno" data-correr="operacion-prueba">🧪 Probar operación con ' + miles(leerOpciones().prueba) + ' fotos</button>' +
-                '<button type="button" class="secundario pequeno" data-correr="operacion" title="Lee las fotos de DURANTE con el modelo de «Revisión de la operación» en Opciones del motor. No cambia la lectura de siempre ni su caché">🦺 Revisar la operación</button></div></div>') + archivosHtml(f) + consola(f.id, e) + '</div>';
-    }).join('') + (otros.length ? '<div class="aud-lista-zip"><div class="aud-lista-tit">' + (otros.length === 1 ? 'El otro ZIP de la quincena' : 'Los otros ' + otros.length + ' ZIP de la quincena') +
+                '<button type="button" class="secundario pequeno" data-correr="operacion" title="Lee las fotos de DURANTE con el modelo de «Revisión de la operación» en Opciones del motor. No cambia la lectura de siempre ni su caché">🦺 Revisar la operación</button></div></div>') +
+            archivosHtml(f) + '</details>' + consola(f.id, e) + '</div>';
+    }).join('') + (otros.length ? '<div class="aud-lista-zip"><div class="aud-lista-tit">' + (otros.length === 1 ? 'Otra fuente de fotos de esta quincena' : 'Otras ' + otros.length + ' fuentes de fotos de esta quincena') + ' <span class="sub">(toque «Ver» para trabajar con ella)</span>' +
         (fila.length ? ' · <b>' + fila.length + ' en fila</b>: cuando termine el que lee, sigue el siguiente (con esta ventana abierta)' : '') + '</div>' +
         otros.map(function (f) {
             var e = estados[f.id] || {}, corriendo = e.estado === 'CORRIENDO', pct = e.total ? Math.floor(e.actual / e.total * 100) : null, turno = fila.indexOf(f.id);
-            return '<div class="aud-zip-fila" data-fuente="' + f.id + '"><b>📦 ' + esc(f.nombre) + '</b>' +
+            return '<div class="aud-zip-fila" data-fuente="' + f.id + '"><b>' + icono(f.ruta) + ' ' + esc(f.nombre) + '</b>' +
                 '<span class="aud-estado ' + esc((e.estado || 'SIN_INICIAR').toLowerCase()) + '">' + (ESTADO[e.estado] || 'Sin leer') + (pct != null && e.tipo !== 'avance' ? ' · ' + pct + ' %' : '') + '</span>' +
                 (turno !== -1 ? '<span class="aud-turno">En fila · ' + (turno + 1) + '°</span>' : '') +
                 '<span class="aud-zip-acc">' + (!corriendo && e.estado !== 'TERMINADA' ? (turno === -1 ? '<button type="button" class="secundario pequeno" data-en-fila>＋ Poner en fila</button>' : '<button type="button" class="secundario pequeno" data-fuera-fila>Quitar de la fila</button>') : '') +
-                '<button type="button" class="secundario pequeno" data-abrir-zip>Abrir</button></span></div>';
+                '<button type="button" class="secundario pequeno" data-abrir-zip>Ver</button></span></div>';
         }).join('') + '</div>' : '')
-        : '<p class="sub">Esta quincena aún no tiene ZIP. Arrástrelo arriba, elíjalo o pegue su ruta.</p>';
+        : '<p class="aud-vacia">Esta quincena aún no tiene fotos. Agréguelas abajo: arrastre el ZIP o pegue la ruta del ZIP o de la carpeta.</p>';
     revisarArchivos(q.fuentes.filter(function (f) { return f.id === abierto; })[0]);
     // La consola sigue abajo (lo último) salvo que se haya subido a leer algo
     $('aud-fuentes').querySelectorAll('[data-consola] pre').forEach(function (pre) {
@@ -511,6 +632,8 @@ async function subirInforme(archivo) {
         archivos = await pedir('/archivos');
         pintarInformes();
         $('aud-informe').value = r.ruta;
+        $('aud-ruta-informe').value = ''; errorForm('aud-n-error', '');
+        sugerirNombre();
     } catch (e) { barra(0, 'No se subió el informe: ' + e.message, 0, 'error'); }
 }
 
@@ -698,7 +821,8 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
         $('aud-op-cuadrilla').value = '';
         $('aud-opciones').open = false;
         // Lo escrito o pegado de esta vez (rutas) se borra; lo guardado en el motor (quincena, informe, ZIP) queda
-        $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; $('aud-zip-ruta').value = ''; $('aud-ruta-informe').value = '';
+        $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; $('aud-zip-ruta').value = ''; errorForm('aud-c-error', ''); errorForm('aud-z-error', '');
+        cerrarNueva(); masAbierto = {};
         $('aud-donde').open = false;
     });
     $('aud-q-informe').addEventListener('click', function (ev) { if (ev.target.closest('#aud-btn-cambiar')) abrirCambio(); });
@@ -746,8 +870,19 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
         consolaAbajo[d.dataset.consola] = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
         consolaAbajo['y' + d.dataset.consola] = pre.scrollTop;
     }, true);
-    $('aud-quincena').onchange = function () { $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; novedades = []; pintarResultados([], ''); $('aud-res-acciones').hidden = true; $('aud-avance').hidden = true; pintarQuincena(); seguir(); };
-    $('aud-btn-nueva').onclick = function () { $('aud-nueva').hidden = !$('aud-nueva').hidden; pintarInformes(); };
+    $('aud-quincena').onchange = function () { $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; errorForm('aud-c-error', ''); errorForm('aud-z-error', ''); cerrarNueva(); novedades = []; pintarResultados([], ''); $('aud-res-acciones').hidden = true; $('aud-avance').hidden = true; pintarQuincena(); seguir(); };
+    $('aud-btn-nueva').onclick = abrirNueva;
+    $('aud-n-cancelar').onclick = cerrarNueva;
+    $('aud-informe').addEventListener('change', function () { errorForm('aud-n-error', ''); sugerirNombre(); });
+    $('aud-ruta-informe').addEventListener('input', function () { errorForm('aud-n-error', ''); sugerirNombre(); });
+    $('aud-nombre').addEventListener('input', function () { nombreAMano = !!this.value.trim(); errorForm('aud-n-error', ''); });
+    $('aud-c-informe').addEventListener('change', function () { errorForm('aud-c-error', ''); });
+    $('aud-zip-ruta').addEventListener('input', function () { errorForm('aud-z-error', ''); });
+    // «Más acciones» de cada ZIP: abierta o cerrada se recuerda mientras la ventana se repinta (cada 2 s al leer)
+    $('aud-fuentes').addEventListener('toggle', function (ev) {
+        var d = ev.target.closest && ev.target.closest('[data-mas]');
+        if (d && ev.target === d) masAbierto[d.dataset.mas] = d.open;
+    }, true);
     $('aud-crear').onclick = crearQuincena;
     $('aud-subir-informe').onchange = function () { if (this.files[0]) subirInforme(this.files[0]); this.value = ''; };
     // Uno o varios ZIP: elegidos o arrastrados sobre el recuadro; se suben uno detrás de otro
@@ -767,6 +902,12 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
     zona.addEventListener('drop', function (ev) {
         ev.preventDefault(); zona.classList.remove('encima');
         if (!quincena()) return toast('Primero elija o cree la quincena.');
+        // Una carpeta no se sube (son miles de fotos): se lee donde está, pegando su ruta
+        var items = Array.prototype.slice.call(ev.dataTransfer && ev.dataTransfer.items || []);
+        if (items.some(function (it) { var en = it.webkitGetAsEntry && it.webkitGetAsEntry(); return en && en.isDirectory; })) {
+            $('aud-zip-ruta').focus();
+            return toast('Las carpetas se leen donde están, sin subirlas: en el Explorador, clic derecho sobre la carpeta → «Copiar como ruta», péguela abajo y toque «Agregar esta ruta».');
+        }
         subirVarios(ev.dataTransfer && ev.dataTransfer.files);
     });
     $('aud-fuentes').addEventListener('toggle', function (ev) {

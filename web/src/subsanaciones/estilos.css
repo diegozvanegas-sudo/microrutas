@@ -660,6 +660,37 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 .aud-soltar:hover, .aud-soltar.encima { border-color: var(--brand); background: #edf8f3; }
 .aud-soltar-ico { font-size: 26px; flex: none; }
 .aud-soltar .sub { display: block; }
+/* Auditar ZIP · versión fácil: quincena actual, formularios con error a la vista, «Paso siguiente» y «Más acciones» */
+.aud-num.hecho { background: var(--ok); }
+.aud-q-actual { flex-basis: 100%; font-size: 16px; color: var(--brand-dark); }
+.aud-q-periodo { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 99px; background: #e0f2ea; color: var(--brand-dark); font-size: 12px; font-weight: 700; }
+.aud-q-choque { flex-basis: 100%; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-size: 13px; line-height: 1.45; }
+.aud-form-tit { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.aud-form-tit .sub { display: block; font-weight: 400; margin-top: 2px; }
+.aud-otra { font-size: 13px; }
+.aud-otra summary { cursor: pointer; color: var(--brand-dark); font-weight: 600; padding: 4px 0; }
+.aud-otra label { margin-top: 6px; }
+.aud-otra p { margin: 6px 0 0; }
+.aud-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-size: 13px; overflow-wrap: anywhere; }
+.aud-espacio { flex: 1 1 0; }
+.aud-nueva .aud-fila button, .aud-nueva .aud-fila .boton { min-height: 38px; }
+.aud-agregar-caja { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: #f8faf9; min-width: 0; }
+.aud-agregar-tit { font-size: 14px; font-weight: 700; }
+.aud-ayuda-ruta { margin: 0; }
+.aud-vacia { margin: 0; padding: 12px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; }
+.aud-siguiente { padding: 8px 10px; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-size: 13px; line-height: 1.45; }
+.aud-siguiente.malo { background: #fef2f2; color: #991b1b; }
+.aud-fuente .acciones button { min-height: 38px; }
+.aud-fuente .acciones .sub { align-self: center; }
+.aud-mas { border-top: 1px dashed var(--line); padding-top: 6px; }
+.aud-mas > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--brand-dark); padding: 4px 0; }
+.aud-mas-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.aud-mas-item .acciones { flex-basis: 100%; }
+.aud-mas .aud-archivos-zip { margin-top: 8px; }
+#dlg-auditoria .aud-fila select, #dlg-auditoria .aud-nueva select { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; color: var(--ink); background: #fff; min-width: 0; }
+.aud-q-informe > span:first-of-type { flex: 1 1 260px; overflow-wrap: anywhere; }
+.aud-q-informe .aud-ruta-txt { flex-basis: 100%; order: 3; font-size: 12px; }
+.aud-q-informe .aud-q-choque { order: 4; }
 .aud-fuente.abierta { border-left: 4px solid var(--brand); }
 .aud-lista-zip { display: grid; gap: 6px; }
 .aud-lista-tit { font-size: 12.5px; color: var(--muted); }
