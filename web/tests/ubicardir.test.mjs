@@ -142,3 +142,14 @@ test('urlMapa y textoResumen', async () => {
     assert.match(txt, /Lote 386 \(Z2CC0188\) · C2 · a \d+ m\n {3}❌ le tocaba el 3\/11/);
     assert.ok(!/Hola parce/.test(txt));
 });
+
+test('ubicarDireccion: «Cl. 92 Cra. 38» (no se cruzan en el mapa) cae cerca, en la Calle 91A con Carrera 38, y se avisa', async () => {
+    const { leerDireccion, ubicarDireccion } = await cargarMotor();
+    const r = await ubicarDireccion(leerDireccion('Cl. 92 Cra. 38'), [6.15, -75.75, 6.38, -75.47]);
+    assert.ok(r, 'debe encontrarla');
+    assert.match(r.aprox, /cercana: en el cruce 91A con 38/);
+    assert.ok(Math.abs(r.lat - 6.283) < 0.01 && Math.abs(r.lng + 75.547) < 0.01, JSON.stringify(r));
+    // Lo que ya existe no cambia: Calle 92 con Carrera 40 sale en el cruce
+    const ok = await ubicarDireccion(leerDireccion('Cl 92 # 40'), [6.15, -75.75, 6.38, -75.47]);
+    assert.equal(ok.aprox, 'en el cruce');
+});

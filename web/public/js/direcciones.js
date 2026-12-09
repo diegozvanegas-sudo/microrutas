@@ -158,6 +158,12 @@
         });
         return mejor && Object.assign({}, d, { cruce: mejor.p });
     }
+    // Al revés: la vía de la placa (d.cruce) con la calle/carrera más parecida a d.via ("Cl 92 # 38": la carrera 38 no
+    // toca la calle 92 en el mapa, pero sí la 91A). Devuelve d con esa vía, o null
+    function viaCercana(ix, d) {
+        var r = cruceCercano(ix, { tipo: CRUZAN[d.tipo].split('|')[0].toLowerCase(), via: d.cruce, cruce: d.via });
+        return r && Object.assign({}, d, { via: r.cruce });
+    }
     // Cruce + metros de la placa hacia la siguiente más cercana (a menos de 400 m)
     function resolver(d, cruces, siguientes, preferir) {
         if (!cruces.length) return null;
@@ -194,7 +200,7 @@
                 if (cruces.length) return resolver(d, cruces, siguientesLocal(ix, d), preferir);
                 // Esas dos vías no se cruzan en el mapa ("cr 85 cl 76AF": la 85 cruza la 76AD y la 76BB): el cruce de la
                 // misma vía con la numeración más cercana (hasta un número de diferencia). Se marca como cercana
-                var e = cruceCercano(ix, d) || cruceCercano(ix, Object.assign({}, d, { via: { n: d.via.n, l: '', sur: d.via.sur } }));
+                var e = cruceCercano(ix, d) || cruceCercano(ix, Object.assign({}, d, { via: { n: d.via.n, l: '', sur: d.via.sur } })) || viaCercana(ix, d);
                 if (e) {
                     var cs = puntosEntre(ix, claves(NOMBRES[e.tipo], e.via), claves(CRUZAN[e.tipo], e.cruce)).filter(enCaja);
                     if (cs.length) {
