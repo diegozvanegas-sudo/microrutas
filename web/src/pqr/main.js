@@ -10,6 +10,7 @@ import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { revisarRespuesta, huecosDe } from './validar.js';
+import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 
 var CACHE = 'pqr_cache';
@@ -1000,11 +1001,29 @@ async function arrancar() {
         if (fs[0]) leerFoto(fs[0]);
     };
     iniciarVarias();
-    $('btn-pegar').onclick = function () {
+    var pegarTexto = function () {
         if (!navigator.clipboard || !navigator.clipboard.readText) { $('texto').focus(); return toast('Mantenga presionado el cuadro y elija Pegar.'); }
         navigator.clipboard.readText().then(function (t) { $('texto').value = t; leerTexto(); },
             function () { $('texto').focus(); toast('Mantenga presionado el cuadro y elija Pegar.'); });
     };
+    // 📋 Pegar: si en el portapapeles hay un pantallazo se lee como foto; si no, el texto de siempre
+    $('btn-pegar').onclick = function () {
+        if (!navigator.clipboard || !navigator.clipboard.read) return pegarTexto();
+        navigator.clipboard.read().then(leerPortapapeles).then(function (r) {
+            if (r && r.imagen) leerFoto(r.imagen);
+            else if (r && r.texto) { $('texto').value = r.texto; leerTexto(); }
+            else toast('No hay texto ni imagen copiados. Copie la queja o haga un pantallazo y vuelva a tocar Pegar.');
+        }, pegarTexto);
+    };
+    // Ctrl+V con un pantallazo en cualquier parte de la queja (también dentro del cuadro de texto)
+    document.addEventListener('paste', function (ev) {
+        if ($('vista-pqr').hidden || $('btn-foto').disabled) return;
+        if (ev.target.closest && ev.target.closest('dialog')) return;
+        var img = imagenDePegado(ev.clipboardData);
+        if (!img) return;
+        ev.preventDefault();
+        leerFoto(img);
+    });
     $('btn-nuevo').onclick = function () { abrir(null); };
     $('btn-llamado').onclick = abrirLlamado;
     iniciarExcel();
