@@ -113,7 +113,7 @@ export var TEMAS = [
     { id: 'obra', titulo: 'Obra o sin acceso', queja: /\bobras?\b|construcci[oó]n|cerrad[oa]|encerrad|reja|candado|no (se )?puede (entrar|pasar)/i,
       clausula: /restricci[oó]n de acceso|obras/i, sugerencia: 'restriccion' },
     { id: 'cana', titulo: 'Caña brava', queja: /ca[ñn]a ?brava|ca[ñn]izal/i, clausula: /ca[ñn]a brava/i, sugerencia: 'canabrava' },
-    { id: 'danos', titulo: 'Daños o seguridad al cortar', queja: /piedra|vidrio|golpe|da[ñn]o|carro|ventana|herid|peligro/i,
+    { id: 'danos', titulo: 'Daños o seguridad al cortar', queja: /piedra|vidrio|golpe|da[ñn](o|os|ar|aron|ad[oa]s?)\b|averi|carro|ventana|herid|peligro|alumbrado|luminaria|l[aá]mpara|poste|cable|tuber[ií]a|contador|medidor/i,
       clausula: /malla|limpieza previa|reclamaci[oó]n/i, sugerencia: 'danos' },
     { id: 'herramientas', titulo: 'Machete, herbicida o forma de cortar', queja: /machete|peinilla|herbicida|veneno|fumig|quem|azad[oó]n/i,
       clausula: /peinilla|herbicida|azad[oó]n/i, sugerencia: 'metodo' },

@@ -513,3 +513,12 @@ test('PQR: 📋 Copiar filas sale con la letra de la hoja de Google Sheets y cad
     assert.equal(cols[4], '7');
     assert.equal(cols[6], '03/12/2026');
 });
+
+test('PQR: «dañaron el alumbrado» es daño (pasa a Precoodes) y la dirección con «-130» se lee', () => {
+    const t = '446086\n2026-12-7\nMARTA POSADA MAZO\n3113610063\nCL 96 # 83 -130 ROBLEDO\nUSUARIA INDICA QUE EL DÍA DE HOY 07-12-26 PASÓ LA CUADRILLA DE CORTE DE CESPED Y DEJARON UNA ZONA SIN CORTAR. ADEMÁS REPORTA QUE DAÑARON EL ALUMBRADO QUE ESTABA UBICADO EN ESA ZONA.';
+    assert.ok(temasDeQueja(t).some((x) => x.id === 'danos'));
+    for (const q of ['me dañaron la reja', 'quedó dañado el medidor', 'rompieron la luminaria', 'averiaron el poste']) assert.ok(temasDeQueja(q).some((x) => x.id === 'danos'), q);
+    assert.equal(temasDeQueja('dejaron el pasto alto').some((x) => x.id === 'danos'), false);
+    const p = leerPqr(t);
+    assert.equal(p.direccion, 'CL 96 # 83 -130'); assert.equal(p.barrio, 'ROBLEDO'); assert.equal(p.fecha, '2026-12-07');
+});
