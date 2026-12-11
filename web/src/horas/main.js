@@ -13,7 +13,7 @@ import { hojaVista, COLOR_REAL, COLOR_REPORTADA, COLOR_COINCIDE, COLOR_DISTINTO 
 import { textoDias, NOMBRES_DIAS, TURNO } from '../horarios/horarios.js';
 import { horariosGuardados, textoGuardados } from '../horarios/guardado.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
-import { sinFormulasCompartidas } from './libro.js';
+import { sinFormulasCompartidas, hojaDeTrabajo } from './libro.js';
 
 var $ = function (id) { return document.getElementById(id); };
 var archivos = { extras: null, cumplimiento: null };   // extras: { nombre, buffer }; cumplimiento: [{ nombre, buffer }] (uno o varios)
@@ -33,8 +33,8 @@ function cargarExcel() { return excel || (excel = import('exceljs').then(functio
 async function hoja(buffer) {
     var ExcelJS = await cargarExcel(), wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buffer);
-    // La primera hoja con datos (los reportes traen una sola, pero a veces hay hojas vacías antes)
-    var ws = wb.worksheets.find(function (w) { return w.rowCount > 1; }) || wb.worksheets[0];
+    // La hoja que se ve (hay libros con una hoja oculta antes, con todo el mes) y con datos
+    var ws = hojaDeTrabajo(wb);
     return { wb: wb, ws: ws, valores: ws.getSheetValues().map(function (r) { return r || []; }) };
 }
 

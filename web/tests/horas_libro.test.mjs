@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { sinFormulasCompartidas } from '../src/horas/libro.js';
+import { sinFormulasCompartidas, hojaDeTrabajo } from '../src/horas/libro.js';
 
 // Libro como los que guarda Excel: K8 tiene la fórmula y K9:K11 la comparten
 async function libroCompartido() {
@@ -37,4 +37,28 @@ test('horas: con las fórmulas compartidas cambiadas por las de cada fila sí se
     assert.equal(h.getCell('K11').value.formula, 'J11-I11');
     // Un libro sin fórmulas compartidas no cambia
     assert.equal(sinFormulasCompartidas(h), 0);
+});
+
+// Libro como «1.A.HE por revision»: hoja oculta «Total» primero (todo el mes) y la de trabajo visible y activa después
+async function libroConOculta(activa) {
+    var wb = new ExcelJS.Workbook(), total = wb.addWorksheet('Total', { state: 'hidden' }), he = wb.addWorksheet('HE x Revision');
+    for (var r = 1; r <= 10; r++) total.getCell('A' + r).value = r;
+    for (r = 1; r <= 3; r++) he.getCell('A' + r).value = r;
+    wb.views = [{ activeTab: activa }];
+    var wb2 = new ExcelJS.Workbook();
+    await wb2.xlsx.load(await wb.xlsx.writeBuffer());
+    return wb2;
+}
+
+test('horas: se lee la hoja visible y activa, no la oculta que va primero', async () => {
+    assert.equal(hojaDeTrabajo(await libroConOculta(1)).name, 'HE x Revision');
+});
+
+test('horas: si la activa es la oculta, se toma la primera visible con datos', async () => {
+    assert.equal(hojaDeTrabajo(await libroConOculta(0)).name, 'HE x Revision');
+});
+
+test('horas: libro de una sola hoja, como antes', async () => {
+    var wb = new ExcelJS.Workbook(); wb.addWorksheet('Hoja1').getCell('A2').value = 1;
+    assert.equal(hojaDeTrabajo(wb).name, 'Hoja1');
 });

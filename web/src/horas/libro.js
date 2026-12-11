@@ -21,3 +21,13 @@ export function sinFormulasCompartidas(ws) {
     cambios.forEach(function (x) { x[0].value = x[1]; });
     return cambios.length;
 }
+
+// Hoja que se lee y donde se escribe: la que el usuario ve. Algunos libros traen antes una hoja oculta con todo el mes
+// («Total», 973 filas) y la de trabajo visible después («HE x Revision», 276): se toma la activa si se ve y tiene datos,
+// si no la primera visible con datos, y solo si no hay ninguna, la primera con datos.
+export function hojaDeTrabajo(wb) {
+    var hojas = wb.worksheets || [], conDatos = function (w) { return w.rowCount > 1; }, visible = function (w) { return !w.state || w.state === 'visible'; };
+    var activa = wb.views && wb.views[0] && hojas[wb.views[0].activeTab || 0];
+    if (activa && visible(activa) && conDatos(activa)) return activa;
+    return hojas.find(function (w) { return visible(w) && conDatos(w); }) || hojas.find(conDatos) || hojas[0];
+}
