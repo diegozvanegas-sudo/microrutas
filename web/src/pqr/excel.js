@@ -71,6 +71,7 @@ var PROCEDE = {
     privado: NO_BASE + ' (área privada)',
     obraprivada: NO_BASE + ' (obra privada o predio cerrado)',
     catastro: NO_BASE + ' (área pública fuera del catastro)',
+    inclusion: NO_BASE + '; se solicitó su inclusión',
     ambiental: NO_BASE + ' (retiro de quebrada o zona de preservación ambiental)',
     sincesped: NO_BASE + ' (sin cobertura vegetal)',
     jardin: NO_ALCANCE + ' (jardinería u ornato)',

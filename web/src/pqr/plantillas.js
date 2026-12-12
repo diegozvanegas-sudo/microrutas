@@ -454,6 +454,14 @@ var CASOS = {
         informar(c, p);
         b.push(c.enVisita + 'se verificó que el área en ' + c.laDir + ' no hace parte de la base de datos de corte de césped del Distrito; el solicitante debe pedir su verificación y entrega oficial a la Secretaría de Infraestructura Física.');
     } },
+    // El área es pública pero no está en la base de datos, y la interventoría ya pidió por correo que la incluyan
+    inclusion: { titulo: 'Área sin registrar (se pidió incluirla)', seguimiento: false, armar: function (c, p, b) {
+        p.push(c.marco + ', se informa que ' + (c.visita ? 'el ' + c.visita + ' ' : '') + 'profesional del servicio visitó el sector referente a esta solicitud' + (c.dir ? ' (' + c.dir + ')' : '') +
+            ' y evidenció que el área verde señalada no se encuentra registrada actualmente en la base de datos de corte de césped aprobada por el Distrito de Medellín, razón por la cual no hace parte del cronograma de intervención.');
+        informar(c, p);
+        p.push('Teniendo en cuenta lo manifestado, se remitió la solicitud de verificación e inclusión del área en la base de datos de corte de césped. Una vez se apruebe su inclusión, el sector será programado con la frecuencia establecida en el Decreto 1077 de 2015 y el Plan de Gestión Integral de Residuos Sólidos (PGIRS) vigente. Nos comunicaremos con usted por los medios de contacto que autorizó.');
+        b.push(c.enVisita + 'se verificó que el área en ' + c.laDir + ' no está registrada en la base de datos de corte de césped; se solicitó su inclusión y, una vez aprobada, se programará con la frecuencia del PGIRS vigente. Se le informará por los medios de contacto que autorizó.');
+    } },
     canabrava: { titulo: 'Caña brava', seguimiento: false, armar: function (c, p, b) {
         p.push(c.marco + ', se informa que ' + c.elDia + 'se realizó visita de verificación ' + c.enDir + ' y se evidenció que la vegetación corresponde a caña brava (Arundo donax), especie cuya intervención requiere permiso de la autoridad ambiental competente.');
         p.push('El área será intervenida una vez se cuente con dicho permiso, de acuerdo con la normatividad ambiental vigente.');

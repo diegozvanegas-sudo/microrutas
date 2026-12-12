@@ -83,3 +83,14 @@ test('fecha del PQR: «Se ejecutó después de la queja» sí puede tener el cor
     // Sin fecha del PQR no se compara
     assert.ok(!revisar(Object.assign({}, d, { fechaPqr: '', fechaVisita: '2026-11-25' })).errores.some((e) => /fecha del PQR/.test(e.texto)));
 });
+
+test('«Área sin registrar (se pidió incluirla)» arma la respuesta sin espacios y sin pedir fecha del corte', () => {
+    const d = { id: '446537', direccion: 'CL 80 CR 50C - 54', resultado: 'inclusion', fechaVisita: '2026-12-03', contacto: 'si', cobro: true };
+    const p = armarRespuestas(Object.assign({ hora: 9 }, d));
+    assert.match(p[0].texto, /favor dar cierre al ID 446537/);
+    assert.match(p[0].texto, /no se encuentra registrada actualmente en la base de datos/);
+    assert.match(p[0].texto, /se remitió la solicitud de verificación e inclusión/);
+    assert.match(p[0].texto, /Respecto al cobro en la factura/);
+    assert.doesNotMatch(p[0].texto, /monitoreo permanente/);
+    assert.deepEqual(revisar(d).errores, []);
+});
