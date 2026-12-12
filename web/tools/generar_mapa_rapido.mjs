@@ -7,7 +7,7 @@
 // Las capas de apoyo (capa_*.js) no se tocan: indice.js conserva su lista.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA, leerData, leerZonas } from './lotes.mjs';
+import { DATA, leerData, leerZonas, leerTentativos } from './lotes.mjs';
 
 const salida = path.join(DATA, 'rapido');
 
@@ -117,8 +117,21 @@ for (const c of Object.keys(grupos)) {
   console.log('lotes_' + c + '.js', grupos[c].length + ' lotes', Math.round(txt.length / 1024) + ' KB');
 }
 
+// ⏳ Lotes tentativos (propuestos, sin aceptar): solo en capa_tentativos.js, nunca en lotes_*.js, para que ninguna otra
+// herramienta (subsanaciones, descuentos, PQR…) los tome como lotes
+const tentativos = leerTentativos().map((f) => {
+  const p = f.properties || {}, g = geometria(f.geometry, TOL);
+  return g && { l: limpio(p.No_Lote), o: limpio(p.Microruta), cu: limpio(p.CUADRILLA), a: limpio(p.Area_campo),
+    d: limpio(p.DIRECCION), s: limpio(arreglarTildes(p.Descripcio)), t: limpio(p.TENTATIVO), g: codificar(g) };
+}).filter(Boolean);
+const txtTent = 'cargarCapa("tentativos",' + JSON.stringify({ tipo: 'poligono', items: tentativos }) + ');\n';
+fs.writeFileSync(path.join(salida, 'capa_tentativos.js'), txtTent);
+console.log('capa_tentativos.js', tentativos.length + ' tentativos', Math.round(txtTent.length / 1024) + ' KB');
+
 const rutaIndice = path.join(salida, 'indice.js');
 indice.capas = leerVarIndice().capas;
+if (tentativos.length) indice.capas.tentativos = { kb: Math.max(1, Math.round(txtTent.length / 1024)) };
+else delete indice.capas.tentativos;
 fs.writeFileSync(rutaIndice, '// Índice del mapa rápido. Generado con tools/generar_mapa_rapido.mjs, no editar a mano.\nvar indiceRapido = ' + JSON.stringify(indice) + ';\n');
 
 function leerVarIndice() {

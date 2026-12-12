@@ -28,7 +28,8 @@ const extras = cargarVariable('direcciones_fid.js', 'extrasLotes');
 // Correcciones que no vienen de QGIS (las mismas del mapa rápido): cambios por fid y polígonos que faltan
 const correcciones = cargarVariable('lotes_correcciones.js', 'correccionesLotes');
 for (const f of capa.features) Object.assign(f.properties, correcciones.cambios[f.properties.fid]);
-capa.features.push(...correcciones.nuevos);
+// ⏳ Los tentativos (TENTATIVO: propuestos, sin aceptar) no se suben: todavía no son lotes
+capa.features.push(...correcciones.nuevos.filter((f) => !String(f.properties.TENTATIVO ?? '').trim()));
 
 // FIDS=6899,9001 carga solo esos polígonos (sin tocar las microrrutas ni los demás lotes)
 const soloFids = process.env.FIDS ? new Set(process.env.FIDS.split(',').map(Number)) : null;
