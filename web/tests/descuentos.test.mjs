@@ -319,3 +319,20 @@ test('adiciones: PDF y Word dicen «adicionar» y el área final suma', async ()
     assert.match(xml, />Nuevo</);
 });
 
+
+test('adición: descripción y lugar se llenan solos (dibujo y cruce más cercano)', async () => {
+    const D = await import('../src/descuentos/descuentos.js');
+    const r = (o, n, e) => { const dl = n / 110574, dn = e / (111320 * Math.cos(o[0] * Math.PI / 180)); return [[o[0], o[1]], [o[0], o[1] + dn], [o[0] + dl, o[1] + dn], [o[0] + dl, o[1]]]; };
+    const amp = { tipo: 'adicion_ampliacion', filas: [{ mr: 'Z1', lote: '1', areaBase: 100, dibujo: r([6.27424, -75.56199], 4, 7.5) }] };
+    assert.match(D.descripcionAuto(amp), /^una franja de zona verde de \d+ m² contigua al lote$/);
+    const nueva = { tipo: 'adicion_zona_nueva', filas: [{ nuevo: true, otras: [r([6.2756, -75.566], 8, 40)], dibujo: r([6.2757, -75.565], 6, 25) }] };
+    assert.equal(D.descripcionAuto(nueva), 'dos zonas verdes públicas que suman 470 m²');
+    assert.equal(D.descripcionAuto({ tipo: 'cerramiento', filas: amp.filas }), '');
+    assert.equal(D.descripcionAuto({ tipo: 'adicion_ampliacion', filas: [{ dibujo: [] }] }), '');
+    // Índice de cruces de juguete: la Calle 80 cruza la Carrera 51 y la Carrera 50C; el punto queda entre las dos
+    const ix = { v: ['calle 80', 'carrera 51', 'carrera 50C', 'calle 81'], c: { '0,1': [[6.2742, -75.5625]], '0,2': [[6.2743, -75.5612]], '1,3': [[6.2752, -75.5626]] } };
+    assert.equal(D.lugarCercano(ix, 6.27424, -75.5619), 'la Calle 80 entre la Carrera 51 y la Carrera 50C');
+    assert.equal(D.lugarCercano(ix, 6.2742, -75.5627), 'la Calle 80 con la Carrera 51');
+    assert.equal(D.lugarCercano(ix, 6.30, -75.50), '');
+    assert.equal(D.lugarCercano(null, 6.27, -75.56), '');
+});

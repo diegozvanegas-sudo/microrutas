@@ -14,7 +14,7 @@ import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
 import { TIPOS_DESCUENTO, TIPOS_ADICION, tipo, esAdicion } from './tipos.js';
 import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
-    nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto } from './descuentos.js';
+    nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
 import { prepararFormatoDescuento, membreteDeFormato, guardarArchivo, leerArchivo } from './formato.js';
 import { crearFotosDescuento, carpetaFila, nombreNuevo, metaDeMedios, rutasDe, sobrantes, contarFotos } from './fotosguardadas.js';
@@ -215,13 +215,69 @@ function pintarFilas() {
     }).join('') : '<p class="sub">Aún no hay lotes. Escriba la microrruta o el lote y toque «Agregar lote»' + (ad ? ', o toque «＋ Lote nuevo» si la zona verde no es de ningún lote' : '') + '.</p>';
     pintarMedios();
     avisos();
+    imagenesSolas();
+    clearTimeout(tCampos); tCampos = setTimeout(camposSolos, 700);
+}
+// En una adición, «Qué zona verde es» y «Dónde queda» se llenan solos con lo dibujado y el cruce de calles más cercano.
+// Solo si están vacíos o tienen todavía lo que puso la app (lo escrito a mano no se toca). Los textos se rearman solos
+// si nadie los cambió a mano; si los cambiaron, se avisa
+var tCampos = null, cruces = null;
+function cargarCruces() {
+    if (window.crucesCalles) return Promise.resolve(window.crucesCalles);
+    if (!cruces) cruces = new Promise(function (listo) {
+        var sc = document.createElement('script');
+        sc.src = 'data/rapido/cruces.js';
+        sc.onload = function () { listo(window.crucesCalles || null); };
+        sc.onerror = function () { cruces = null; listo(null); };
+        document.head.appendChild(sc);
+    });
+    return cruces;
+}
+async function camposSolos() {
+    if (!d || !adi()) return;
+    var doc = d, nuevos = { descripcion: descripcionAuto(d) };
+    var f0 = d.filas.filter(function (f) { return anillosDibujo(f).length; })[0], c = f0 ? centroAnillos(anillosDibujo(f0)) : null;
+    if (c) { var ix = await cargarCruces(); if (d !== doc) return; nuevos.lugar = lugarCercano(ix, c[0], c[1]); }
+    // ¿Los textos siguen como los armó la app con los datos de ahora? (entonces se pueden rearmar sin perder nada escrito a mano)
+    leerForm();
+    var sinTocar = JSON.stringify(d.textos) === JSON.stringify(textosDeTipo(d.tipo, d));
+    var auto = d.auto = d.auto || {}, hubo = false;
+    Object.keys(nuevos).forEach(function (k) {
+        var inp = document.querySelector('#dz-campos [data-campo="' + k + '"]');
+        if (!inp || !nuevos[k]) return;
+        var ya = inp.value.trim();
+        if ((ya === '' || ya === auto[k]) && ya !== nuevos[k]) { inp.value = nuevos[k]; auto[k] = nuevos[k]; hubo = true; }
+    });
+    if (!hubo) return;
+    if (sinTocar) rearmar();
+    else { leerForm(); cambio(); toast('Se llenaron la descripción y el lugar. Toque «Volver a armar los textos» para ponerlos en el documento.'); }
+}
+// Las imágenes del paso 4 se arman solas poco después de cada cambio del dibujo (sin tocar «Armar imágenes» ni pegarlas).
+// Solo las filas que cambiaron; las elegidas a mano («Usar otra») no se tocan
+var tAuto = null, armandoAuto = false;
+function imagenesSolas() {
+    clearTimeout(tAuto);
+    tAuto = setTimeout(async function () {
+        if (armandoAuto) return imagenesSolas();
+        armandoAuto = true;
+        var hubo = false, doc = d;
+        try {
+            for (var i = 0; d === doc && i < d.filas.length; i++) {
+                var f = d.filas[i], md = medios[i] || {};
+                if (md.clave === claveDibujo(f) || md.fallo === claveDibujo(f)) continue;
+                if (!anillosDibujo(f).length && !(f.todo && !f.manual) && f.nuevo) continue;
+                try { await armarImagenes(i); hubo = true; } catch (e) { (medios[i] = medios[i] || { fotos: [] }).fallo = claveDibujo(f); }
+            }
+        } finally { armandoAuto = false; }
+        if (hubo && d === doc) pintarMedios();
+    }, 1500);
 }
 // Imágenes y fotos de cada lote
 function pintarMedios() {
     $('dz-medios').innerHTML = d.filas.map(function (f, i) {
         var md = medios[i] || {}, vista = function (im, que, titulo) {
             return '<figure class="dz-img"><figcaption>' + titulo + (im && im.propia ? ' <span class="sub">(elegida)</span>' : '') + '</figcaption>' +
-                (im ? '<img src="' + esc(im.url) + '" alt="' + esc(titulo + ' ' + f.mr) + '">' : '<div class="dz-img-vacia">Se arma al tocar «Armar imágenes» o al generar el PDF</div>') +
+                (im ? '<img src="' + esc(im.url) + '" alt="' + esc(titulo + ' ' + f.mr) + '">' : '<div class="dz-img-vacia">Se arma sola al dibujar el área en el mapa</div>') +
                 '<div class="dz-fila"><label class="boton secundario pequeno">Usar otra<input type="file" accept="image/*" data-img="' + i + '|' + que + '" hidden></label>' +
                 (im && im.propia ? '<button type="button" class="secundario pequeno" data-img-auto="' + i + '|' + que + '">Volver a la del mapa</button>' : '') + '</div></figure>';
         };
@@ -413,13 +469,15 @@ function membrete() { var m = leer(MEMBRETE, null), r = leer(MEMBRETE_REQ, null)
 // Formato Word: el elegido en este equipo (IndexedDB «formato») o, si no hay, el predeterminado del Colegio Mayor, que está en
 // la base como documento privado (DESC-FORMATO de convenio_secciones, lo carga npm run guia; solo con sesión y permiso de
 // contrato). → { bytes, nombre, origen: 'equipo' | 'base' }; membreteF: lo que sale de él para el PDF
-var formato = null, membreteF = null, formatoBase;
+var formato = null, membreteF = null, formatoBase, formatoFallo = '';
 async function formatoDeLaBase() {
     if (formatoBase !== undefined) return formatoBase;
-    formatoBase = null;
-    if (!configurado) return null;
+    formatoBase = null; formatoFallo = '';
+    if (!configurado) { formatoFallo = 'esta copia de la aplicación no está conectada a la base'; return null; }
     try {
         var r = await supabase.from('convenio_secciones').select('items').eq('documento', 'DESC-FORMATO').eq('id', 'formato').maybeSingle();
+        if (r.error) { formatoFallo = 'no se pudo leer de la base (' + r.error.message + ')'; formatoBase = undefined; return null; }
+        if (!r.data) formatoFallo = 'su usuario no lo puede ver (en 👥 Usuarios le falta «Puede ver el contrato») o no está cargado en la base (npm run guia)';
         var items = (r.data && r.data.items) || [], dato = function (k) { return ((items.filter(function (i) { return i.clave === k; })[0]) || {}).t || ''; };
         var b64 = dato('formato_docx');
         if (b64) {
@@ -427,7 +485,7 @@ async function formatoDeLaBase() {
             for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
             formatoBase = { bytes: bytes, nombre: dato('formato_nombre') || 'Formato GD-FR-016', origen: 'base' };
         }
-    } catch (e) { formatoBase = null; }
+    } catch (e) { formatoBase = undefined; formatoFallo = 'no se pudo traer (' + e.message + '); se intenta otra vez al generar'; return null; }
     return formatoBase;
 }
 async function cargarFormato() {
@@ -445,7 +503,7 @@ function pintarMembrete() {
         (membreteF && membreteF.fondo ? ' · con membrete' : ' · ⚠ no se encontró el membrete de página completa en su encabezado') +
         (membreteF && membreteF.textos.length ? ' y ' + plural(membreteF.textos.length, 'cuadro', 'cuadros') + ' de texto del pie (' + esc(membreteF.textos[0].lineas[0]) + '…)' : '') +
         ' · letra ' + esc(membreteF ? membreteF.fuente + ' ' + membreteF.tam : '') + ' · el Word y el PDF salen con este formato.'
-        : '<b>Sin formato.</b> El Word y el PDF salen con el diseño de la aplicación' + (m || r ? ' y la imagen de membrete' : ' y sin logos') + '. Suba el Word para que queden iguales al documento de la institución.';
+        : '<b>Sin formato.</b>' + (formatoFallo ? ' El predeterminado no llegó: ' + esc(formatoFallo) + '.' : '') + ' El Word y el PDF salen con el diseño de la aplicación' + (m || r ? ' y la imagen de membrete' : ' y sin logos') + '. Suba el Word para que queden iguales al documento de la institución.';
     $('dz-formato-quitar').hidden = !formato || formato.origen !== 'equipo';
     $('dz-formato-quitar').textContent = formatoBase ? 'Volver al predeterminado' : 'Quitar el formato';
     $('dz-formato-resumen').textContent = formato ? '· ' + formato.nombre : (m || r) ? '· imagen de membrete' : '· sin membrete';
@@ -471,6 +529,7 @@ async function subirFormato(file) {
 // Arma el documento (que: 'pdf' | 'word') con las imágenes al día → { bytes, tipo, nombre, nFotos }. aviso(texto): el paso que va
 async function armarDoc(que, aviso) {
     leerForm();
+    if (!formato) { await cargarFormato(); if (!formato) toast('⚠ Sale sin el formato de la institución' + (formatoFallo ? ': ' + formatoFallo : '') + '. Véalo en «⚙️ Formato del documento».'); }
     aviso('Armando las imágenes…');
     for (var i = 0; i < d.filas.length; i++) {
         try { await armarImagenes(i); } catch (e) { toast('⚠ ' + e.message); }
@@ -865,6 +924,16 @@ async function arrancar() {
         cambio(); pintarDibujo(); pintarFilas();
     };
     $('dz-centrar').onclick = centrar;
+    // ⛶ Agrandar: el recuadro de dibujo ocupa toda la pantalla (Esc o el mismo botón lo devuelven)
+    function agrandar(si) {
+        $('dz-dibujo').classList.toggle('dz-grande', si);
+        document.body.classList.toggle('dz-sin-scroll', si);
+        $('dz-agrandar').textContent = si ? '⤡ Achicar' : '⛶ Agrandar el mapa';
+        $('dz-agrandar').setAttribute('aria-pressed', si ? 'true' : 'false');
+        if (mapa) setTimeout(function () { mapa.invalidateSize(); }, 50);
+    }
+    $('dz-agrandar').onclick = function () { agrandar(!$('dz-dibujo').classList.contains('dz-grande')); };
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && $('dz-dibujo').classList.contains('dz-grande')) agrandar(false); });
     $('dz-calles').onchange = function () { if (!mapa) return; if (this.checked) calles.addTo(mapa); else mapa.removeLayer(calles); };
     ['dz-fecha', 'dz-sector', 'dz-t-titulo', 'dz-t-intro', 'dz-t-conclusion', 'dz-t-localizacion', 'dz-t-sitio', 'dz-emitido'].forEach(function (id) { $(id).addEventListener('input', cambio); $(id).addEventListener('change', cambio); });
     $('dz-campos').addEventListener('input', cambio);

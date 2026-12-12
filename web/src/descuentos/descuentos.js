@@ -177,3 +177,51 @@ export function nuevoId() {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
 }
+
+// ---------- Datos que se llenan solos en una adición ----------
+var NUMEROS = ['', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
+// «Qué zona verde es» / «Qué área falta en el lote», según lo dibujado (partes y m² de todas las filas). '' si no hay dibujo
+export function descripcionAuto(d) {
+    if (!esAdicion(d.tipo)) return '';
+    var n = 0, area = 0;
+    (d.filas || []).forEach(function (f) { var k = anillosDibujo(f).length; n += k || (f.manual && areaFila(f) ? 1 : 0); area += areaFila(f); });
+    if (!n || !area) return '';
+    var cuantas = NUMEROS[n] || String(n);
+    if (d.tipo === 'adicion_ampliacion') {
+        return n === 1 ? 'una franja de zona verde de ' + m2(area) + ' m² contigua al lote'
+            : cuantas + ' franjas de zona verde contiguas al lote, que suman ' + m2(area) + ' m²';
+    }
+    return n === 1 ? 'una zona verde pública de ' + m2(area) + ' m²' : cuantas + ' zonas verdes públicas que suman ' + m2(area) + ' m²';
+}
+// Nombre bonito de una vía del índice de cruces: «calle 80» → «la Calle 80», «carrera 50D SUR» → «la Carrera 50D Sur»
+function nombreVia(k) {
+    return 'la ' + String(k).replace(/^\w/, function (c) { return c.toUpperCase(); }).replace(/ (SUR|ESTE)$/, function (s) { return s.charAt(0) + s.charAt(1) + s.slice(2).toLowerCase(); });
+}
+// «Dónde queda»: el cruce de calles más cercano al punto (índice de data/rapido/cruces.js: v = vías, c = {'i,j': [[lat,lon]…]}).
+// Si el punto queda entre dos cruces de la misma vía → «la Calle 80 entre la Carrera 51 y la Carrera 50D»; si no,
+// «la Calle 80 con la Carrera 51». '' si no hay un cruce a menos de 300 m
+function clase(v) { return /^(calle|diagonal)/.test(v) ? 'calle' : /^(carrera|transversal)/.test(v) ? 'carrera' : v; }
+export function lugarCercano(ix, lat, lon) {
+    if (!ix || !ix.v || !ix.c) return '';
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540, todos = [];
+    Object.keys(ix.c).forEach(function (k) {
+        var ij = k.split(',');
+        ix.c[k].forEach(function (p) {
+            var x = (p[1] - lon) * kx, y = (p[0] - lat) * ky;
+            if (Math.abs(x) < 400 && Math.abs(y) < 400) todos.push({ a: ix.v[+ij[0]], b: ix.v[+ij[1]], x: x, y: y, d: Math.hypot(x, y) });
+        });
+    });
+    todos.sort(function (p, q) { return p.d - q.d; });
+    var m = todos[0];
+    if (!m || m.d > 300) return '';
+    // Otro cruce sobre una de las dos vías, del lado opuesto del punto (el punto queda entre los dos)
+    for (var i = 1; i < todos.length; i++) {
+        var o = todos[i], comun = [m.a, m.b].filter(function (v) { return v === o.a || v === o.b; });
+        if (comun.length !== 1 || o.d > 300) continue;
+        if (m.x * o.x + m.y * o.y >= 0) continue;
+        var via = comun[0], c1 = via === m.a ? m.b : m.a, c2 = via === o.a ? o.b : o.a;
+        if (c1 === c2 || clase(c1) === clase(via) || clase(c2) === clase(via)) continue;
+        return nombreVia(via) + ' entre ' + nombreVia(c1) + ' y ' + nombreVia(c2);
+    }
+    return nombreVia(/^calle|^diagonal/.test(m.b) ? m.b : m.a) + ' con ' + nombreVia(/^calle|^diagonal/.test(m.b) ? m.a : m.b);
+}
