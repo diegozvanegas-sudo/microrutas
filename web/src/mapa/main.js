@@ -5,7 +5,7 @@
 //   oz_propuesta_lotes (🛣️ Programación por cercanía) y mapa_auditorias (la última lectura de la base, para sin señal)
 //   Base (con sesión): reportes_ejecucion, descuentos y auditorias_zv
 import { supabase, configurado } from '../supabase.js';
-import { infoLote, chipReporte, htmlAvisos, htmlMas } from './ficha.js';
+import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
 import { mezclarPuntos } from './especiales.js';
 import { mezclarCriticos, claveFija, nuevoIdCritico, textoCritico, deFilaCritico, aFilaCritico } from './criticos.js';
@@ -38,7 +38,7 @@ function fuentes() {
 // La copia del equipo se lee de nuevo en cada ficha (es rápido): así se ve lo recién guardado en otra pestaña
 window.FichaLote = {
     info: function (lote) { return infoLote(lote, fuentes(), hoy()); },
-    chipReporte: chipReporte, htmlAvisos: htmlAvisos, htmlMas: htmlMas,
+    chipReporte: chipReporte, htmlAvisos: htmlAvisos, htmlMas: htmlMas, resumenAvisos: resumenAvisos,
     // 🌎 Vista 3D en Google Earth (enlace y KML con vuelo alrededor del lote)
     encuadre: encuadre, urlEarth: urlEarth, kmlLote: kmlLote, alturaTerreno: alturaTerreno
 };

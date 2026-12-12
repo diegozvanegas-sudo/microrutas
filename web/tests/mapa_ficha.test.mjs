@@ -1,7 +1,7 @@
 // Ficha del lote del mapa rápido (src/mapa/ficha.js): lo que cada sección sabe del lote, con datos inventados.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { infoLote, chipReporte, htmlAvisos, htmlMas, iso, corto } from '../src/mapa/ficha.js';
+import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos, iso, corto } from '../src/mapa/ficha.js';
 
 function hace(n) { var d = new Date(); d.setDate(d.getDate() - n); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
 function hoyIso() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
@@ -88,3 +88,28 @@ test('ficha: el lote puesto en la pre-ruta cuenta como ejecutado (con su fecha) 
     assert.equal(sinFecha.reporte, null);
     assert.match(chipReporte(sinFecha), /En la pre-ruta · C2 · sin fecha de ejecución/);
 });
+
+test('ficha: las adiciones de área suman y no se cuentan como descontadas; el lote nuevo no sale', () => {
+    var f = Object.assign({}, FUENTES, { descuentos: FUENTES.descuentos.concat([
+        { id: 'a1', tipo: 'adicion_ampliacion', fecha: '2026-12-01', estado: 'borrador', filas: [{ mr: 'Z2CC0278', lote: '498', areaBase: 17748, areaDescontar: 300 }] },
+        { id: 'a2', tipo: 'adicion_zona_nueva', fecha: '2026-12-02', estado: 'borrador', filas: [{ mr: 'Z2CC0278', lote: '', nuevo: true, areaBase: 0, areaDescontar: 260 }] }]) });
+    var i = infoLote({ mr: 'Z2CC0278', lote: '498' }, f, '2026-12-12');
+    assert.equal(i.areaDescontada, 176);
+    assert.equal(i.areaAdicionada, 300);
+    assert.equal(i.adiciones[0].tipo, 'Ampliación del lote');
+    assert.equal(i.areaBase, 17748);
+    var html = htmlAvisos(i);
+    assert.match(html, /Área descontada: 176 m²/);
+    assert.match(html, /Área adicionada: 300 m²/);
+    assert.match(html, /Ver en Descuentos y adiciones/);
+});
+
+test('ficha: resumen de una línea de los avisos (sección plegada) e historial plegable que recuerda su estado', () => {
+    var i = infoLote({ mr: 'Z2CC0278', lote: '498' }, FUENTES, '2026-11-19');
+    assert.equal(resumenAvisos(i), '⚠ 2 pendientes · 💸 −176 m² · 📨 1 requerimiento · 📝 1 PQR (1 sin responder)');
+    var vacio = infoLote({ mr: 'Z9CC9999', lote: '1' }, FUENTES, '2026-11-19');
+    assert.equal(resumenAvisos(vacio), '');
+    assert.match(htmlMas(i), /^<details class="mas-f" data-sec="hist"><summary>/);
+    assert.match(htmlMas(i, true), /^<details class="mas-f" data-sec="hist" open><summary>/);
+});
+

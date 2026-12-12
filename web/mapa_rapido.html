@@ -121,6 +121,8 @@
     .ficha-lote .nota-lote { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #edf8f3; text-decoration: none; font-size: 18px; flex: none; }
     .ficha-lote .cuad { color: #fff; font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
     .ficha-lote .mr { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .ficha-tent { max-width: 300px; font-size: 13px; line-height: 1.45; }
+    .ficha-tent .aviso-tent { margin: 6px 0 8px; padding: 7px 10px; border: 1px dashed #9a3412; border-radius: 8px; background: #ffedd5; color: #7c2d12; }
     .ficha-lote .aviso-aprox { margin-top: 8px; padding: 7px 10px; border: 1px dashed #111827; border-radius: 8px; background: #fef9c3; color: #713f12; font-size: 13px; }
     .ficha-lote .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin: 10px 0; }
     .ficha-lote .dato { background: var(--bg); border-radius: 8px; padding: 6px 9px; min-width: 0; }
@@ -194,6 +196,30 @@
     .ficha-lote .acciones a.secundario { color: var(--brand); background: #edf8f3; }
     .ficha-lote .acciones a.secundario:hover { color: var(--brand-dark); background: #dcf1e7; }
     .leaflet-popup-content .ficha-lote { min-width: 250px; }
+    /* Secciones plegables de la ficha: se toca el encabezado; plegada deja ver una línea de resumen. Se recuerda en el equipo */
+    .ficha-lote .sec-f { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .ficha-lote .sec-f > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; -webkit-user-select: none; user-select: none; }
+    .ficha-lote .sec-f > summary::-webkit-details-marker { display: none; }
+    .ficha-lote .sec-f > summary::after { content: '▾'; margin-left: auto; color: var(--muted); font-size: 13px; flex: none; }
+    .ficha-lote .sec-f[open] > summary::after { content: '▴'; }
+    .ficha-lote .sec-tit { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; flex: none; max-width: 60%; }
+    .ficha-lote .sec-res { font-size: 12.5px; color: var(--ink); min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ficha-lote .sec-f[open] .sec-res { display: none; }
+    .ficha-lote .sec-cuerpo { padding: 0 10px 10px; }
+    .ficha-lote .sec-f .estado-f { margin-top: 0; padding: 0; border: 0; background: none; }
+    .ficha-lote .sec-f .avisos-f, .ficha-lote .sec-f .datos { margin: 0; }
+    .ficha-lote .sec-sector { background: #edf8f3; border-color: #9fd3bd; border-left: 4px solid var(--brand); }
+    .ficha-lote .sec-sector .sec-tit { color: var(--brand); }
+    .ficha-lote .sec-sector .txt { font-weight: 600; overflow-wrap: anywhere; }
+    .ficha-lote .sec-acc { display: flex; justify-content: flex-end; margin-top: 6px; }
+    .ficha-lote .sec-acc .copiar { min-height: 32px; padding: 4px 12px; font-size: 12px; }
+    .ficha-lote .texto-f { overflow-wrap: anywhere; white-space: pre-line; }
+    .ficha-lote .mas-f { margin-top: 8px; }
+    /* Acciones con ícono y nombre corto: un toque hace la acción; dejar el dedo (o el mouse) encima dice el nombre completo */
+    .ficha-lote .acc-ico { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .ficha-lote .acciones .ico { flex-direction: column; gap: 3px; padding: 7px 2px 6px; min-height: 60px; font-size: 11.5px; font-weight: 700; line-height: 1.1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .ficha-lote .ico .i { font-size: 21px; line-height: 1; }
+    .ficha-lote .ico .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* La X de Leaflet (24 px gris claro) casi no se ve ni se atina: círculo grande como el del panel del celular */
     .leaflet-container a.leaflet-popup-close-button { top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: var(--bg);
         color: var(--ink); font: 600 24px/34px system-ui, sans-serif; z-index: 2; }
@@ -355,12 +381,12 @@
 <div class="toast" id="toast"></div>
 
 <script src="js/leaflet.js"></script>
-<script src="data/rapido/indice.js"></script>
-<script src="js/coordenadas.js"></script>
 <script>
 // 🧭 Mapa girado (sur arriba): el complemento solo se descarga si se activó con el botón; si no, el mapa es el de siempre
 try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script src="js/leaflet-rotate.js"><\/script>'); } catch (e) {}
 </script>
+<script src="data/rapido/indice.js"></script>
+<script src="js/coordenadas.js"></script>
 <script src="js/direcciones.js"></script>
 <script src="js/entre_calles.js"></script>
 <script src="js/camara_marca.js"></script>
@@ -530,8 +556,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     var miCirculo = null, verPrecision = leer('rapido_precision', true);
     // Paneles propios: el punto azul va encima de lotes, rutas y resaltes (antes compartía el lienzo y las líneas lo tapaban);
     // el círculo de precisión queda debajo de los lotes para no opacarlos
-    map.createPane('miPrecision').style.zIndex = 390;
-    map.createPane('miPunto').style.zIndex = 650;
+    // Con el mapa girado van dentro del panel que gira: fuera de él se dibujaban sin girar y se corrían al acercar o alejar
+    // (lo mismo para los paneles zonas, resalte, guia y predios, más abajo)
+    var panelGiro = girado ? map.getPane('rotatePane') : undefined;
+    map.createPane('miPrecision', panelGiro).style.zIndex = 390;
+    map.createPane('miPunto', panelGiro).style.zIndex = 650;
     map.getPane('miPrecision').style.pointerEvents = map.getPane('miPunto').style.pointerEvents = 'none';
     var rendPrecision = L.svg({ pane: 'miPrecision' }), rendPunto = L.svg({ pane: 'miPunto' });
     function pintarCirculo() {
@@ -575,8 +604,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         }
     });
     map.addControl(new Ubicar());
-    // «🔵 Dónde estoy»: botón grande abajo a la derecha (el punto azul es pequeño para atinarle con el dedo).
-    // Lleva el mapa hasta usted y abre «Usted está aquí» (dirección, lote, coordenadas para copiar)
     // 🧭 Girar mapa: pone el sur arriba (o lo vuelve al norte). Queda guardado en este equipo; recarga la página en el mismo sitio
     var Girar = L.Control.extend({
         options: { position: 'topleft' },
@@ -597,6 +624,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         }
     });
     map.addControl(new Girar());
+    // «🔵 Dónde estoy»: botón grande abajo a la derecha (el punto azul es pequeño para atinarle con el dedo).
+    // Lleva el mapa hasta usted y abre «Usted está aquí» (dirección, lote, coordenadas para copiar)
     var DondeEstoy = L.Control.extend({
         options: { position: 'bottomright' },
         onAdd: function () {
@@ -684,12 +713,12 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (a && capaFicha) a.href = urlComoLlegar(puntoCercano(capaFicha));
         var calle = ev.target.closest && ev.target.closest('a[data-calle]');
         if (calle && capaFicha) calle.href = urlCalle(puntoCercano(capaFicha));
-        // 🌎 Vista 3D: el enlace y el KML se arman al tocarlos con el contorno del lote de la ficha
-        var earth = ev.target.closest && ev.target.closest('a[data-earth], [data-earth-kml]');
+        // 🌎 Vista 3D: el enlace se arma al tocarlo con el contorno del lote de la ficha
+        var earth = ev.target.closest && ev.target.closest('a[data-earth]');
         if (earth && capaFicha) {
             var F = window.FichaLote, pols = poligonosCapa(capaFicha), enc = F && F.encuadre && F.encuadre(pols);
             if (!enc) { ev.preventDefault(); toast('La vista 3D todavía está cargando. Intente de nuevo en un momento.'); }
-            else if (earth.hasAttribute('data-earth')) {
+            else {
                 // Con la altura del terreno ya leída el enlace sale de una; si no, se abre la pestaña ya (que el celular no la
                 // bloquee) y se manda a Earth cuando llega la altura (máximo 3 s)
                 var clave3d = enc.centro.map(function (x) { return x.toFixed(5); }).join(',');
@@ -704,16 +733,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                         if (w && !w.closed) w.location.href = u; else location.href = u;
                     });
                 }
-            }
-            else {
-                var p = capaFicha.lote, nombre = p.l && p.l !== 'NA' ? 'Lote ' + p.l : (p.m || 'Lote');
-                var kml = F.kmlLote({ nombre: nombre, descripcion: [p.m, p.d].filter(Boolean).join(' · '), poligonos: pols });
-                var enlace = document.createElement('a');
-                enlace.href = URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }));
-                enlace.download = nombre.replace(/[^\w.-]+/g, '_') + '_3D.kml';
-                document.body.appendChild(enlace); enlace.click(); enlace.remove();
-                setTimeout(function () { URL.revokeObjectURL(enlace.href); }, 4000);
-                toast('KML descargado: ábralo con Google Earth. En Earth Pro, el vuelo alrededor está en la lista de lugares.');
             }
         }
         // ⚡ Acciones rápidas de la ficha (src/mapa/rapido.js → window.MapaRapido): se guardan aquí mismo y la ficha queda
@@ -802,11 +821,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var aqui = ev.target.closest && ev.target.closest('[data-aqui]');
         if (aqui && capaFicha) {
             ev.preventDefault();
-            if (fijada && fijada.id === idCapa(capaFicha)) { soltar(); toast('Se usa de nuevo el GPS del celular.'); aqui.textContent = '📍 Estoy aquí'; return; }
+            if (fijada && fijada.id === idCapa(capaFicha)) { soltar(); toast('Se usa de nuevo el GPS del celular.'); aqui.innerHTML = icoAqui(false); aqui.title = tituloAqui(false); aqui.setAttribute('aria-label', aqui.title); return; }
             var pt = puntoLote(capaFicha), l = capaFicha.lote;
             fijada = { id: idCapa(capaFicha), nombre: l.l && l.l !== 'NA' ? 'Lote ' + l.l : l.m, p: [pt.lat, pt.lng], d: l.d || '', hora: Date.now() };
             guardar(FIJADA, fijada); pintarFijada();
-            aqui.textContent = '↺ Usar GPS';
+            aqui.innerHTML = icoAqui(true); aqui.title = tituloAqui(true); aqui.setAttribute('aria-label', aqui.title);
             toast('📍 Su ubicación es ahora ' + fijada.nombre + '. "Cómo llegar" sale desde aquí.');
         }
     }, true);
@@ -1002,7 +1021,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         grupos[c] = g;
         terminar('lotes_' + c);
     };
-    var capasExtra = {}, NOMBRES_CAPA = { comunas: 'Comunas', operativos: 'Operativos', rutas_sif: 'Rutas SIF', espartillos: 'Espartillos', zonas: 'Zonas EMV', puntos_criticos: 'Puntos críticos', barrido_dom: '☀️ Barrido dom/fest', barrido_manana: '☀️ Barrido mañana', barrido_tarde: '🌇 Barrido tarde', barrido_noche: '🌙 Barrido noche', rutas_lv: 'Rutas LV', rutas_ryt: 'Rutas RyT', servicios_adicionales: '➕ Servicios adicionales' };
+    var capasExtra = {}, NOMBRES_CAPA = { comunas: 'Comunas', operativos: 'Operativos', rutas_sif: 'Rutas SIF', espartillos: 'Espartillos', zonas: 'Zonas EMV', puntos_criticos: 'Puntos críticos', barrido_dom: '☀️ Barrido dom/fest', barrido_manana: '☀️ Barrido mañana', barrido_tarde: '🌇 Barrido tarde', barrido_noche: '🌙 Barrido noche', rutas_lv: 'Rutas LV', rutas_ryt: 'Rutas RyT', servicios_adicionales: '➕ Servicios adicionales', tentativos: '⏳ Tentativos' };
     var ESTILOS_CAPA = {
         comunas: { color: '#e41a1c', weight: 2, fill: false },
         operativos: { color: 'rgba(35,35,35,.4)', weight: 1, fillColor: 'rgb(237,171,21)', fillOpacity: .4 },
@@ -1014,6 +1033,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         // Servicios adicionales del contrato (fuera de la programación, sin lote ni cuadrilla): fucsia con borde blanco grueso
         // para no confundirlos con los lotes ni con los puntos críticos
         servicios_adicionales: { radius: 10, color: '#fff', weight: 3, fillColor: '#d6007e', fillOpacity: 1, bubblingMouseEvents: false },
+        // ⏳ Lotes tentativos (propuestos, pendientes de aceptación): amarillo con borde negro punteado, para no confundirlos con ninguna cuadrilla
+        tentativos: { color: '#111827', weight: 2.5, opacity: 1, dashArray: '6 4', fillColor: '#fde047', fillOpacity: .75, bubblingMouseEvents: false },
         // Microrrutas de barrido (plano de Emvarias, tools/barrido_desde_pdf.py): cada una con su color del plano
         barrido_dom: { weight: 4, opacity: .95, bubblingMouseEvents: false },
         // Barrido de lunes a sábado por jornada (planos generales de la Zona 7 y la Zona 9): mismo trazo; el borde dice la
@@ -1059,6 +1080,14 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         return n;
     }
     // Ficha de un sitio de servicios adicionales: uno o varios servicios en el mismo punto (datos/origen/servicios_adicionales.js)
+    // ⏳ Lote tentativo: propuesto por la interventoría y sin aceptar. No es un lote todavía (no cuenta ni tiene acciones)
+    function fichaTentativo(p) {
+        var filas = [['Microrruta', p.o], ['Cuadrilla', p.cu], ['Área', p.a ? Number(p.a).toLocaleString('es-CO') + ' m²' : ''], ['Dirección', p.d], ['Descripción', p.s]];
+        return '<div class="ficha-tent"><b>⏳ Lote ' + esc(p.l || '') + ' · tentativo</b>' +
+            '<div class="aviso-tent">Pendiente de aceptación. Todavía no es parte del lote: no cuenta en el área, el cumplimiento ni los descuentos.' +
+            (p.t ? '<br><small>' + esc(p.t) + '</small>' : '') + '</div>' +
+            filas.filter(function (x) { return x[1]; }).map(function (x) { return '<b>' + x[0] + '</b><br>' + esc(x[1]); }).join('<br>') + '</div>';
+    }
     function fichaServicio(p) {
         var area = function (a) { var n = Number(a); return isFinite(n) ? n.toLocaleString('es-CO') + ' m²' : esc(a); };
         return '<div><b>➕ Servicio' + (p.v.length > 1 ? 's' : '') + ' adicional' + (p.v.length > 1 ? 'es' : '') + '</b> <span style="color:#64748b">· fuera de la programación</span>' +
@@ -1245,8 +1274,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             toast((msg || '🗑 Punto crítico guardado.') + (ok ? ' Lo ven todos los equipos.' : ' Quedó en este equipo: se comparte cuando haya señal y sesión (inicie sesión una vez en Subsanaciones).'));
         });
     }
-    map.createPane('zonas').style.zIndex = 350;
+    map.createPane('zonas', panelGiro).style.zIndex = 350;
     map.getPane('zonas').style.pointerEvents = 'none';
+    // Con el mapa girado los nombres de zona van en un panel que no gira: dentro del que gira saldrían al revés
+    var paneEtiqZona = 'zonas';
+    if (girado) { paneEtiqZona = 'zonasEtiq'; map.createPane('zonasEtiq', map.getPane('norotatePane')).style.zIndex = 350; map.getPane('zonasEtiq').style.pointerEvents = 'none'; }
     window.cargarCapa = function (k, datos) {
         var g = L.featureGroup();
         g.rutas = [];
@@ -1259,7 +1291,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             else if (datos.tipo === 'linea') capa = L.polyline(p.g.map(decodificar), estilo);
             else capa = L.polygon(p.g.map(function (pol) { return pol.map(decodificar); }), estilo);
             delete p.g;
-            if (k === 'zonas') capa.bindTooltip(esc(p.n), { permanent: true, direction: 'center', className: 'etiqueta-zona', pane: 'zonas' });
+            if (k === 'zonas') capa.bindTooltip(esc(p.n), { permanent: true, direction: 'center', className: 'etiqueta-zona', pane: paneEtiqZona });
             if (CAPAS_RUTA[k]) {
                 // Borde blanco debajo: las rutas negras y azules no se verían sobre la ortofoto (LV y RyT son rojo y
                 // morado, se ven sin él, y son miles: el borde duplicaría lo que hay que pintar)
@@ -1276,6 +1308,12 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                 g.rutas.push(capa);
                 if (!pasaFiltro(p)) return;
                 if (capa.halo) g.addLayer(capa.halo);
+                g.addLayer(capa);
+                return;
+            }
+            if (k === 'tentativos') {
+                capa.bindTooltip('⏳ ' + esc(p.l || 'Lote') + ' · tentativo', { sticky: true });
+                capa.bindPopup(fichaTentativo(p), { maxHeight: 340 });
                 g.addLayer(capa);
                 return;
             }
@@ -1525,14 +1563,49 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     }
     // Mismo identificador que la pre-ruta: número de lote o, si no tiene, la microrruta
     function idCapa(capa) { var l = capa.lote; return l.l && l.l !== 'NA' ? String(l.l) : String(l.m || '').toUpperCase(); }
-    function bloqueDesc(titulo, texto, plegada) {
-        return texto ? '<div class="bloque"><span class="et">' + titulo + '</span><div class="desc' + (plegada ? ' plegada' : '') + '" data-desc>' + esc(texto) + '</div>' +
-            (plegada || texto.length > 140 ? '<span class="mas" data-desc-mas>Ver todo ▾</span>' : '') + '</div>' : '';
+    // Secciones plegables de la ficha. fichaPleg (no confundir con «plegadas», las secciones del panel de capas): las que el usuario dejó cerradas (se recuerda en el equipo, para el siguiente lote).
+    // Al principio: estado, avisos y «Este sector» abiertos; lo demás plegado con su línea de resumen
+    var FICHA_PLEG = 'rapido_ficha_plegadas', fichaPleg = leer(FICHA_PLEG, { datos: 1, dir: 1, desc: 1, hist: 1 });
+    function seccionF(clave, titulo, resumen, cuerpo, clase) {
+        if (!cuerpo) return '';
+        return '<details class="sec-f' + (clase ? ' ' + clase : '') + '" data-sec="' + clave + '"' + (fichaPleg[clave] ? '' : ' open') + '><summary><span class="sec-tit">' + titulo + '</span>' +
+            (resumen ? '<span class="sec-res">' + esc(resumen) + '</span>' : '') + '</summary><div class="sec-cuerpo">' + cuerpo + '</div></details>';
     }
-    function bloqueSector(texto) {
-        return texto ? '<div class="bloque sector"><span class="et">Este sector<button type="button" class="copiar" data-copiar>📋 Copiar</button></span>' +
-            '<div class="txt" data-sector>' + esc(texto) + '</div></div>' : '';
+    // Al abrir o cerrar una sección: se guarda y la ventana del computador se reacomoda (el evento no sube: se escucha en captura)
+    document.addEventListener('toggle', function (ev) {
+        var s = ev.target;
+        if (!s.matches || !s.matches('.ficha-lote details[data-sec]')) return;
+        var antes = !!fichaPleg[s.dataset.sec];
+        if (s.open) delete fichaPleg[s.dataset.sec]; else fichaPleg[s.dataset.sec] = 1;
+        if (antes !== !s.open) guardar(FICHA_PLEG, fichaPleg);
+        var pop = map._popup;
+        if (pop && map.hasLayer(pop) && pop.getElement() && pop.getElement().contains(s)) try { pop._updateLayout(); pop._updatePosition(); } catch (e) {}
+    }, true);
+    // «Este sector»: solo el texto del polígono tocado, completo y resaltado (x de tools/detalle_sector.mjs)
+    function seccionSector(texto) {
+        return seccionF('sector', 'Este sector', texto, texto ? '<div class="txt" data-sector>' + esc(texto) + '</div>' +
+            '<div class="sec-acc"><button type="button" class="copiar" data-copiar>📋 Copiar el texto</button></div>' : '', 'sec-sector');
     }
+    // Resumen del estado plegado: el primer aviso del contratista y el de la interventoría
+    function resumenEstado(html) {
+        var div = document.createElement('div');
+        div.innerHTML = html;
+        return Array.prototype.map.call(div.querySelectorAll('.fila-est'), function (f) {
+            var c = f.querySelector('.linea-estado > *');
+            return c ? c.textContent.replace(/\s+/g, ' ').trim() : '';
+        }).filter(Boolean).join(' · ');
+    }
+    // Botón de acción con ícono y nombre corto (n); nombre completo (t) al dejar el dedo o el mouse encima
+    function icoAqui(fijo) { return fijo ? '<span class="i" aria-hidden="true">↺</span><span class="n">Usar GPS</span>' : '<span class="i" aria-hidden="true">📍</span><span class="n">Estoy aquí</span>'; }
+    function tituloAqui(fijo) { return fijo ? 'Usar el GPS otra vez (deja de usar este lote como su ubicación)' : 'Estoy aquí: este lote queda como su ubicación y «Cómo llegar» sale desde aquí'; }
+    function ico(i, n, t) { return ' title="' + esc(t) + '" aria-label="' + esc(t) + '"><span class="i" aria-hidden="true">' + i + '</span><span class="n">' + esc(n) + '</span>'; }
+    // Dejar el dedo sobre un botón de ícono (celular): dice su nombre completo en vez de abrir el menú del enlace
+    document.addEventListener('contextmenu', function (ev) {
+        var b = ev.target.closest && ev.target.closest('.ficha-lote .ico');
+        if (!b || !window.matchMedia('(pointer: coarse)').matches) return;
+        ev.preventDefault();
+        toast(b.getAttribute('title') || b.textContent);
+    }, true);
     function popupLote(capa) {
         var p = capa.lote, zona = /^Z(\d+)/i.test(p.m || '') ? p.m.match(/^Z(\d+)/i)[1] : '';
         var lote = p.l && p.l !== 'NA' ? p.l : '';
@@ -1541,11 +1614,15 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var pt = puntoLote(capa), ll = pt.lat.toFixed(6) + ',' + pt.lng.toFixed(6);
         var u = visitaDeCapa(capa), info = infoFicha(capa);
         capaFicha = capa;
-        // Área: la del polígono y, si hay descuentos de área (💸 Descuentos), lo que le queda al lote completo (su área base
-        // del descuento: el polígono tocado puede ser solo una parte del lote)
-        var desc = info && info.areaDescontada ? info.areaDescontada : 0, baseL = info && info.areaBase ? info.areaBase : 0;
+        // Área: la del polígono y, si hay descuentos o adiciones de área (📐 Descuentos y adiciones), cómo queda el lote completo
+        // (su área base del documento: el polígono tocado puede ser solo una parte del lote). Las adiciones suman
+        var desc = info && info.areaDescontada ? info.areaDescontada : 0, adic = info && info.areaAdicionada ? info.areaAdicionada : 0, baseL = info && info.areaBase ? info.areaBase : 0;
+        var cambiosArea = [desc ? '−' + desc.toLocaleString('es-CO') + ' m² descontados' : '', adic ? '+' + adic.toLocaleString('es-CO') + ' m² adicionados' : ''].filter(Boolean).join(' · ');
         var datoArea = p.a ? '<div class="dato"><span class="et">Área</span><b>' + esc(area ? area.toLocaleString('es-CO') : p.a) + ' m²</b>' +
-            (desc ? '<span class="dato-sub">−' + desc.toLocaleString('es-CO') + ' m² descontados' + (baseL ? ' · el lote queda en ' + Math.max(0, baseL - desc).toLocaleString('es-CO') + ' de ' + baseL.toLocaleString('es-CO') : '') + '</span>' : '') + '</div>' : '';
+            (cambiosArea ? '<span class="dato-sub">' + cambiosArea + (baseL ? ' · el lote queda en ' + Math.max(0, baseL - desc + adic).toLocaleString('es-CO') + ' de ' + baseL.toLocaleString('es-CO') : '') + '</span>' : '') + '</div>' : '';
+        var estadoHtml = bloqueEstado(capa, info);
+        var resumenDatos = [p.a ? (area ? area.toLocaleString('es-CO') : p.a) + ' m²' : '', cambiosArea, p.f].filter(Boolean).join(' · ');
+        var fijo = !!(fijada && fijada.id === idCapa(capa));
         return '<div class="ficha-lote" data-ficha-lote="' + esc(idCapa(capa)) + '">' +
             // 🖊️ junto al número: lo copia y abre "Texto a imagen" con él puesto
             '<div class="cab"><span class="titulo">' + (lote ? 'Lote ' + esc(lote) : esc(p.m || 'Lote')) + '</span>' +
@@ -1553,20 +1630,22 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                 (p.c ? '<span class="cuad" style="background:' + colorCuadrilla(p.c) + '">Cuadrilla ' + esc(p.c) + '</span>' : '') + '</div>' +
             '<div class="mr">' + [lote ? p.m : '', zona ? 'Zona ' + zona : '', p.k].filter(Boolean).map(esc).join(' · ') + '</div>' +
             (p.u ? '<div class="aviso-aprox">⚠ <b>Sin polígono oficial.</b> ' + esc(p.u.replace(/\s*No es el polígono oficial\.?$/, '')) + ' La forma y el sitio exacto hay que confirmarlos en campo.</div>' : '') +
-            bloqueEstado(capa, info) +
+            // Cada parte es una sección plegable (seccionF): se recuerda cómo la dejó el usuario
+            seccionF('estado', 'Estado', resumenEstado(estadoHtml), estadoHtml) +
             // 🔔 Recordatorios pendientes de este lote (solo los de quien tiene la sesión)
             bloqueRec(capa) +
-            // Lo que hay que atender: pendientes con su plazo, descuentos de área, requerimientos y PQR
-            (info ? window.FichaLote.htmlAvisos(info) : '') +
-            '<div class="datos">' + datoArea + dato('Frecuencia', p.f) + '</div>' +
-            // x: lo propio de este polígono (tools/detalle_sector.mjs); s: descripción de la microrruta en la programación.
-            // Sin x, el texto del polígono es la descripción completa y se muestra como antes.
-            bloqueSector(p.x) +
-            bloqueDesc('Dirección', p.d) +
-            bloqueDesc(p.x ? 'Descripción de toda la microrruta' : 'Descripción', p.s, !!p.x) +
+            // Lo que hay que atender: pendientes con su plazo, descuentos y adiciones de área, requerimientos y PQR
+            (info ? seccionF('avisos', 'Para atender', window.FichaLote.resumenAvisos ? window.FichaLote.resumenAvisos(info) : '', window.FichaLote.htmlAvisos(info)) : '') +
+            seccionF('datos', 'Área y frecuencia', resumenDatos, datoArea || p.f ? '<div class="datos">' + datoArea + dato('Frecuencia', p.f) + '</div>' : '') +
+            // x: lo propio de este polígono (tools/detalle_sector.mjs), arriba y completo; s: descripción completa de la microrruta
+            // (programación), entera, abajo. Sin x, solo sale la completa (abierta, con su propia memoria: «desc0»)
+            seccionSector(p.x) +
+            seccionF('dir', 'Dirección', p.d, p.d ? '<div class="texto-f">' + esc(p.d) + '</div>' : '') +
+            (p.x ? seccionF('desc', 'Descripción completa de la microrruta', p.s, p.s ? '<div class="texto-f">' + esc(p.s) + '</div>' : '')
+                 : seccionF('desc0', 'Descripción', p.s, p.s ? '<div class="texto-f">' + esc(p.s) + '</div>' : '')) +
             bloquesPredio(capa) +
             // Plegado: últimas visitas, auditoría de fotos del ZIP y el día propuesto por cercanía
-            (info ? window.FichaLote.htmlMas(info) : '') +
+            (info ? window.FichaLote.htmlMas(info, !fichaPleg.hist) : '') +
             '<div class="acciones">' +
                 // &volver=: al guardar, Subsanaciones regresa a este mapa con la ficha del lote abierta
                 (u && u.ESTADO === 'PENDIENTE' ? '<a class="boton subsanar-btn subs" data-subsanar="' + esc(u.ID) + '" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✓ Marcar subsanado</a>'
@@ -1575,20 +1654,21 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                     : '<a class="boton subsanar-btn subs" data-sin-novedad href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&sinnovedad=1' +
                         (info && info.reporte && info.reporte.fecha ? '&ejec=' + encodeURIComponent(info.reporte.fecha) + (info.reporte.cuad ? '&cuad=' + encodeURIComponent(info.reporte.cuad) : '') : '') +
                         '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✅ Revisado sin novedad</a>') +
-                '<a class="boton primario" data-ir href="' + esc(urlComoLlegar(puntoCercano(capa))) + '" target="_blank" rel="noopener">🧭 Cómo llegar</a>' +
-                '<button type="button" class="boton secundario" data-aqui>' + (fijada && fijada.id === idCapa(capa) ? '↺ Usar GPS' : '📍 Estoy aquí') + '</button>' +
-                '<a class="boton secundario" href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">📋 Registrar subsanación</a>' +
-                // Arma la pre-ruta con solo este lote (en subsanaciones se confirma la cuadrilla y la fecha)
-                '<a class="boton secundario" data-preruta href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '">➕ Pre-ruta</a>' +
+                // Las demás acciones: ícono grande con su nombre corto, 4 por renglón (title: el nombre completo)
+                '<div class="acc-ico">' +
+                    '<a class="boton primario ico" data-ir href="' + esc(urlComoLlegar(puntoCercano(capa))) + '" target="_blank" rel="noopener"' + ico('🧭', 'Llegar', 'Cómo llegar (Google Maps, desde su ubicación)') + '</a>' +
+                    '<button type="button" class="boton secundario ico" data-aqui title="' + esc(tituloAqui(fijo)) + '" aria-label="' + esc(tituloAqui(fijo)) + '">' + icoAqui(fijo) + '</button>' +
+                    '<a class="boton secundario ico" href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '"' + ico('📋', 'Subsanar', 'Registrar subsanación (abre Subsanaciones con este lote)') + '</a>' +
+                    // Arma la pre-ruta con solo este lote (en subsanaciones se confirma la cuadrilla y la fecha)
+                    '<a class="boton secundario ico" data-preruta href="subsanaciones.html?preruta=' + encodeURIComponent(idCapa(capa)) + (p.c ? '&cuad=' + encodeURIComponent(p.c) : '') + '"' + ico('➕', 'Pre-ruta', 'Agregar a la pre-ruta') + '</a>' +
+                    '<button type="button" class="boton secundario ico" data-rec-nuevo' + ico('🔔', 'Recordar', 'Recordatorio: recordarse volver a este lote (p. ej. para evaluar si se agranda)') + '</button>' +
+                    '<a class="boton secundario ico" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener"' + ico('🚗', 'Waze', 'Cómo llegar con Waze') + '</a>' +
+                    '<a class="boton secundario ico" data-calle href="' + esc(urlCalle(puntoCercano(capa))) + '" target="_blank" rel="noopener"' + ico('🚶', 'Calle', 'Street View: la foto de la calle más cercana') + '</a>' +
+                    // 🌎 Google Earth inclinado sobre el lote
+                    '<a class="boton secundario ico" data-earth href="https://earth.google.com/web/" target="_blank" rel="noopener"' + ico('🌎', '3D', 'Ver el lote en 3D en Google Earth') + '</a>' +
+                '</div>' +
                 // Ya está en la pre-ruta de alguna cuadrilla (copia de Subsanaciones): se puede sacar desde aquí
                 (function (cs) { return cs.length ? '<button type="button" class="boton secundario ancho quitar-pr" data-quitar-preruta>✕ Quitar de la pre-ruta · C' + esc(cs.join(', C')) + '</button>' : ''; })(cuadsPreruta(capa)) +
-                '<button type="button" class="boton secundario ancho" data-rec-nuevo title="Recordarse volver a este lote (p. ej. para evaluar si se agranda)">🔔 Recordatorio</button>' +
-                // Otras formas de llegar, más pequeñas: ocupan un solo renglón
-                '<div class="acc-otras"><a class="boton secundario" href="https://waze.com/ul?ll=' + ll + '&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>' +
-                '<a class="boton secundario" data-calle href="' + esc(urlCalle(puntoCercano(capa))) + '" target="_blank" rel="noopener">🚶 Street View</a>' +
-                // 🌎 Google Earth inclinado sobre el lote; el KML trae el contorno y un vuelo alrededor (taludes, accesos, árboles)
-                '<a class="boton secundario" data-earth href="https://earth.google.com/web/" target="_blank" rel="noopener" title="Ver el lote en 3D en Google Earth">🌎 Ver en 3D</a>' +
-                '<button type="button" class="boton secundario" data-earth-kml title="Descargar el contorno con un vuelo alrededor para abrir en Google Earth">⬇️ KML 3D</button></div>' +
             '</div></div>';
     }
     // Lo de la base llega después de abrir la ficha (src/mapa): si sigue abierta la del mismo lote, se vuelve a pintar
@@ -1699,14 +1779,9 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     $('ficha-cerrar').onclick = cerrarFicha;
     document.addEventListener('click', function (ev) {
         var c = ev.target.closest('[data-copiar]');
-        if (c) return copiarTexto(c.closest('.sector').querySelector('[data-sector]').textContent);
+        if (c) return copiarTexto(c.closest('.sec-sector, .sector').querySelector('[data-sector]').textContent);
         var n = ev.target.closest('a[data-nota]');
         if (n) { ev.preventDefault(); return irANota(n.dataset.nota); }
-        var m = ev.target.closest('[data-desc], [data-desc-mas]');
-        if (!m) return;
-        var bloque = m.parentNode, d = bloque.querySelector('[data-desc]'), mas = bloque.querySelector('[data-desc-mas]');
-        var abierta = d.classList.toggle('abierta');
-        if (mas) mas.textContent = abierta ? 'Ver menos ▴' : 'Ver todo ▾';
     });
     function copiarTexto(texto) {
         var listo = function () { toast('Texto del sector copiado'); };
@@ -1886,7 +1961,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
 
     // Contorno del lote resaltado: borde blanco ancho que titila y uno negro encima, en una capa sobre todos los lotes,
     // para que se distinga aunque los vecinos sean rojos o naranjas (en SVG: el lienzo de los lotes no anima)
-    map.createPane('resalte').style.zIndex = 450;
+    map.createPane('resalte', panelGiro).style.zIndex = 450;
     map.getPane('resalte').style.pointerEvents = 'none';
     var contorno = L.layerGroup().addTo(map), rendResalte = L.svg({ pane: 'resalte' });
     function limpiarResaltado() {
@@ -1996,7 +2071,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (!on.length) return 0;
         // En SVG y con la capa sin clics: solo las líneas de la guía los reciben. En canvas (como los lotes) su lámina
         // cubría todo el mapa y no se podían tocar los lotes de abajo
-        if (!map.getPane('guia')) { var pg = map.createPane('guia'); pg.style.zIndex = 420; pg.style.pointerEvents = 'none'; rendGuia = L.svg({ pane: 'guia' }); }
+        if (!map.getPane('guia')) { var pg = map.createPane('guia', panelGiro); pg.style.zIndex = 420; pg.style.pointerEvents = 'none'; rendGuia = L.svg({ pane: 'guia' }); }
         capaGuia = L.featureGroup();
         var n = 0, d = diaGuia();
         on.forEach(function (g) {
@@ -3153,7 +3228,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     ];
     var predPref = leer('rapido_predios', {});
     if (!predPref || typeof predPref !== 'object') predPref = {};
-    map.createPane('predios').style.zIndex = 440;
+    map.createPane('predios', panelGiro).style.zIndex = 440;
     map.getPane('predios').style.pointerEvents = 'none';
     var rendPredios = L.svg({ pane: 'predios' }), capaPredios = L.layerGroup().addTo(map);
     var ESTILO_DUDOSO = { pane: 'predios', renderer: rendPredios, interactive: false, color: '#dc2626', weight: 3, dashArray: '6 4', fillColor: '#dc2626', fillOpacity: .18 };

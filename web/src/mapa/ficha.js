@@ -5,7 +5,8 @@
 // fuentes: {
 //   visitas: registros de Subsanaciones (copia «subsanaciones_cache»), items, itemsOp: ítems de cada tipo de visita
 //   reportes: [{ fecha, cuad, items: [{ mr, lote }] }]           (📊 Cruce: reportes de WhatsApp de las cuadrillas)
-//   descuentos: [{ id, tipo, fecha, estado, filas: [{ mr, lote, areaBase, areaDescontar }] }]   (💸 Descuentos)
+//   descuentos: [{ id, tipo, fecha, estado, filas: [{ mr, lote, areaBase, areaDescontar }] }]   (📐 Descuentos y adiciones:
+//     los de tipo «adicion_…» son adiciones: su área se SUMA al lote, no se resta)
 //   auditorias: [{ quincena, microrruta, lote, novedad, ac, decision, novedad_final, actualizado }]  (🔍 Auditar ZIP)
 //   requerimientos: [{ radicado, fecha, estado, asunto, novedades: [{ micro, lote, fecha, tipos }] }]  (📨 Requerimientos)
 //   pqrs: [{ radicado, fecha_pqr, estado, queja, direccion, respuesta, visita }]                     (📝 PQR)
@@ -14,7 +15,10 @@
 import { fijarItems, itemsEnNo, plazoVisita, plazoNovedad, esOp } from '../subsanaciones/estado.js';
 import { frase } from '../subsanaciones/util.js';
 
-export var TIPOS_DESCUENTO = { cerramiento: 'Cerramiento', predio_privado: 'Predio privado', obra: 'Construcción u obra', zona_dura: 'Zona dura', inaccesible: 'Inaccesible o riesgo' };
+export var TIPOS_DESCUENTO = { cerramiento: 'Cerramiento', predio_privado: 'Predio privado', obra: 'Construcción u obra', zona_dura: 'Zona dura', inaccesible: 'Inaccesible o riesgo',
+    adicion_zona_nueva: 'Zona verde nueva', adicion_ampliacion: 'Ampliación del lote' };
+// Adición (suma área): mismo criterio que esAdicion() de src/descuentos/tipos.js
+export function esAdicion(tipo) { return /^adicion_/.test(texto(tipo)); }
 
 function texto(s) { return String(s == null ? '' : s).trim(); }
 function mrDe(s) { var m = texto(s).toUpperCase().match(/Z\s*(\d+)\s*CC\s*(\d+)/); return m ? 'Z' + Number(m[1]) + 'CC' + ('000' + Number(m[2])).slice(-4) : ''; }
@@ -70,14 +74,16 @@ export function infoLote(lote, fuentes, hoy) {
         enPreruta = { cuad: texto(p.cuad || p.cuadrilla).replace(/^C\s*/i, '') };
         ponerReporte(iso(p.fecha), p.cuad || p.cuadrilla, 'preruta');
     });
-    // Descuentos de área
-    var desc = [];
+    // Descuentos y adiciones de área (separados: el área de una adición se suma). Las filas de lote nuevo no tienen lote: no salen aquí
+    var desc = [], adic = [];
     (fuentes.descuentos || []).forEach(function (d) {
-        (d.filas || []).filter(function (f) { return esDe(lote, f.mr, f.lote); }).forEach(function (f) {
-            desc.push({ id: d.id, tipo: TIPOS_DESCUENTO[d.tipo] || d.tipo || 'Descuento', fecha: iso(d.fecha), estado: d.estado || 'borrador', area: Math.round(Number(f.areaDescontar) || 0), base: Number(f.areaBase) || 0 });
+        var ad = esAdicion(d.tipo);
+        (d.filas || []).filter(function (f) { return !f.nuevo && esDe(lote, f.mr, f.lote); }).forEach(function (f) {
+            (ad ? adic : desc).push({ id: d.id, tipo: TIPOS_DESCUENTO[d.tipo] || d.tipo || (ad ? 'Adición' : 'Descuento'), fecha: iso(d.fecha), estado: d.estado || 'borrador', area: Math.round(Number(f.areaDescontar) || 0), base: Number(f.areaBase) || 0 });
         });
     });
     desc.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
+    adic.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
     // Auditoría del ZIP: la más reciente del lote
     var auditoria = null;
     (fuentes.auditorias || []).filter(function (a) { return esDe(lote, a.microrruta, a.lote); }).forEach(function (a) {
@@ -101,9 +107,10 @@ export function infoLote(lote, fuentes, hoy) {
         .sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
     // Día propuesto por cercanía
     var prop = fuentes.propuesta && fuentes.propuesta.lotes ? (fuentes.propuesta.lotes[lote.mr + '|' + (lote.lote || 'NA')] || fuentes.propuesta.lotes[lote.mr + '|' + lote.lote] || []) : [];
-    // areaBase: la del lote completo en el descuento (el polígono tocado en el mapa puede ser solo una parte del lote)
+    // areaBase: la del lote completo en el descuento o la adición (el polígono tocado en el mapa puede ser solo una parte del lote)
     return { lote: lote, pendientes: pendientes, visitas: ultimas, reporte: reporte, reportes: todos.sort(), enPreruta: enPreruta, descuentos: desc, areaDescontada: desc.reduce(function (s, x) { return s + x.area; }, 0),
-        areaBase: desc.reduce(function (m, x) { return Math.max(m, x.base || 0); }, 0),
+        adiciones: adic, areaAdicionada: adic.reduce(function (s, x) { return s + x.area; }, 0),
+        areaBase: desc.concat(adic).reduce(function (m, x) { return Math.max(m, x.base || 0); }, 0),
         auditoria: auditoria, requerimientos: reqs, pqrs: pqrs, propuesta: prop, mesPropuesta: fuentes.propuesta ? fuentes.propuesta.mes : '' };
 }
 
@@ -133,7 +140,12 @@ export function htmlAvisos(info) {
     if (info.descuentos.length) {
         b.push('<div class="aviso-f info"><div class="aviso-cab"><b>💸 Área descontada: ' + esc(info.areaDescontada.toLocaleString('es-CO')) + ' m²</b></div><ul>' +
             info.descuentos.map(function (d) { return '<li>' + esc(d.tipo) + ' · ' + esc(d.area.toLocaleString('es-CO')) + ' m² · ' + esc(corto(d.fecha)) + ' <span class="sub-f">(' + (d.estado === 'emitido' ? 'emitido' : 'borrador') + ')</span></li>'; }).join('') +
-            '</ul><a class="ver-visita" href="descuentos.html">Ver en Descuentos ›</a></div>');
+            '</ul><a class="ver-visita" href="descuentos.html">Ver en Descuentos y adiciones ›</a></div>');
+    }
+    if ((info.adiciones || []).length) {
+        b.push('<div class="aviso-f info"><div class="aviso-cab"><b>➕ Área adicionada: ' + esc(info.areaAdicionada.toLocaleString('es-CO')) + ' m²</b></div><ul>' +
+            info.adiciones.map(function (d) { return '<li>' + esc(d.tipo) + ' · ' + esc(d.area.toLocaleString('es-CO')) + ' m² · ' + esc(corto(d.fecha)) + ' <span class="sub-f">(' + (d.estado === 'emitido' ? 'emitido' : 'borrador') + ')</span></li>'; }).join('') +
+            '</ul><a class="ver-visita" href="descuentos.html">Ver en Descuentos y adiciones ›</a></div>');
     }
     if (info.requerimientos.length) {
         b.push('<div class="aviso-f info"><div class="aviso-cab"><b>📨 ' + plural(info.requerimientos.length, 'requerimiento', 'requerimientos') + '</b></div><ul>' +
@@ -147,7 +159,19 @@ export function htmlAvisos(info) {
     return b.length ? '<div class="avisos-f">' + b.join('') + '</div>' : '';
 }
 // Más información (plegada): últimas visitas, lo que vio la auditoría del ZIP y el día propuesto por cercanía
-export function htmlMas(info) {
+// Resumen de una línea de los avisos, para la sección plegada de la ficha: «⚠ 2 pendientes · 💸 −2.952 m² · 📨 1 requerimiento»
+export function resumenAvisos(info) {
+    var abiertas = info.pqrs.filter(function (p) { return p.estado !== 'respondido'; }).length;
+    return [
+        info.pendientes.length ? '⚠ ' + plural(info.pendientes.length, 'pendiente', 'pendientes') : '',
+        info.descuentos.length ? '💸 −' + info.areaDescontada.toLocaleString('es-CO') + ' m²' : '',
+        (info.adiciones || []).length ? '➕ +' + info.areaAdicionada.toLocaleString('es-CO') + ' m²' : '',
+        info.requerimientos.length ? '📨 ' + plural(info.requerimientos.length, 'requerimiento', 'requerimientos') : '',
+        info.pqrs.length ? '📝 ' + plural(info.pqrs.length, 'PQR', 'PQR') + (abiertas ? ' (' + abiertas + ' sin responder)' : '') : ''
+    ].filter(Boolean).join(' · ');
+}
+// abierta: si la sección se muestra desplegada (la ficha recuerda cómo la dejó el usuario: data-sec="hist")
+export function htmlMas(info, abierta) {
     var b = [];
     if (info.visitas.length) {
         b.push('<div class="mas-bloque"><span class="et">Últimas visitas</span><ul class="lista-f">' + info.visitas.map(function (v) {
@@ -171,5 +195,5 @@ export function htmlMas(info) {
     }
     if (!b.length) return '';
     var resumen = [info.visitas.length ? plural(info.visitas.length, 'visita', 'visitas') : '', a ? 'auditoría ZIP' : '', info.propuesta.length ? 'propuesta' : ''].filter(Boolean).join(' · ');
-    return '<details class="mas-f"><summary>📚 Historial y análisis <span class="sub-f">· ' + esc(resumen) + '</span></summary>' + b.join('') + '</details>';
+    return '<details class="mas-f" data-sec="hist"' + (abierta ? ' open' : '') + '><summary>📚 Historial y análisis <span class="sub-f">· ' + esc(resumen) + '</span></summary>' + b.join('') + '</details>';
 }
