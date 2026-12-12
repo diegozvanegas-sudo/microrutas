@@ -137,3 +137,18 @@
 .dz-ver-fotos figcaption { font-size: 12px; color: var(--muted); }
 .dz-ver-texto summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 560px) { #dlg-ver .pie > * { flex: 1 1 auto; } .dz-ver-fotos { grid-template-columns: repeat(2, 1fr); } }
+
+/* ➕ Adiciones: los tipos van en dos grupos (descuento / adición), el de adición en verde */
+.dz-clase { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; font-size: 13px; }
+.dz-clase:first-child { margin-top: 0; }
+.dz-tipo-ad[aria-checked="true"] { border-color: #15803d; background: #dcfce7; color: #14532d; }
+/* Lote nuevo: borde verde y su dirección editable */
+.dz-lote.dz-nuevo { border-left-color: #22c55e; }
+.dz-dir { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.dz-dir input { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-weight: 400; color: var(--ink); background: #fff; width: 100%; min-width: 0; }
+/* Ventana 🌱 Lote nuevo */
+.dz-dlg-ln { width: min(520px, calc(100% - 24px)); }
+.dz-ln-campos { display: grid; gap: 10px; margin: 10px 0; }
+.dz-ln-campos label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.dz-ln-campos .dz-entrada { flex: none; width: 100%; font-weight: 400; }
+@media (max-width: 560px) { .dz-dlg-ln .pie > * { flex: 1 1 auto; } }

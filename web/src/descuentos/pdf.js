@@ -5,7 +5,8 @@
 // texto del pie, con sus márgenes y su letra) o, si no hay, de la imagen de membrete de Requerimientos. No está en el repositorio.
 // pdf-lib se carga solo al generar. Funciona igual en el navegador y en Node (pruebas).
 import { limpiar, partir } from '../requerimiento/pdf.js';
-import { areaFila, areaActualizada, m2, totales, pieFotos } from './descuentos.js';
+import { areaFila, areaActualizada, m2, totales, pieFotos, nombreFila } from './descuentos.js';
+import { esAdicion } from './tipos.js';
 
 var TINTA = [0.08, 0.1, 0.12], GRIS_CAB = [0.8, 0.8, 0.8], BORDE = [0.15, 0.15, 0.15];
 
@@ -97,7 +98,9 @@ export async function armarPdfDescuento(d, opciones) {
 
     // Tabla de áreas
     vineta('Información de base de datos del servicio');
-    var cols = [{ t: 'MICRORRUTA', w: 0.19 }, { t: 'LOTE', w: 0.13 }, { t: 'ÁREA BASE DATOS m²', w: 0.2 }, { t: 'ÁREA A DESCONTAR m²', w: 0.23 }, { t: 'ÁREA ACTUALIZADA m²', w: 0.25 }]
+    // Adición: el área se suma (ÁREA A ADICIONAR, y la actualizada es base + adición)
+    var ad = esAdicion(d.tipo), rotuloArea = ad ? 'Área para adicionar:' : 'Área para descontar:';
+    var cols = [{ t: 'MICRORRUTA', w: 0.19 }, { t: 'LOTE', w: 0.13 }, { t: 'ÁREA BASE DATOS m²', w: 0.2 }, { t: ad ? 'ÁREA A ADICIONAR m²' : 'ÁREA A DESCONTAR m²', w: 0.23 }, { t: 'ÁREA ACTUALIZADA m²', w: 0.25 }]
         .map(function (c) { return { t: c.t, w: c.w * ANCHO }; });
     function filaTabla(valores, cab, extra) {
         var tam = cab ? TAM - 0.5 : TAM, letra = cab || extra ? negrita : normal;
@@ -115,8 +118,8 @@ export async function armarPdfDescuento(d, opciones) {
         y -= h;
     }
     filaTabla(cols.map(function (c) { return c.t; }), true);
-    d.filas.forEach(function (f) { filaTabla([f.mr, f.lote || '—', m2(f.areaBase), m2(areaFila(f)), m2(areaActualizada(f))]); });
-    if (d.filas.length > 1) { var t = totales(d.filas); filaTabla(['TOTAL', '', m2(t.base), m2(t.descontar), m2(t.actualizada)], false, true); }
+    d.filas.forEach(function (f) { filaTabla([f.mr || '—', f.nuevo ? 'Nuevo' : f.lote || '—', m2(f.areaBase), m2(areaFila(f)), m2(areaActualizada(f, ad))]); });
+    if (d.filas.length > 1) { var t = totales(d.filas, ad); filaTabla(['TOTAL', '', m2(t.base), m2(t.descontar), m2(t.actualizada)], false, true); }
     y -= 20;
 
     // Localización de cada lote: texto a la izquierda; a la derecha, área actual y área para descontar
@@ -140,7 +143,7 @@ export async function armarPdfDescuento(d, opciones) {
         if (partido) espacio(10 + BLOQUE + 4);
         var alto1 = partido ? 10 + BLOQUE : completo;
         caja(M.izq, y, izq, alto1); caja(xi, y, der, alto1);
-        var sitio = (d.filas.length > 1 ? f.mr + (f.lote ? ' - ' + f.lote : '') + '\n' : '') + d.textos.sitio;
+        var sitio = (d.filas.length > 1 ? nombreFila(f) + '\n' : '') + d.textos.sitio;
         var bloques = limpiar(sitio).split('\n').map(function (p) { return partir(p, normal, TAM, izq - 16); });
         var nLin = bloques.reduce(function (s, b) { return s + b.length; }, 0) + bloques.length - 1;
         var yt = y - (alto1 - nLin * ALTO) / 2 - TAM * 0.9;
@@ -153,10 +156,10 @@ export async function armarPdfDescuento(d, opciones) {
         if (partido) {
             nueva();
             caja(M.izq, y, izq, BLOQUE + 10); caja(xi, y, der, BLOQUE + 10);
-            bloqueImagen('Área para descontar:', descontar, y - 10);
+            bloqueImagen(rotuloArea, descontar, y - 10);
             y -= BLOQUE + 10 + 16;
         } else {
-            bloqueImagen('Área para descontar:', descontar, y - 10 - BLOQUE);
+            bloqueImagen(rotuloArea, descontar, y - 10 - BLOQUE);
             y -= completo + 16;
         }
     }

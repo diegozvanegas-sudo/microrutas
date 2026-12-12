@@ -1,4 +1,4 @@
-// Tipos de descuento de 💸 Descuentos (descuentos.html). Cada tipo trae el título del documento y sus textos con huecos
+// Tipos de descuento y de adición de 📐 Descuentos y adiciones (descuentos.html). Cada tipo trae el título del documento y sus textos con huecos
 // {así}, que se llenan con los datos del descuento; en la página todo queda editable antes de generar el PDF.
 // Para agregar un tipo nuevo basta con sumarlo aquí (clave en minúsculas, sin cambiarla después: queda guardada en la base).
 //
@@ -68,12 +68,42 @@ export var TIPOS = [
         conclusion: 'Por estas razones, se concluye que no es posible intervenir el tramo indicado sin poner en riesgo al personal.',
         localizacion: 'Localización de la microrruta y señalización del sector inaccesible',
         sitio: 'Lote ubicado en {lugar}.\nEn el sector señalado existe {riesgo}, lo que impide el acceso seguro para su intervención y verificación.'
+    },
+    // ➕ Adiciones: el área se SUMA al lote (o es un lote nuevo). La clave empieza por «adicion_»: así la reconoce también la
+    // ficha del Mapa rápido (src/mapa/ficha.js), que lee la misma tabla y no debe restarla
+    {
+        clave: 'adicion_zona_nueva', clase: 'adicion', nombre: 'Zona verde nueva', icono: '🌱',
+        titulo: 'ADICIÓN DE ÁREA POR ZONA VERDE NUEVA MICRORRUTA {lotes}',
+        campos: [
+            { clave: 'descripcion', etiqueta: 'Qué zona verde es', ejemplo: 'dos franjas de zona verde en el separador y el andén' },
+            { clave: 'lugar', etiqueta: 'Dónde queda', ejemplo: 'la Calle 80 entre la Carrera 51 y la Carrera 50D' }
+        ],
+        intro: 'La interventoría del servicio de corte de césped realizó la verificación de la micro ruta {lotes}, ubicada en {sector}, y se evidenció una zona verde pública que no se encuentra incluida en el área de intervención: {descripcion}, en {lugar}.',
+        conclusion: 'Por estas razones, se concluye que el área indicada debe adicionarse al área de intervención del servicio.',
+        localizacion: 'Localización de la zona verde y señalización del área a adicionar',
+        sitio: 'Zona verde ubicada en {lugar}.\nEl sector señalado es zona verde pública que requiere la actividad de corte de césped y no está incluido en la base de datos.'
+    },
+    {
+        clave: 'adicion_ampliacion', clase: 'adicion', nombre: 'Ampliación del lote', icono: '📏',
+        titulo: 'ADICIÓN DE ÁREA POR AMPLIACIÓN MICRORRUTA {lotes}',
+        campos: [
+            { clave: 'descripcion', etiqueta: 'Qué área falta en el lote', ejemplo: 'la franja de zona verde contigua al costado oriental' },
+            { clave: 'lugar', etiqueta: 'Dónde queda el lote', ejemplo: 'la Calle 80 con Carrera 51' }
+        ],
+        intro: 'La interventoría del servicio de corte de césped realizó la verificación de la micro ruta {lotes}, ubicada en {sector}, y se evidenció que el lote tiene más zona verde que la registrada en la base de datos: {descripcion}.',
+        conclusion: 'Por estas razones, se concluye que el área indicada debe adicionarse al área de intervención del lote.',
+        localizacion: 'Localización de la microrruta y señalización del área a adicionar',
+        sitio: 'Lote ubicado en {lugar}.\nEl sector señalado es zona verde pública contigua al lote que requiere la actividad de corte de césped y no está incluida en su área.'
     }
 ];
 
 var porClave = {};
 TIPOS.forEach(function (t) { porClave[t.clave] = t; });
 export function tipo(clave) { return porClave[clave] || TIPOS[0]; }
+// Adición (suma área) o descuento (la resta): por el prefijo de la clave, que es lo que queda guardado en la base
+export function esAdicion(clave) { return /^adicion_/.test(String(clave || '')); }
+export var TIPOS_DESCUENTO = TIPOS.filter(function (t) { return !esAdicion(t.clave); });
+export var TIPOS_ADICION = TIPOS.filter(function (t) { return esAdicion(t.clave); });
 
 // Llena los huecos {así}; los que no tienen dato quedan como [falta: así] para que se note en el PDF
 export function rellenar(texto, datos) {

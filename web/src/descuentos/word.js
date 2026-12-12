@@ -3,7 +3,8 @@
 // ese Word, con su encabezado, pie, márgenes y letra: queda igual al documento hecho a mano. Sin formato sale un Word carta
 // con Arial 12 y, si hay, la imagen de membrete de fondo. Funciona igual en el navegador y en Node (pruebas).
 import { xml, medidasImagen } from '../requerimiento/word.js';
-import { areaFila, areaActualizada, m2, totales, pieFotos } from './descuentos.js';
+import { areaFila, areaActualizada, m2, totales, pieFotos, nombreFila } from './descuentos.js';
+import { esAdicion } from './tipos.js';
 
 var EMU = 12700;
 var NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
@@ -83,14 +84,15 @@ export async function armarDocxDescuento(d, opciones) {
     b.push(vineta('Información de base de datos del servicio'));
     var proporciones = [0.19, 0.13, 0.2, 0.23, 0.25], anchos = proporciones.map(function (x) { return Math.round(x * ANCHO); });
     anchos[anchos.length - 1] = ANCHO - anchos.slice(0, -1).reduce(function (s, x) { return s + x; }, 0);
-    var cab = ['MICRORRUTA', 'LOTE', 'ÁREA BASE DATOS\nm²', 'ÁREA A DESCONTAR\nm²', 'ÁREA ACTUALIZADA\nm²'];
+    var ad = esAdicion(d.tipo);   // adición: el área se suma
+    var cab = ['MICRORRUTA', 'LOTE', 'ÁREA BASE DATOS\nm²', ad ? 'ÁREA A ADICIONAR\nm²' : 'ÁREA A DESCONTAR\nm²', 'ÁREA ACTUALIZADA\nm²'];
     var celdaTxt = function (t, w, o) {
         o = o || {};
         return celda(String(t).split('\n').map(function (l) { return p(runM2(l, { b: o.b }), { jc: 'center' }); }).join(''), w, { fondo: o.fondo });
     };
     var filas = [fila(cab.map(function (t, i) { return celdaTxt(t, anchos[i], { b: true, fondo: 'CCCCCC' }); }), { cabecera: true })];
-    d.filas.forEach(function (f) { filas.push(fila([f.mr, f.lote || '—', m2(f.areaBase), m2(areaFila(f)), m2(areaActualizada(f))].map(function (t, i) { return celdaTxt(t, anchos[i]); }), { alto: 620 })); });
-    if (d.filas.length > 1) { var t = totales(d.filas); filas.push(fila(['TOTAL', '', m2(t.base), m2(t.descontar), m2(t.actualizada)].map(function (x, i) { return celdaTxt(x, anchos[i], { b: true }); }))); }
+    d.filas.forEach(function (f) { filas.push(fila([f.mr || '—', f.nuevo ? 'Nuevo' : f.lote || '—', m2(f.areaBase), m2(areaFila(f)), m2(areaActualizada(f, ad))].map(function (t, i) { return celdaTxt(t, anchos[i]); }), { alto: 620 })); });
+    if (d.filas.length > 1) { var t = totales(d.filas, ad); filas.push(fila(['TOTAL', '', m2(t.base), m2(t.descontar), m2(t.actualizada)].map(function (x, i) { return celdaTxt(x, anchos[i], { b: true }); }))); }
     b.push(tabla(anchos, filas));
     b.push(p('', { despues: 120 }));
 
@@ -98,9 +100,9 @@ export async function armarDocxDescuento(d, opciones) {
     var izq = Math.round(ANCHO * 0.42), der = ANCHO - izq, wImg = (der - 200) / 20;
     d.filas.forEach(function (f, i) {
         var ims = (opciones.imagenes || {})[i] || {};
-        var sitio = (d.filas.length > 1 ? p(run(f.mr + (f.lote ? ' - ' + f.lote : ''), { b: true }), { despues: 120 }) : '') +
+        var sitio = (d.filas.length > 1 ? p(run(nombreFila(f), { b: true }), { despues: 120 }) : '') +
             String(d.textos.sitio || '').split('\n').map(function (l) { return p(run(l), { jc: 'both', despues: 200 }); }).join('');
-        var derecha = [['Área actual:', ims.actual], ['Área para descontar:', ims.descontar]].map(function (par) {
+        var derecha = [['Área actual:', ims.actual], [ad ? 'Área para adicionar:' : 'Área para descontar:', ims.descontar]].map(function (par) {
             return p(run(par[0], { b: true, sz: TAM - 1 }), { jc: 'center', antes: 60, despues: 60 }) +
                 (par[1] && par[1].bytes ? p(imagenEn(par[1], wImg, 165), { jc: 'center', despues: 60 }) : p(run('(sin imagen)', { sz: 9 }), { jc: 'center', despues: 60 }));
         }).join('');

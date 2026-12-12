@@ -1,6 +1,6 @@
 /* global L -- Leaflet: lo carga descuentos.html con <script src="js/leaflet.js"> antes de este módulo */
-// descuentos.html: 💸 Descuentos (menú Zonas verdes). El documento de descuento de área de uno o varios lotes, con el área
-// dibujada sobre la foto satelital, sus imágenes, el texto del tipo y el registro fotográfico, en PDF (formato GD-FR-016).
+// descuentos.html: 📐 Descuentos y adiciones (menú Zonas verdes). El documento de descuento (resta) o de adición (suma) de área
+// de uno o varios lotes (o de un lote nuevo, en una adición), con el área dibujada en una o varias partes sobre la foto satelital, sus imágenes, el texto del tipo y el registro fotográfico, en PDF (formato GD-FR-016).
 // Lógica en descuentos.js y tipos.js, imágenes en imagen.js, PDF en pdf.js y guardado (base 0027 o este equipo) en guardado.js.
 // En el equipo quedan: el borrador (sin fotos) «desc_borrador», el membrete «desc_membrete» (o el de Requerimientos,
 // «req_membrete») y la copia del historial.
@@ -12,9 +12,9 @@ import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
-import { TIPOS, tipo } from './tipos.js';
+import { TIPOS_DESCUENTO, TIPOS_ADICION, tipo, esAdicion } from './tipos.js';
 import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
-    nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial } from './descuentos.js';
+    nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
 import { prepararFormatoDescuento, membreteDeFormato, guardarArchivo, leerArchivo } from './formato.js';
 import { crearFotosDescuento, carpetaFila, nombreNuevo, metaDeMedios, rutasDe, sobrantes, contarFotos } from './fotosguardadas.js';
@@ -31,12 +31,18 @@ function leer(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); retur
 function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function quitar(k) { try { localStorage.removeItem(k); } catch (e) { /* nada */ } }
 function plural(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
+// Adición (el área se suma) o descuento (se resta): lo dice el tipo elegido
+function adi() { return !!d && esAdicion(d.tipo); }
+function que() { return adi() ? 'a adicionar' : 'a descontar'; }
+// Colores del dibujo: azul en un descuento, verde en una adición
+function colores() { return adi() ? { borde: '#15803d', relleno: '#22c55e', img: 'rgba(34,197,94,.45)' } : { borde: '#1d4ed8', relleno: '#2563eb', img: 'rgba(37,99,235,.42)' }; }
 function vacio() { return { id: nuevoId(), tipo: 'cerramiento', fecha: hoy(), sector: '', campos: {}, textos: textosDeTipo('cerramiento', { filas: [], campos: {} }), filas: [], estado: 'borrador' }; }
 
 // ---------- Datos de los lotes (polígonos del mapa rápido) y de las comunas ----------
 async function traer(url) { var r = await fetch(url); if (!r.ok) throw new Error('no se pudo descargar ' + url); return r.text(); }
 var cuadrillasCargadas = {};
 async function geometria(f) {
+    if (f.nuevo) return [];   // lote nuevo (adición): todavía no tiene polígono en el mapa
     var k = f.mr + '|' + (f.lote || '');
     if (geometrias[k]) return geometrias[k];
     var archivos = [f.cuad ? 'data/rapido/lotes_' + f.cuad + '.js' : null, 'data/rapido/lotes_sin.js'].filter(Boolean);
@@ -86,7 +92,7 @@ async function abrirDibujo(i) {
     $('dz-dibujo').hidden = !f;
     pintarFilas();
     if (!f) return;
-    $('dz-dibujo-tit').textContent = '✏️ Área a descontar de ' + f.mr + (f.lote ? ' - ' + f.lote : '');
+    $('dz-dibujo-tit').textContent = '✏️ Área ' + que() + ' de ' + nombreFila(f);
     if (typeof L === 'undefined') { $('dz-dibujo-ayuda').textContent = '⚠ No cargó el mapa (¿sin señal?). Escriba el área a mano en el lote.'; return; }
     crearMapa();
     mapa.invalidateSize();
@@ -104,22 +110,38 @@ async function abrirDibujo(i) {
 function centrar() {
     var f = d.filas[activa];
     if (!f || !mapa) return;
-    var g = geometrias[f.mr + '|' + (f.lote || '')] || [], puntos = [].concat.apply([], g).concat(f.dibujo || []);
+    var g = f.nuevo ? [] : geometrias[f.mr + '|' + (f.lote || '')] || [], puntos = [].concat.apply([], g).concat([].concat.apply([], f.otras || [])).concat(f.dibujo || []);
     if (puntos.length) mapa.fitBounds(L.latLngBounds(puntos), { padding: [20, 20], maxZoom: 20 });
-    else toast('Este lote no tiene polígono en el mapa: búsquelo por su dirección y dibuje el área.');
+    else if (f.ubic) mapa.setView(f.ubic, 19);   // lote nuevo: el sitio de su dirección
+    else toast(f.nuevo ? 'Busque el sitio en el mapa (acerque con la rueda o con dos dedos) y dibuje la zona verde.' : 'Este lote no tiene polígono en el mapa: búsquelo por su dirección y dibuje el área.');
 }
 function pintarDibujo() {
     var f = d.filas[activa];
     if (!f || !capaDibujo) return;
     capaDibujo.clearLayers();
+    var col = colores();
+    // ▣ Todo el lote solo en los descuentos (en una adición no tiene sentido)
+    $('dz-todo').hidden = adi();
     $('dz-todo').textContent = f.todo ? '✏️ Dibujar solo una parte' : '▣ Todo el lote (cerrado)';
     $('dz-todo').classList.toggle('primario', !f.todo);
     $('dz-todo').classList.toggle('secundario', !!f.todo);
     var gTodo = f.todo ? geometrias[f.mr + '|' + (f.lote || '')] || [] : [];
-    if (gTodo.length) L.polygon(gTodo, { color: '#1d4ed8', weight: 2.5, fillColor: '#2563eb', fillOpacity: 0.4, interactive: false }).addTo(capaDibujo);
+    if (gTodo.length) L.polygon(gTodo, { color: col.borde, weight: 2.5, fillColor: col.relleno, fillOpacity: 0.4, interactive: false }).addTo(capaDibujo);
+    // Partes ya terminadas: tocar una la vuelve a abrir para corregirla (la que se estaba dibujando pasa a terminada)
+    (f.otras || []).forEach(function (r, k) {
+        L.polygon(r, { color: col.borde, weight: 2, dashArray: '5 4', fillColor: col.relleno, fillOpacity: 0.3 })
+            .bindTooltip('Parte ' + (k + 1) + ' · ' + m2(areaM2(r)) + ' m² · toque para corregirla', { sticky: true })
+            .on('click', function (ev) {
+                L.DomEvent.stop(ev);
+                var otras = f.otras.slice(), esta = otras.splice(k, 1)[0];
+                if ((f.dibujo || []).length >= 3) otras.push(f.dibujo);
+                f.otras = otras; f.dibujo = esta;
+                cambio(); pintarDibujo(); pintarFilas();
+            }).addTo(capaDibujo);
+    });
     var p = f.dibujo || [];
-    if (p.length >= 3) L.polygon(p, { color: '#1d4ed8', weight: 2.5, fillColor: '#2563eb', fillOpacity: 0.4, interactive: false }).addTo(capaDibujo);
-    else if (p.length === 2) L.polyline(p, { color: '#1d4ed8', weight: 2.5, interactive: false }).addTo(capaDibujo);
+    if (p.length >= 3) L.polygon(p, { color: col.borde, weight: 2.5, fillColor: col.relleno, fillOpacity: 0.4, interactive: false }).addTo(capaDibujo);
+    else if (p.length === 2) L.polyline(p, { color: col.borde, weight: 2.5, interactive: false }).addTo(capaDibujo);
     p.forEach(function (q, k) {
         var m = L.marker(q, { draggable: true, icon: L.divIcon({ className: 'dz-vertice', iconSize: [18, 18], iconAnchor: [9, 9], html: '<span>' + (k + 1) + '</span>' }) }).addTo(capaDibujo);
         m.on('drag', function (ev) { f.dibujo[k] = [+ev.latlng.lat.toFixed(7), +ev.latlng.lng.toFixed(7)]; mostrarArea(); });
@@ -130,17 +152,36 @@ function pintarDibujo() {
 function mostrarArea() {
     var f = d.filas[activa];
     if (!f) return;
-    var a = f.todo && !f.manual ? areaFila(f) : Math.round(areaM2(f.dibujo));
-    $('dz-dibujo-area').textContent = f.todo && !f.manual ? 'Todo el lote: ' + m2(a) + ' m² a descontar · quedan 0 m²' : (f.dibujo || []).length < 3 ? plural((f.dibujo || []).length, 'punto', 'puntos') + ' · faltan ' + (3 - (f.dibujo || []).length) + ' para el área'
-        : m2(a) + ' m² a descontar' + (f.areaBase ? ' · quedan ' + m2(Math.max(0, f.areaBase - a)) + ' m²' : '');
-    $('dz-dibujo-area').classList.toggle('mal', !!(f.areaBase && a > f.areaBase));
+    var partes = anillosDibujo(f), n = (f.dibujo || []).length, ad = adi();
+    var a = f.todo && !f.manual ? areaFila(f) : Math.round(areaAnillos(partes));
+    var txt;
+    if (f.todo && !f.manual) txt = 'Todo el lote: ' + m2(a) + ' m² a descontar · quedan 0 m²';
+    else if (!partes.length) txt = plural(n, 'punto', 'puntos') + ' · faltan ' + (3 - n) + ' para el área';
+    else {
+        txt = (partes.length > 1 ? plural(partes.length, 'parte', 'partes') + ' · ' : '') + m2(a) + ' m² ' + que() +
+            (ad ? ' · el lote queda en ' + m2((Number(f.areaBase) || 0) + a) + ' m²' : f.areaBase ? ' · quedan ' + m2(Math.max(0, f.areaBase - a)) + ' m²' : '');
+        if (n > 0 && n < 3) txt += ' · parte nueva: ' + plural(n, 'punto', 'puntos') + ', faltan ' + (3 - n);
+    }
+    $('dz-dibujo-area').textContent = txt;
+    $('dz-dibujo-area').classList.toggle('mal', !ad && !!(f.areaBase && a > f.areaBase));
+    $('dz-otra-parte').disabled = n < 3;
+    $('dz-quitar-parte').hidden = !(f.otras || []).length;
 }
 
 // ---------- Formulario ----------
 function pintarTipos() {
-    $('dz-tipos').innerHTML = TIPOS.map(function (t) {
-        return '<button type="button" role="radio" class="dz-tipo" data-tipo="' + t.clave + '" aria-checked="' + (d.tipo === t.clave) + '"><span aria-hidden="true">' + t.icono + '</span>' + esc(t.nombre) + '</button>';
-    }).join('');
+    var boton = function (t) {
+        return '<button type="button" role="radio" class="dz-tipo' + (esAdicion(t.clave) ? ' dz-tipo-ad' : '') + '" data-tipo="' + t.clave + '" aria-checked="' + (d.tipo === t.clave) + '"><span aria-hidden="true">' + t.icono + '</span>' + esc(t.nombre) + '</button>';
+    };
+    $('dz-tipos').innerHTML = '<div class="dz-clase"><b>💸 Descuento</b> <span class="sub">el área se resta del lote</span></div>' + TIPOS_DESCUENTO.map(boton).join('') +
+        '<div class="dz-clase"><b>➕ Adición</b> <span class="sub">el área se suma al lote, o es un lote nuevo</span></div>' + TIPOS_ADICION.map(boton).join('');
+    // Rótulos que cambian con la clase
+    $('dz-paso2-tit').textContent = adi() ? 'Lotes y área a adicionar' : 'Lotes y área a descontar';
+    $('dz-agregar-nuevo').hidden = !adi();
+    $('dz-dibujo-ayuda').textContent = adi()
+        ? 'Toque el mapa para marcar las esquinas de la zona verde a adicionar (mínimo 3). Arrastre un punto para corregirlo. Si son varias zonas, termine una y toque «＋ Otra parte». En el celular, acerque el mapa con dos dedos antes de marcar.'
+        : 'Toque el mapa para marcar las esquinas del área a descontar (mínimo 3). Arrastre un punto para corregirlo. Si son varias zonas, termine una y toque «＋ Otra parte». En el celular, acerque el mapa con dos dedos antes de marcar. Si se descuenta el lote completo (p. ej. cerrado), toque «▣ Todo el lote» y no tiene que dibujar.';
+    $('dz-dibujo-nota').textContent = 'Celeste: el lote en la base de datos · ' + (adi() ? 'verde: el área a adicionar.' : 'azul: el área a descontar.') + ' Las medidas son del dibujo en la foto satelital (pueden variar unos m² con la del Google Earth).';
 }
 function pintarCampos() {
     var t = tipo(d.tipo);
@@ -152,23 +193,26 @@ function pintarTextos() {
     ['titulo', 'intro', 'conclusion', 'localizacion', 'sitio'].forEach(function (k) { $('dz-t-' + k).value = d.textos[k] || ''; });
 }
 function pintarFilas() {
+    var ad = adi();
     $('dz-filas').innerHTML = d.filas.length ? d.filas.map(function (f, i) {
-        var a = areaFila(f), malo = f.areaBase && a > f.areaBase;
-        return '<article class="dz-lote' + (i === activa ? ' activo' : '') + '" data-fila="' + i + '">' +
-            '<div class="dz-lote-cab"><b>' + esc(f.mr) + (f.lote ? ' · Lote ' + esc(f.lote) : '') + '</b><span class="sub">' + (f.cuad ? 'cuadrilla ' + esc(f.cuad) : '') + (f.dir ? ' · ' + esc(f.dir) : '') + '</span>' +
-                '<button type="button" class="secundario pequeno" data-quitar="' + i + '" aria-label="Quitar ' + esc(f.mr) + '">✕ Quitar</button></div>' +
+        var a = areaFila(f), malo = !ad && f.areaBase && a > f.areaBase, nPartes = anillosDibujo(f).length;
+        return '<article class="dz-lote' + (i === activa ? ' activo' : '') + (f.nuevo ? ' dz-nuevo' : '') + '" data-fila="' + i + '">' +
+            '<div class="dz-lote-cab"><b>' + (f.nuevo ? '🌱 ' + esc(f.mr ? f.mr + ' · lote nuevo' : 'Lote nuevo') : esc(f.mr) + (f.lote ? ' · Lote ' + esc(f.lote) : '')) + '</b><span class="sub">' + (f.cuad ? 'cuadrilla ' + esc(f.cuad) : '') + (f.dir && !f.nuevo ? ' · ' + esc(f.dir) : '') + '</span>' +
+                '<button type="button" class="secundario pequeno" data-quitar="' + i + '" aria-label="Quitar ' + esc(nombreFila(f)) + '">✕ Quitar</button></div>' +
+            (f.nuevo ? '<label class="dz-dir">DIRECCIÓN DEL LOTE NUEVO <input data-dir="' + i + '" value="' + esc(f.dir || '') + '" placeholder="Calle 80 entre Carrera 51 y Carrera 50D"></label>' : '') +
+            (f.nuevo && !ad ? '<p class="dz-aviso-lote">⚠ Un lote nuevo solo va en una adición: elija un tipo de ➕ Adición o quítelo.</p>' : '') +
             '<div class="dz-areas">' +
-                '<label>ÁREA BASE (m²) <input type="number" min="0" step="1" inputmode="numeric" data-base="' + i + '" value="' + (f.areaBase || '') + '"></label>' +
-                '<label>A DESCONTAR (m²) <input type="number" min="0" step="1" inputmode="numeric" data-desc="' + i + '" value="' + (a || '') + '"' + (f.manual ? '' : ' readonly') + '>' +
-                    '<span class="sub">' + (f.manual ? 'escrita a mano' : f.todo ? 'todo el lote' : (f.dibujo || []).length >= 3 ? 'del dibujo' : 'dibújela en el mapa') + '</span></label>' +
-                '<div class="dz-actual"><span>QUEDAN</span><b class="' + (malo ? 'mal' : '') + '">' + m2(areaActualizada(f)) + ' m²</b></div>' +
+                '<label>ÁREA BASE (m²) <input type="number" min="0" step="1" inputmode="numeric" data-base="' + i + '" value="' + (f.areaBase || '') + '"' + (f.nuevo ? ' placeholder="0"' : '') + '></label>' +
+                '<label>' + (ad ? 'A ADICIONAR' : 'A DESCONTAR') + ' (m²) <input type="number" min="0" step="1" inputmode="numeric" data-desc="' + i + '" value="' + (a || '') + '"' + (f.manual ? '' : ' readonly') + '>' +
+                    '<span class="sub">' + (f.manual ? 'escrita a mano' : f.todo ? 'todo el lote' : nPartes > 1 ? 'del dibujo (' + nPartes + ' partes)' : nPartes ? 'del dibujo' : 'dibújela en el mapa') + '</span></label>' +
+                '<div class="dz-actual"><span>' + (ad ? 'QUEDA EN' : 'QUEDAN') + '</span><b class="' + (malo ? 'mal' : '') + '">' + m2(areaActualizada(f, ad)) + ' m²</b></div>' +
             '</div>' +
             (malo ? '<p class="dz-aviso-lote">⚠ El área a descontar es mayor que el área base: revise el dibujo.</p>' : '') +
             '<div class="dz-fila">' +
                 '<button type="button" class="' + (i === activa ? 'primario' : 'secundario') + ' pequeno" data-dibujar="' + i + '">✏️ ' + (i === activa ? 'Dibujando este' : 'Dibujar en el mapa') + '</button>' +
                 '<label class="dz-check"><input type="checkbox" data-manual="' + i + '"' + (f.manual ? ' checked' : '') + '> Escribir el área a mano</label>' +
             '</div></article>';
-    }).join('') : '<p class="sub">Aún no hay lotes. Escriba la microrruta o el lote y toque «Agregar lote».</p>';
+    }).join('') : '<p class="sub">Aún no hay lotes. Escriba la microrruta o el lote y toque «Agregar lote»' + (ad ? ', o toque «＋ Lote nuevo» si la zona verde no es de ningún lote' : '') + '.</p>';
     pintarMedios();
     avisos();
 }
@@ -181,8 +225,8 @@ function pintarMedios() {
                 '<div class="dz-fila"><label class="boton secundario pequeno">Usar otra<input type="file" accept="image/*" data-img="' + i + '|' + que + '" hidden></label>' +
                 (im && im.propia ? '<button type="button" class="secundario pequeno" data-img-auto="' + i + '|' + que + '">Volver a la del mapa</button>' : '') + '</div></figure>';
         };
-        return '<div class="dz-medio"><h4>' + esc(f.mr + (f.lote ? ' - ' + f.lote : '')) + '</h4>' +
-            '<div class="dz-imgs">' + vista(md.actual, 'actual', 'Área actual') + vista(md.descontar, 'descontar', 'Área para descontar') + '</div>' +
+        return '<div class="dz-medio"><h4>' + esc(nombreFila(f)) + '</h4>' +
+            '<div class="dz-imgs">' + vista(md.actual, 'actual', 'Área actual') + vista(md.descontar, 'descontar', adi() ? 'Área para adicionar' : 'Área para descontar') + '</div>' +
             '<div class="dz-fila"><button type="button" class="secundario pequeno" data-armar="' + i + '">🖼 Armar imágenes</button>' +
                 '<label class="boton secundario pequeno">📷 Agregar fotos<input type="file" accept="image/*" multiple data-fotos="' + i + '" hidden></label>' +
                 '<span class="sub">' + esc(pieFotos(f)) + ' · ' + plural((md.fotos || []).length, 'foto', 'fotos') + '</span></div>' +
@@ -194,7 +238,7 @@ function pintarMedios() {
                     '<button type="button" class="secundario pequeno" data-mover="' + i + '|' + k + '|1"' + (k < md.fotos.length - 1 ? '' : ' disabled') + ' aria-label="Bajar la foto ' + (k + 1) + '">↓</button>' +
                     '<button type="button" class="secundario pequeno" data-quitar-foto="' + i + '|' + k + '">✕ Quitar</button></div></figure>';
             }).join('') + '</div>' : '') +
-            '<div class="dz-soltar-txt">📷 Arrastre aquí las fotos de ' + esc(f.mr + (f.lote ? ' - ' + f.lote : '')) + ', elíjalas con «Agregar fotos» o péguelas con Ctrl+V</div></div>' +
+            '<div class="dz-soltar-txt">📷 Arrastre aquí las fotos de ' + esc(nombreFila(f)) + ', elíjalas con «Agregar fotos» o péguelas con Ctrl+V</div></div>' +
             (md.error ? '<p class="dz-aviso-lote">' + esc(md.error) + '</p>' : '') + '</div>';
     }).join('') || '<p class="sub">Agregue un lote para ver sus imágenes y agregarle fotos.</p>';
 }
@@ -222,7 +266,7 @@ function cambio() {
     avisos();
 }
 function pintarTodo() {
-    $('dz-titulo-form').textContent = d.creado ? '💸 Descuento guardado · ' + tipo(d.tipo).nombre : '💸 Nuevo descuento';
+    $('dz-titulo-form').textContent = adi() ? (d.creado ? '➕ Adición guardada · ' + tipo(d.tipo).nombre : '➕ Nueva adición') : (d.creado ? '💸 Descuento guardado · ' + tipo(d.tipo).nombre : '💸 Nuevo descuento');
     pintarTipos(); pintarCampos();
     $('dz-fecha').value = d.fecha || ''; $('dz-sector').value = d.sector || '';
     $('dz-emitido').checked = d.estado === 'emitido';
@@ -252,15 +296,58 @@ async function agregar() {
     pintarFilas();
 }
 
+// ---------- ＋ Lote nuevo (adición) ----------
+// La ventana abre vacía y se limpia al cerrar. Pide la dirección (obligatoria) y, si se sabe, la microrruta y la cuadrilla.
+// Al agregarlo, el mapa va a la dirección (o a las coordenadas pegadas) para dibujar la zona verde
+function abrirLoteNuevo() { $('dz-ln-estado').textContent = ''; $('dlg-lote-nuevo').showModal(); $('dz-ln-dir').focus(); }
+async function ubicarSitio(dir) {
+    var c = coordsDeTexto(dir);
+    if (c) return { p: c, aprox: 'coordenadas' };
+    if (!window.leerDireccion || !window.ubicarDireccion) return null;
+    var x = window.leerDireccion(dir);
+    if (!x || x.incompleta) return null;
+    var r = await window.ubicarDireccion(x, [6.0, -75.75, 6.45, -75.45], function () { return true; });
+    return r ? { p: [r.lat, r.lng], aprox: r.aprox || '' } : null;
+}
+async function agregarLoteNuevo() {
+    var dir = $('dz-ln-dir').value.trim(), mrTxt = $('dz-ln-mr').value.trim(), cuad = $('dz-ln-cuad').value.trim().replace(/^C(uadrilla)?\s*/i, '');
+    if (!dir) { $('dz-ln-estado').innerHTML = '<span class="dz-mal">Escriba la dirección del lote nuevo (p. ej. Calle 80 entre Carrera 51 y Carrera 50D).</span>'; $('dz-ln-dir').focus(); return; }
+    var mr = '';
+    if (mrTxt) {
+        var x = buscarLote(mrTxt, LOTES);
+        mr = x ? x.mr : mrTxt.toUpperCase().replace(/\s+/g, '');
+        if (x && !cuad) cuad = x.cuad;
+    }
+    var boton = $('dz-ln-agregar');
+    boton.disabled = true; $('dz-ln-estado').textContent = 'Buscando la dirección en el mapa…';
+    var sitio = null;
+    try { sitio = await ubicarSitio(dir); } catch (e) { sitio = null; }
+    boton.disabled = false;
+    if (!$('dlg-lote-nuevo').open) return;   // se cerró mientras buscaba: no se agrega nada
+    leerForm();
+    d.filas.push({ mr: mr, lote: '', cuad: cuad, dir: dir, nuevo: true, ubic: sitio ? sitio.p : null, areaBase: 0, areaDescontar: 0, manual: false, dibujo: [], otras: [] });
+    medios.push({ fotos: [] });
+    $('dlg-lote-nuevo').close();
+    $('dz-buscar-estado').textContent = sitio ? '✓ Lote nuevo agregado: el mapa está en ' + dir + (sitio.aprox && sitio.aprox !== 'coordenadas' ? ' (' + sitio.aprox + ', confírmelo)' : '') + '. Dibuje la zona verde.'
+        : '✓ Lote nuevo agregado. No se encontró «' + dir + '» en el mapa: búsquelo a mano (acerque y mueva el mapa) y dibuje la zona verde.';
+    await abrirDibujo(d.filas.length - 1);
+    if (sitio && !$('dz-sector').value.trim()) {
+        var n = comunaDe(sitio.p[0], sitio.p[1], await cargarComunas());
+        if (n) $('dz-sector').value = textoSector(n);
+    }
+    rearmar(); pintarFilas();
+    $('dz-dibujo').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 // ---------- Imágenes del documento ----------
-function claveDibujo(f) { return JSON.stringify([f.dibujo || [], f.mr, f.lote, !!f.todo, f.todo ? f.areaBase : 0]); }
+function claveDibujo(f) { return JSON.stringify([f.dibujo || [], f.otras || [], f.mr, f.lote, !!f.todo, f.todo ? f.areaBase : 0, adi()]); }
 async function armarImagenes(i, forzar) {
     var f = d.filas[i], md = medios[i] = medios[i] || { fotos: [] };
     if (!forzar && md.clave === claveDibujo(f) && md.actual && md.descontar) return;
     var { armarImagen } = await import('./imagen.js');
     // Todo el lote: el área a descontar es el polígono entero del lote
-    var g = await geometria(f), dib = f.todo && !f.manual ? g : (f.dibujo || []).length >= 3 ? [f.dibujo] : [];
-    if (!g.length && !dib.length) throw new Error(f.mr + ' no tiene polígono ni dibujo para armar las imágenes (use «Usar otra»)');
+    var g = await geometria(f), dib = f.todo && !f.manual ? g : anillosDibujo(f), col = colores();
+    if (!g.length && !dib.length) throw new Error(nombreFila(f) + ' no tiene polígono ni dibujo para armar las imágenes (use «Usar otra»)');
     if (!(md.actual && md.actual.propia)) {
         md.actual = await armarImagen({ encuadrar: g.length ? g : dib, capas: [{ anillos: g, relleno: 'rgba(34,211,238,.42)', borde: '#06b6d4', grosor: 2.5 }] });
     }
@@ -268,8 +355,8 @@ async function armarImagenes(i, forzar) {
         if (!dib.length) md.descontar = null;
         else {
             var c = centroAnillos(dib);
-            md.descontar = await armarImagen({ encuadrar: dib, zMax: 20, capas: [{ anillos: g, borde: '#22d3ee', grosor: 2, punteado: true }, { anillos: dib, relleno: 'rgba(37,99,235,.42)', borde: '#1d4ed8', grosor: 3 }],
-                etiqueta: { texto: m2(areaFila(f)) + ' m²', en: c, sobre: dib === g ? [].concat.apply([], g) : f.dibujo } });
+            md.descontar = await armarImagen({ encuadrar: dib, zMax: 20, capas: [{ anillos: g, borde: '#22d3ee', grosor: 2, punteado: true }, { anillos: dib, relleno: col.img, borde: col.borde, grosor: 3 }],
+                etiqueta: { texto: m2(areaFila(f)) + ' m²', en: c, sobre: [].concat.apply([], dib) } });
         }
     }
     md.clave = claveDibujo(f);
@@ -550,38 +637,40 @@ function donde(r) {
     pintarHistorial();
 }
 function pasa(x) {
-    var t = $('dz-f-tipo').value, mes = $('dz-f-mes').value, est = $('dz-f-estado').value, q = $('dz-f-buscar').value.trim().toUpperCase();
+    var t = $('dz-f-tipo').value, mes = $('dz-f-mes').value, est = $('dz-f-estado').value, q = $('dz-f-buscar').value.trim().toUpperCase(), cl = $('dz-f-clase').value;
+    if (cl && (cl === 'adicion') !== esAdicion(x.tipo)) return false;
     if (t && x.tipo !== t) return false;
     if (mes && String(x.fecha || '').slice(0, 7) !== mes) return false;
     if (est && x.estado !== est) return false;
-    if (q && !x.filas.some(function (f) { return (f.mr + ' ' + f.lote).toUpperCase().indexOf(q) !== -1; })) return false;
+    if (q && !x.filas.some(function (f) { return ((f.mr || '') + ' ' + (f.lote || '') + ' ' + (f.nuevo ? 'NUEVO ' + (f.dir || '') : '')).toUpperCase().indexOf(q) !== -1; })) return false;
     return true;
 }
 function pintarHistorial() {
     var tSel = $('dz-f-tipo').value, mSel = $('dz-f-mes').value;
-    $('dz-f-tipo').innerHTML = '<option value="">Todos</option>' + TIPOS.map(function (t) { return '<option value="' + t.clave + '"' + (t.clave === tSel ? ' selected' : '') + '>' + esc(t.nombre) + '</option>'; }).join('');
+    $('dz-f-tipo').innerHTML = '<option value="">Todos</option>' + TIPOS_DESCUENTO.concat(TIPOS_ADICION).map(function (t) { return '<option value="' + t.clave + '"' + (t.clave === tSel ? ' selected' : '') + '>' + esc(t.nombre) + '</option>'; }).join('');
     var meses = Array.from(new Set(historial.map(function (x) { return String(x.fecha || '').slice(0, 7); }).filter(Boolean))).sort().reverse();
     $('dz-f-mes').innerHTML = '<option value="">Todos</option>' + meses.map(function (m) { return '<option' + (m === mSel ? ' selected' : '') + '>' + m + '</option>'; }).join('');
-    var ver = historial.filter(pasa), tot = ver.reduce(function (s, x) { return s + totales(x.filas).descontar; }, 0);
-    $('dz-cuenta').innerHTML = [[ver.length, plural(ver.length, 'descuento', 'descuentos').replace(/^\d+ /, '')], [ver.reduce(function (s, x) { return s + x.filas.length; }, 0), 'lotes'],
-        [m2(tot) + ' m²', 'descontados'], [ver.filter(function (x) { return x.estado === 'emitido'; }).length, 'emitidos'], [ver.filter(function (x) { return x.estado !== 'emitido'; }).length, 'borradores']]
+    var ver = historial.filter(pasa), suma = function (ad) { return ver.filter(function (x) { return esAdicion(x.tipo) === ad; }).reduce(function (s, x) { return s + totales(x.filas).descontar; }, 0); };
+    var nAd = ver.filter(function (x) { return esAdicion(x.tipo); }).length;
+    $('dz-cuenta').innerHTML = [[ver.length - nAd, plural(ver.length - nAd, 'descuento', 'descuentos').replace(/^\d+ /, '')], [nAd, nAd === 1 ? 'adición' : 'adiciones'], [ver.reduce(function (s, x) { return s + x.filas.length; }, 0), 'lotes'],
+        [m2(suma(false)) + ' m²', 'descontados'], [m2(suma(true)) + ' m²', 'adicionados'], [ver.filter(function (x) { return x.estado === 'emitido'; }).length, 'emitidos'], [ver.filter(function (x) { return x.estado !== 'emitido'; }).length, 'borradores']]
         .map(function (c) { return '<div class="dz-dato"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('');
     $('dz-ir-n').textContent = historial.length ? '(' + historial.length + ')' : '';
     $('dz-lista').innerHTML = ver.length ? ver.map(function (x) {
         var t = tipo(x.tipo);
         return '<article class="dz-item' + (d && d.id === x.id ? ' abierto' : '') + '"><div class="dz-item-cab"><b>' + t.icono + ' ' + esc(t.nombre) + ' · ' + esc(textoLotes(x.filas) || 'sin lotes') + '</b>' +
             '<span class="dz-estado ' + (x.estado === 'emitido' ? 'ok' : '') + '">' + (x.estado === 'emitido' ? 'Emitido' : 'Borrador') + '</span></div>' +
-            '<div class="sub">' + esc(aTexto(x.fecha) || 'sin fecha') + ' · ' + m2(totales(x.filas).descontar) + ' m² a descontar' + (x.sector ? ' · ' + esc(x.sector) : '') + (contarFotos(x.filas) ? ' · 📷 ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + (x.pendiente ? ' · solo en este equipo' : '') + '</div>' +
+            '<div class="sub">' + esc(aTexto(x.fecha) || 'sin fecha') + ' · ' + m2(totales(x.filas).descontar) + ' m² ' + (esAdicion(x.tipo) ? 'a adicionar' : 'a descontar') + (x.sector ? ' · ' + esc(x.sector) : '') + (contarFotos(x.filas) ? ' · 📷 ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + (x.pendiente ? ' · solo en este equipo' : '') + '</div>' +
             '<div class="dz-fila"><button type="button" class="secundario pequeno" data-ver="' + esc(x.id) + '">👁 Ver</button>' +
             '<button type="button" class="secundario pequeno" data-abrir="' + esc(x.id) + '">✏️ Abrir y editar</button>' +
             '<button type="button" class="secundario pequeno" data-duplicar="' + esc(x.id) + '">⧉ Duplicar</button>' +
             '<button type="button" class="secundario pequeno" data-borrar="' + esc(x.id) + '">✕ Borrar</button></div></article>';
-    }).join('') : '<p class="sub">' + (historial.length ? 'Ningún descuento con esos filtros.' : 'Aún no hay descuentos guardados.') + '</p>';
+    }).join('') : '<p class="sub">' + (historial.length ? 'Nada con esos filtros.' : 'Aún no hay descuentos ni adiciones guardados.') + '</p>';
 }
 async function abrirHistorial(id) {
     var x = historial.filter(function (h) { return h.id === id; })[0];
     if (!x) return;
-    if (d && d.filas.length && !(await confirmar('Abrir el descuento', 'Se cierra el que está en el formulario (su borrador se reemplaza; lo guardado en el historial sigue ahí, con sus fotos).', 'Abrir'))) return;
+    if (d && d.filas.length && !(await confirmar(esAdicion(x.tipo) ? 'Abrir la adición' : 'Abrir el descuento', 'Se cierra el que está en el formulario (su borrador se reemplaza; lo guardado en el historial sigue ahí, con sus fotos).', 'Abrir'))) return;
     d = JSON.parse(JSON.stringify(x));
     delete d.pendiente;
     d.filas.forEach(function (f) { if (!LOTES[f.mr]) return; f.dir = f.dir || LOTES[f.mr].d || ''; });
@@ -592,7 +681,7 @@ async function abrirHistorial(id) {
     if (d.filas.length) await abrirDibujo(0); else $('dz-dibujo').hidden = true;
     $('dz-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
     var nF = contarFotos(d.filas);
-    toast('Descuento abierto' + (nF ? ': trayendo ' + plural(nF, 'foto', 'fotos') + '.' : '. Las imágenes del mapa se vuelven a armar al generar el PDF.'));
+    toast((esAdicion(x.tipo) ? 'Adición abierta' : 'Descuento abierto') + (nF ? ': trayendo ' + plural(nF, 'foto', 'fotos') + '.' : '. Las imágenes del mapa se vuelven a armar al generar el PDF.'));
     cargarFotosGuardadas();
 }
 // 👁 Ver un descuento guardado sin tocar el formulario: lotes, áreas, cómo se midió, textos y fotos.
@@ -601,16 +690,16 @@ var vezVer = 0, verId = '';
 async function verHistorial(id) {
     var x = historial.filter(function (h) { return h.id === id; })[0];
     if (!x) return;
-    var vez = ++vezVer, t = tipo(x.tipo), tot = totales(x.filas), nF = contarFotos(x.filas);
+    var vez = ++vezVer, t = tipo(x.tipo), ad = esAdicion(x.tipo), tot = totales(x.filas, ad), nF = contarFotos(x.filas);
     verId = id;
     $('dz-ver-tit').textContent = t.icono + ' ' + t.nombre + ' · ' + (textoLotes(x.filas) || 'sin lotes');
     $('dz-ver-sub').textContent = (aTexto(x.fecha) || 'sin fecha') + ' · ' + (x.estado === 'emitido' ? 'Emitido' : 'Borrador') + (x.sector ? ' · ' + x.sector : '') +
-        ' · ' + m2(tot.descontar) + ' m² a descontar' + (x.actualizado ? ' · guardado el ' + new Date(x.actualizado).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
-    var como = function (f) { return f.manual ? 'escrita a mano' : f.todo ? 'todo el lote' : (f.dibujo || []).length >= 3 ? 'dibujo en el mapa' : 'sin medir'; };
+        ' · ' + m2(tot.descontar) + ' m² ' + (ad ? 'a adicionar' : 'a descontar') + (x.actualizado ? ' · guardado el ' + new Date(x.actualizado).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
+    var como = function (f) { var n = anillosDibujo(f).length; return f.manual ? 'escrita a mano' : f.todo ? 'todo el lote' : n > 1 ? 'dibujo en el mapa (' + n + ' partes)' : n ? 'dibujo en el mapa' : 'sin medir'; };
     $('dz-ver-cuerpo').innerHTML = (x.textos && x.textos.titulo ? '<p class="dz-ver-titulo">' + esc(x.textos.titulo) + '</p>' : '') +
         x.filas.map(function (f, i) {
-            return '<section class="dz-ver-lote"><h3>' + esc(f.mr + (f.lote ? ' - ' + f.lote : '')) + (f.cuad ? ' <span class="sub">· cuadrilla ' + esc(f.cuad) + '</span>' : '') + '</h3>' +
-                '<div class="dz-cuenta">' + [[m2(f.areaBase || 0) + ' m²', 'área base'], [m2(areaFila(f)) + ' m²', 'a descontar'], [m2(areaActualizada(f)) + ' m²', 'quedan'], [como(f), 'cómo se midió']]
+            return '<section class="dz-ver-lote"><h3>' + esc(nombreFila(f)) + (f.cuad ? ' <span class="sub">· cuadrilla ' + esc(f.cuad) + '</span>' : '') + '</h3>' +
+                '<div class="dz-cuenta">' + [[m2(f.areaBase || 0) + ' m²', 'área base'], [m2(areaFila(f)) + ' m²', ad ? 'a adicionar' : 'a descontar'], [m2(areaActualizada(f, ad)) + ' m²', ad ? 'queda en' : 'quedan'], [como(f), 'cómo se midió']]
                     .map(function (c) { return '<div class="dz-dato"><b>' + esc(c[0]) + '</b><span>' + c[1] + '</span></div>'; }).join('') + '</div>' +
                 ((f.fotos || []).length ? '<div class="dz-ver-fotos" data-ver-fila="' + i + '">' + f.fotos.map(function (p, k) {
                     return '<figure><div class="dz-foto-espera" data-ver-ruta="' + esc(p.ruta) + '">Trayendo…</div>' + (p.pie ? '<figcaption>' + esc(p.pie) + '</figcaption>' : '') + '</figure>';
@@ -639,7 +728,7 @@ async function verHistorial(id) {
 async function duplicar(id) {
     var x = historial.filter(function (h) { return h.id === id; })[0];
     if (!x) return;
-    if (d && d.filas.length && !(await confirmar('Duplicar el descuento', 'Se cierra el que está en el formulario (lo guardado en el historial sigue ahí) y se abre una copia de este, sin las fotos.', 'Duplicar'))) return;
+    if (d && d.filas.length && !(await confirmar(esAdicion(x.tipo) ? 'Duplicar la adición' : 'Duplicar el descuento', 'Se cierra el que está en el formulario (lo guardado en el historial sigue ahí) y se abre una copia de este, sin las fotos.', 'Duplicar'))) return;
     if ($('dlg-ver').open) $('dlg-ver').close();
     var c = JSON.parse(JSON.stringify(x));
     ['creado', 'actualizado', 'usuario', 'pendiente'].forEach(function (k) { delete c[k]; });
@@ -649,31 +738,31 @@ async function duplicar(id) {
     activa = -1; vezFotos++;
     guardar(BORRADOR, d);
     pintarTodo(); pintarHistorial();
-    $('dz-titulo-form').textContent = '💸 Copia de ' + tipo(d.tipo).nombre + ' (sin guardar)';
+    $('dz-titulo-form').textContent = (adi() ? '➕' : '💸') + ' Copia de ' + tipo(d.tipo).nombre + ' (sin guardar)';
     if (d.filas.length) await abrirDibujo(0); else $('dz-dibujo').hidden = true;
     $('dz-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
     toast('Copia lista, sin fotos: cambie el lote o lo que haga falta, agregue las fotos y toque «Guardar en el historial».');
 }
 async function excelHistorial() {
     var ver = historial.filter(pasa);
-    if (!ver.length) return toast('No hay descuentos para exportar con esos filtros.');
+    if (!ver.length) return toast('No hay descuentos ni adiciones para exportar con esos filtros.');
     var { default: ExcelJS } = await import('exceljs');
-    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Descuentos');
-    var cab = ['FECHA', 'TIPO', 'MICRORRUTA', 'LOTE', 'CUADRILLA', 'ÁREA BASE m²', 'ÁREA A DESCONTAR m²', 'ÁREA ACTUALIZADA m²', 'SECTOR', 'ESTADO', 'CÓMO SE MIDIÓ'];
+    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Descuentos y adiciones');
+    var cab = ['FECHA', 'TIPO', 'MICRORRUTA', 'LOTE', 'CUADRILLA', 'ÁREA BASE m²', 'ÁREA A DESCONTAR O ADICIONAR m²', 'ÁREA ACTUALIZADA m²', 'SECTOR', 'ESTADO', 'CÓMO SE MIDIÓ', 'CLASE'];
     ws.addRow(cab);
     filasHistorial(ver).forEach(function (r) { ws.addRow(r); });
     ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
-    ws.columns.forEach(function (c, i) { c.width = [12, 18, 13, 8, 10, 13, 15, 15, 36, 10, 14][i]; });
+    ws.columns.forEach(function (c, i) { c.width = [12, 18, 13, 8, 10, 13, 18, 15, 36, 10, 14, 11][i]; });
     ws.views = [{ state: 'frozen', ySplit: 1 }];
     var blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Descuentos_' + hoy() + '.xlsx';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Descuentos_y_adiciones_' + hoy() + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
-    toast('Excel descargado: una fila por lote descontado.');
+    toast('Excel descargado: una fila por lote (columna CLASE: descuento o adición).');
 }
 
 async function empezarOtro() {
-    if (d.filas.length && !(await confirmar('Empezar otro descuento', 'Se borra el formulario (si no lo guardó en el historial, se pierde) y las fotos.', 'Empezar otro'))) return;
+    if (d.filas.length && !(await confirmar('Empezar otro', 'Se borra el formulario (si no lo guardó en el historial, se pierde) y las fotos.', 'Empezar otro'))) return;
     d = vacio(); medios = []; activa = -1; vezFotos++;
     quitar(BORRADOR);
     $('dz-dibujo').hidden = true; $('dz-buscar-estado').textContent = ''; $('dz-guardado').textContent = '';
@@ -698,8 +787,13 @@ async function arrancar() {
     $('dz-tipos').onclick = function (ev) {
         var t = ev.target.closest('[data-tipo]');
         if (!t || t.dataset.tipo === d.tipo) return;
-        leerForm(); d.tipo = t.dataset.tipo;
-        pintarTipos(); pintarCampos(); rearmar();
+        leerForm();
+        var cambiaClase = esAdicion(t.dataset.tipo) !== esAdicion(d.tipo);
+        d.tipo = t.dataset.tipo;
+        // En una adición no existe «todo el lote»: se vuelve al dibujo
+        if (adi()) d.filas.forEach(function (f) { f.todo = false; });
+        pintarTodo(); rearmar();
+        if (cambiaClase) { medios.forEach(function (md) { md.clave = ''; }); if (activa >= 0) abrirDibujo(activa); }
     };
     $('dz-agregar').onclick = agregar;
     $('dz-buscar').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregar(); } });
@@ -718,16 +812,46 @@ async function arrancar() {
         var t = ev.target, f;
         if (t.dataset.base != null) { f = d.filas[+t.dataset.base]; f.areaBase = Math.max(0, Math.round(+t.value || 0)); }
         if (t.dataset.desc != null) { f = d.filas[+t.dataset.desc]; if (f.manual) f.areaDescontar = Math.max(0, Math.round(+t.value || 0)); }
-        if (t.dataset.manual != null) { f = d.filas[+t.dataset.manual]; f.manual = t.checked; if (f.manual && !f.areaDescontar) f.areaDescontar = f.todo ? Math.round(Number(f.areaBase) || 0) : Math.round(areaM2(f.dibujo)); }
+        if (t.dataset.manual != null) { f = d.filas[+t.dataset.manual]; f.manual = t.checked; if (f.manual && !f.areaDescontar) f.areaDescontar = f.todo ? Math.round(Number(f.areaBase) || 0) : Math.round(areaAnillos(anillosDibujo(f))); }
+        if (t.dataset.dir != null) { f = d.filas[+t.dataset.dir]; f.dir = t.value.trim(); rearmar(); }
         cambio(); pintarFilas(); if (activa >= 0) mostrarArea();
     });
-    $('dz-deshacer').onclick = function () { var f = d.filas[activa]; if (f && f.dibujo && f.dibujo.length) { f.dibujo.pop(); cambio(); pintarDibujo(); pintarFilas(); } };
+    $('dz-deshacer').onclick = function () {
+        var f = d.filas[activa];
+        if (!f) return;
+        // Sin puntos en la parte de ahora: se vuelve a abrir la última parte terminada para seguir quitando
+        if (!(f.dibujo || []).length && (f.otras || []).length) { f.dibujo = f.otras[f.otras.length - 1]; f.otras = f.otras.slice(0, -1); }
+        if (f.dibujo && f.dibujo.length) { f.dibujo.pop(); cambio(); pintarDibujo(); pintarFilas(); }
+    };
+    // ＋ Otra parte: la de ahora queda terminada y se empieza otra (p. ej. dos zonas verdes separadas del mismo lote)
+    $('dz-otra-parte').onclick = function () {
+        var f = d.filas[activa];
+        if (!f || (f.dibujo || []).length < 3) return toast('Termine primero esta parte: mínimo 3 puntos.');
+        f.otras = (f.otras || []).concat([f.dibujo]); f.dibujo = [];
+        cambio(); pintarDibujo(); pintarFilas();
+        toast('Parte ' + f.otras.length + ' terminada. Toque el mapa para dibujar la siguiente.');
+    };
+    $('dz-quitar-parte').onclick = async function () {
+        var f = d.filas[activa];
+        if (!f || !(f.otras || []).length) return;
+        var r = f.otras[f.otras.length - 1];
+        if (!(await confirmar('Quitar la última parte', 'Se quita la parte ' + f.otras.length + ' (' + m2(areaM2(r)) + ' m²) de ' + nombreFila(f) + '.', 'Quitar'))) return;
+        f.otras = f.otras.slice(0, -1); cambio(); pintarDibujo(); pintarFilas();
+    };
     $('dz-borrar-dibujo').onclick = async function () {
         var f = d.filas[activa];
-        if (!f || !(f.dibujo || []).length) return;
-        if (!(await confirmar('Borrar el dibujo', 'Se quitan los ' + f.dibujo.length + ' puntos del área a descontar de ' + f.mr + '.', 'Borrar'))) return;
-        f.dibujo = []; cambio(); pintarDibujo(); pintarFilas();
+        if (!f || !((f.dibujo || []).length || (f.otras || []).length)) return;
+        var nP = (f.otras || []).length + ((f.dibujo || []).length ? 1 : 0);
+        if (!(await confirmar('Borrar el dibujo', 'Se quita' + (nP > 1 ? 'n las ' + nP + ' partes' : ' lo dibujado') + ' del área ' + que() + ' de ' + nombreFila(f) + '.', 'Borrar'))) return;
+        f.dibujo = []; f.otras = []; cambio(); pintarDibujo(); pintarFilas();
     };
+    // ＋ Lote nuevo (solo en una adición): zona verde que no es de ningún lote
+    $('dz-agregar-nuevo').onclick = abrirLoteNuevo;
+    $('dz-ln-cerrar').onclick = function () { $('dlg-lote-nuevo').close(); };
+    $('dz-ln-agregar').onclick = agregarLoteNuevo;
+    $('dz-ln-dir').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregarLoteNuevo(); } });
+    $('dlg-lote-nuevo').addEventListener('click', function (ev) { if (ev.target === this) this.close(); });
+    $('dlg-lote-nuevo').addEventListener('close', function () { ['dz-ln-dir', 'dz-ln-mr', 'dz-ln-cuad'].forEach(function (id) { $(id).value = ''; }); $('dz-ln-estado').textContent = ''; $('dz-ln-agregar').disabled = false; });
     // ▣ Todo el lote (p. ej. cerrado): se descuenta el área base completa y la imagen marca el polígono entero; sin dibujar.
     // Tocarlo otra vez (o tocar el mapa) vuelve a dibujar solo una parte
     $('dz-todo').onclick = async function () {
@@ -813,16 +937,16 @@ async function arrancar() {
         if (du) duplicar(du.dataset.duplicar);
         if (bo) {
             var x = historial.filter(function (h) { return h.id === bo.dataset.borrar; })[0];
-            if (!x || !(await confirmar('Borrar el descuento', tipo(x.tipo).nombre + ' · ' + textoLotes(x.filas) + ' (' + m2(totales(x.filas).descontar) + ' m²). Deja de contar en los totales' + (contarFotos(x.filas) ? ' y se borran sus ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + '.', 'Borrar'))) return;
+            if (!x || !(await confirmar(esAdicion(x.tipo) ? 'Borrar la adición' : 'Borrar el descuento', tipo(x.tipo).nombre + ' · ' + textoLotes(x.filas) + ' (' + m2(totales(x.filas).descontar) + ' m²). Deja de contar en los totales' + (contarFotos(x.filas) ? ' y se borran sus ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + '.', 'Borrar'))) return;
             try {
                 donde(await guardado.borrar(x.id));
                 var rutas = rutasDe(x.filas);
                 if (rutas.length && fotosBase) await fotosBase.borrar(rutas).catch(function () { /* quedan sueltas en el almacenamiento */ });
-                toast('Descuento borrado.');
+                toast(esAdicion(x.tipo) ? 'Adición borrada.' : 'Descuento borrado.');
             } catch (e) { toast(e.message); }
         }
     });
-    ['dz-f-tipo', 'dz-f-mes', 'dz-f-estado'].forEach(function (id) { $(id).onchange = pintarHistorial; });
+    ['dz-f-clase', 'dz-f-tipo', 'dz-f-mes', 'dz-f-estado'].forEach(function (id) { $(id).onchange = pintarHistorial; });
     $('dz-f-buscar').oninput = pintarHistorial;
     $('dz-excel').onclick = excelHistorial;
     $('dz-ir-historial').onclick = function () { $('dz-historial').scrollIntoView({ block: 'start', behavior: 'smooth' }); };

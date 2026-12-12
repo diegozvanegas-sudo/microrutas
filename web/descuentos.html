@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#167a55">
     <link rel="icon" type="image/png" href="icons/icono-192.png">
     <link rel="apple-touch-icon" href="icons/icono-192.png">
-    <title>Descuentos de área</title>
+    <title>Descuentos y adiciones de área</title>
     <link rel="stylesheet" href="css/leaflet.css">
 </head>
 <body>
 <header>
     <div class="marca">
-        <span class="logo" aria-hidden="true">💸</span>
-        <div class="nombre"><h1>Descuentos de área</h1><div class="lema">Zonas verdes · el área que no se puede intervenir, dibujada en el mapa y en el documento de descuento</div></div>
+        <span class="logo" aria-hidden="true">📐</span>
+        <div class="nombre"><h1>Descuentos y adiciones</h1><div class="lema">Zonas verdes · el área que se resta (no se puede intervenir) o se suma (zona verde que falta), dibujada en el mapa y en su documento</div></div>
     </div>
     <!-- Un desplegable por servicio: Zonas verdes, General (sirve a todos) y LV y RyT. El mapa completo está en "Más" -->
     <nav class="nav-app" aria-label="Secciones">
@@ -27,7 +27,7 @@
                 <a href="subsanaciones.html#auditar" title="Subir el ZIP de fotos de una cuadrilla y que el motor del PC haga la auditoría">🔍 Auditar ZIP</a>
                 <a href="cruce.html" title="Lo programado por quincena y día contra lo que las cuadrillas reportaron hecho: dónde va cada una">📊 Cruce programado / realizado</a>
                 <a href="optimizar.html" title="La programación del mes contra una armada por sectores: lotes cercanos el mismo día y quincenales a 14 días">🛣️ Programación por cercanía</a>
-                <a href="descuentos.html" aria-current="page" title="Documento de descuento de área (cerramiento, predio privado, obra…) con el área dibujada en el mapa">💸 Descuentos</a>
+                <a href="descuentos.html" aria-current="page" title="Documento de descuento o adición de área (cerramiento, predio privado, zona verde nueva…) con el área dibujada en el mapa">📐 Descuentos y adiciones</a>
                 <a href="contrato.html?doc=GUIA-CAMPO" id="nav-guia" hidden title="Qué revisar en campo del corte de césped, con ejemplos y lo que dice el contrato">🧭 Guía de campo</a>
                 <a href="requerimiento.html" id="nav-req" hidden title="Requerimientos de interventoría al contratista, en PDF para enviar por correo">📨 Requerimientos</a>
                 <a href="espartillos.html" title="Los espartillos por zona y comuna, con lo programado y ejecutado en el mes">🌾 Espartillos</a>
@@ -74,23 +74,24 @@
             <h2 id="dz-titulo-form">💸 Nuevo descuento</h2>
             <div class="dz-fila">
                 <span class="sub" id="dz-guardado" role="status"></span>
-                <button type="button" class="secundario" id="dz-ir-historial" title="Ver, abrir, duplicar o borrar los descuentos guardados">📚 Descuentos hechos <span id="dz-ir-n"></span></button>
+                <button type="button" class="secundario" id="dz-ir-historial" title="Ver, abrir, duplicar o borrar los descuentos y adiciones guardados">📚 Hechos <span id="dz-ir-n"></span></button>
                 <button type="button" class="secundario" id="dz-nuevo">＋ Empezar otro</button>
             </div>
         </div>
-        <p class="sub">El documento de descuento cuando una parte de un lote no se puede intervenir. Elija el tipo, agregue el lote, dibuje en el mapa el área que se descuenta
-            (la app calcula los m² y arma las imágenes), revise el texto, agregue las fotos y genere el PDF. Mientras trabaja, lo escrito queda como borrador en este equipo; con «💾 Guardar en el historial» se guarda todo, fotos incluidas, y se puede volver a abrir en el computador o en el celular.</p>
+        <p class="sub">El documento de <b>descuento</b> cuando una parte de un lote no se puede intervenir, o de <b>adición</b> cuando hay zona verde que no está en la base (en un lote o como lote nuevo).
+            Elija el tipo, agregue el lote, dibuje en el mapa el área (en una o varias partes; la app calcula los m² y arma las imágenes), revise el texto, agregue las fotos y genere el PDF. Mientras trabaja, lo escrito queda como borrador en este equipo; con «💾 Guardar en el historial» se guarda todo, fotos incluidas, y se puede volver a abrir en el computador o en el celular.</p>
 
         <div class="dz-paso">
-            <h3><span class="dz-num">1</span> Tipo de descuento</h3>
-            <div class="dz-tipos" id="dz-tipos" role="radiogroup" aria-label="Tipo de descuento"></div>
+            <h3><span class="dz-num">1</span> Descuento o adición, y su tipo</h3>
+            <div class="dz-tipos" id="dz-tipos" role="radiogroup" aria-label="Tipo de descuento o de adición"></div>
         </div>
 
         <div class="dz-paso">
-            <h3><span class="dz-num">2</span> Lotes y área a descontar</h3>
+            <h3><span class="dz-num">2</span> <span id="dz-paso2-tit">Lotes y área a descontar</span></h3>
             <div class="dz-fila">
                 <input id="dz-buscar" class="dz-entrada" spellcheck="false" autocomplete="off" aria-label="Microrruta o lote" placeholder="Microrruta o lote: Z6CC0153, 1027 o «Z6CC0153 1027»">
                 <button type="button" class="primario" id="dz-agregar">＋ Agregar lote</button>
+                <button type="button" class="secundario" id="dz-agregar-nuevo" hidden title="Zona verde que no pertenece a ningún lote: se ubica por su dirección">🌱 ＋ Lote nuevo</button>
             </div>
             <div id="dz-buscar-estado" class="dz-linea" role="status"></div>
             <div id="dz-filas" class="dz-filas"></div>
@@ -102,13 +103,15 @@
                 <p class="sub" id="dz-dibujo-ayuda">Toque el mapa para marcar las esquinas del área a descontar (mínimo 3). Arrastre un punto para corregirlo. En el celular, acerque el mapa con dos dedos antes de marcar. Si se descuenta el lote completo (p. ej. cerrado), toque «▣ Todo el lote» y no tiene que dibujar.</p>
                 <div class="dz-fila dz-herr">
                     <button type="button" class="primario" id="dz-todo" title="Lote cerrado o sin ejecutar completo: se descuenta toda el área base, sin dibujar">▣ Todo el lote (cerrado)</button>
+                    <button type="button" class="secundario" id="dz-otra-parte" title="Termina esta parte y empieza otra (p. ej. dos zonas verdes separadas)">＋ Otra parte</button>
+                    <button type="button" class="secundario" id="dz-quitar-parte" hidden>✕ Quitar la última parte</button>
                     <button type="button" class="secundario" id="dz-deshacer">↶ Quitar el último punto</button>
                     <button type="button" class="secundario" id="dz-borrar-dibujo">🗑 Borrar el dibujo</button>
                     <button type="button" class="secundario" id="dz-centrar">⌖ Ver el lote</button>
                     <label class="dz-check"><input type="checkbox" id="dz-calles" checked> Nombres de calles</label>
                 </div>
-                <div id="dz-mapa" class="dz-mapa" role="region" aria-label="Mapa para dibujar el área a descontar"></div>
-                <p class="sub">Celeste: el lote en la base de datos · azul: el área a descontar. Las medidas son del dibujo en la foto satelital (pueden variar unos m² con la del Google Earth).</p>
+                <div id="dz-mapa" class="dz-mapa" role="region" aria-label="Mapa para dibujar el área"></div>
+                <p class="sub" id="dz-dibujo-nota">Celeste: el lote en la base de datos · azul: el área a descontar. Las medidas son del dibujo en la foto satelital (pueden variar unos m² con la del Google Earth).</p>
             </div>
         </div>
 
@@ -134,7 +137,7 @@
 
         <div class="dz-paso">
             <h3><span class="dz-num">4</span> Imágenes y registro fotográfico</h3>
-            <p class="sub">Las imágenes del «Área actual» y del «Área para descontar» se arman solas con la foto satelital y el dibujo. Si prefiere otra (un recorte del Google Earth),
+            <p class="sub">Las imágenes del «Área actual» y del «Área para descontar» (o «para adicionar») se arman solas con la foto satelital y el dibujo. Si prefiere otra (un recorte del Google Earth),
                 cámbiela con «Usar otra» (o toque «Usar otra» y pegue con Ctrl+V). <b>Fotos de campo:</b> todas las que quiera, a cada lote: elíjalas, arrástrelas sobre el recuadro del lote
                 o péguelas con Ctrl+V (van al lote que esté dibujando). No se guardan: si cierra la página hay que volver a ponerlas.</p>
             <div id="dz-medios" class="dz-medios"></div>
@@ -170,12 +173,13 @@
 
     <section class="panel dz-panel" id="dz-historial" hidden>
         <div class="dz-cab">
-            <h2>📚 Descuentos hechos</h2>
+            <h2>📚 Descuentos y adiciones hechos</h2>
             <button type="button" class="secundario" id="dz-excel">⬇️ Excel del historial</button>
         </div>
         <div id="dz-donde" class="sub" role="status"></div>
         <div id="dz-cuenta" class="dz-cuenta"></div>
         <div class="dz-fila">
+            <label>Clase <select id="dz-f-clase"><option value="">Todos</option><option value="descuento">💸 Descuentos</option><option value="adicion">➕ Adiciones</option></select></label>
             <label>Tipo <select id="dz-f-tipo"></select></label>
             <label>Mes <select id="dz-f-mes"></select></label>
             <label>Estado <select id="dz-f-estado"><option value="">Todos</option><option value="borrador">Borradores</option><option value="emitido">Emitidos</option></select></label>
@@ -183,7 +187,7 @@
         </div>
         <div id="dz-lista" class="dz-lista"></div>
     </section>
-    <p class="nota-privada">El membrete queda solo en este equipo. Los descuentos guardados, con sus fotos, se ven en el historial del equipo de interventoría (almacenamiento privado, solo con sesión).</p>
+    <p class="nota-privada">El membrete queda solo en este equipo. Los descuentos y adiciones guardados, con sus fotos, se ven en el historial del equipo de interventoría (almacenamiento privado, solo con sesión).</p>
 </main>
 <div class="toast" id="toast"></div>
 <!-- Vista previa: el PDF tal como sale, antes de descargarlo. Al cerrar se borra (no se guarda nada) -->
@@ -216,6 +220,24 @@
         </div>
     </div>
 </dialog>
+<!-- 🌱 Lote nuevo (adición): zona verde que no es de ningún lote. Abre vacía y se limpia al cerrar -->
+<dialog id="dlg-lote-nuevo" class="dz-dlg-ln" aria-labelledby="dz-ln-tit">
+    <div class="cuerpo">
+        <h2 id="dz-ln-tit">🌱 Lote nuevo</h2>
+        <p class="sub">Zona verde pública que no pertenece a ningún lote. Escriba la dirección (o pegue las coordenadas): el mapa va hasta ahí para dibujarla.
+            La microrruta y la cuadrilla son opcionales (la más cercana, si se sabe).</p>
+        <div class="dz-ln-campos">
+            <label>DIRECCIÓN <input id="dz-ln-dir" class="dz-entrada" autocomplete="off" placeholder="Calle 80 entre Carrera 51 y Carrera 50D"></label>
+            <label>MICRORRUTA (opcional) <input id="dz-ln-mr" class="dz-entrada" autocomplete="off" spellcheck="false" placeholder="Z4CC0120 o un lote cercano"></label>
+            <label>CUADRILLA (opcional) <input id="dz-ln-cuad" class="dz-entrada" inputmode="numeric" autocomplete="off" placeholder="4"></label>
+        </div>
+        <p class="sub" id="dz-ln-estado" role="status"></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="dz-ln-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="dz-ln-agregar">＋ Agregar y dibujar</button>
+        </div>
+    </div>
+</dialog>
 <dialog id="dlg-confirmar">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
@@ -228,6 +250,7 @@
 </dialog>
 <script src="js/leaflet.js"></script>
 <script src="data/direcciones_lotes.js"></script>
+<script src="js/direcciones.js"></script>
 <script type="module" src="/src/descuentos/main.js"></script>
 </body>
 </html>

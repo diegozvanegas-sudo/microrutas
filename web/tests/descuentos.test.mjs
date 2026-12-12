@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
-import { TIPOS, tipo, rellenar, faltantes } from '../src/descuentos/tipos.js';
+import { TIPOS, tipo, rellenar, faltantes, esAdicion, TIPOS_DESCUENTO, TIPOS_ADICION } from '../src/descuentos/tipos.js';
 import { areaM2, areaFila, areaActualizada, m2, textoLotes, buscarLote, textoSector, comunaDe, textosDeTipo, revisar, totales,
-    nombreArchivo, pieFotos, filasHistorial, aFila, deFila, nuevoId } from '../src/descuentos/descuentos.js';
+    nombreArchivo, pieFotos, filasHistorial, aFila, deFila, nuevoId, anillosDibujo, nombreFila, coordsDeTexto } from '../src/descuentos/descuentos.js';
 import { aPixel, recuadro, encuadre, cuadros, urlCuadro, posEtiqueta } from '../src/descuentos/imagen.js';
 import { crearGuardado } from '../src/descuentos/guardado.js';
 import { armarPdfDescuento } from '../src/descuentos/pdf.js';
@@ -96,7 +96,7 @@ test('descuentos: totales, nombre del PDF, pie de fotos e historial para Excel',
     assert.equal(pieFotos(d.filas[0]), 'Registro fotográfico de la microrruta Z6CC0153 - 1027');
     var h = filasHistorial([d]);
     assert.equal(h.length, 2);
-    assert.deepEqual(h[0], ['13/11/2026', 'Cerramiento', 'Z6CC0153', 1027, '11', 3072, 176, 2896, 'el corregimiento San Antonio de Prado', 'Borrador', 'Dibujo en el mapa']);
+    assert.deepEqual(h[0], ['13/11/2026', 'Cerramiento', 'Z6CC0153', 1027, '11', 3072, 176, 2896, 'el corregimiento San Antonio de Prado', 'Borrador', 'Dibujo en el mapa', 'Descuento']);
     assert.equal(h[1][10], 'A mano');
     // Ida y vuelta por la base: se guarda el área calculada y el dibujo
     var r = deFila(aFila(d));
@@ -230,3 +230,92 @@ test('descuentos: «todo el lote» se guarda en la base y vuelve', () => {
     assert.equal(r.filas[0].areaDescontar, 3072);
     assert.equal(deFila(r).filas[0].todo, true);
 });
+
+// ---------- ➕ Adiciones (el área se suma) y dibujo en varias partes ----------
+// Caso: dos zonas verdes de la Calle 80 entre Carrera 51 y 50D como lote nuevo (10×20 y 5×12 m = 200 + 60 m²)
+function docAdicion() {
+    var d = { id: 'a1', tipo: 'adicion_zona_nueva', fecha: '2026-12-12', sector: 'la comuna Castilla',
+        campos: { descripcion: 'dos franjas de zona verde', lugar: 'la Calle 80 entre la Carrera 51 y la Carrera 50D' }, textos: {},
+        filas: [{ mr: '', lote: '', cuad: '', dir: 'Calle 80 entre Carrera 51 y Carrera 50D', nuevo: true, areaBase: 0, manual: false, otras: [rect(10, 20)], dibujo: rect(5, 12) }], estado: 'borrador' };
+    d.textos = textosDeTipo(d.tipo, d);
+    return d;
+}
+
+test('adiciones: tipos separados por el prefijo adicion_ y sin chocar con los de descuento', () => {
+    assert.ok(esAdicion('adicion_zona_nueva') && esAdicion('adicion_ampliacion'));
+    assert.ok(!esAdicion('cerramiento') && !esAdicion('') && !esAdicion(null));
+    assert.equal(TIPOS_DESCUENTO.length + TIPOS_ADICION.length, TIPOS.length);
+    assert.ok(TIPOS_ADICION.every((t) => t.clase === 'adicion' && /^ADICIÓN DE ÁREA/.test(t.titulo)));
+    assert.equal(tipo('adicion_zona_nueva').nombre, 'Zona verde nueva');
+});
+
+test('adiciones: varias partes suman su área; un descuento viejo (sin otras) da lo mismo que antes', () => {
+    var f = docAdicion().filas[0];
+    assert.equal(anillosDibujo(f).length, 2);
+    assert.equal(areaFila(f), 260);
+    // La parte que se está dibujando con menos de 3 puntos no cuenta todavía
+    assert.equal(areaFila(Object.assign({}, f, { dibujo: rect(5, 12).slice(0, 2) })), 200);
+    // Adición: el lote queda en base + área; descuento: base − área
+    assert.equal(areaActualizada(Object.assign({}, f, { areaBase: 1000 }), true), 1260);
+    assert.equal(areaActualizada(Object.assign({}, f, { areaBase: 1000 })), 740);
+    var viejo = docEjemplo().filas[0];
+    assert.equal(areaFila(viejo), 176);
+    assert.equal(areaActualizada(viejo), 2896);
+    assert.equal(areaFila(Object.assign({}, viejo, { otras: [rect(10, 10)] })), 276, 'otra parte también suma en un descuento');
+});
+
+test('adiciones: lote nuevo en textos, revisión, nombre del archivo, historial y base', () => {
+    var d = docAdicion();
+    assert.equal(nombreFila(d.filas[0]), 'lote nuevo (Calle 80 entre Carrera 51 y Carrera 50D)');
+    assert.equal(nombreFila({ mr: 'Z4CC0120', nuevo: true }), 'Z4CC0120 - lote nuevo');
+    assert.equal(textoLotes(d.filas), 'lote nuevo (Calle 80 entre Carrera 51 y Carrera 50D)');
+    assert.match(d.textos.titulo, /^ADICIÓN DE ÁREA POR ZONA VERDE NUEVA MICRORRUTA lote nuevo/);
+    // Lote nuevo: no pide área base, sí la dirección; nada de «mayor que la base»
+    assert.deepEqual(revisar(d), []);
+    var sinDir = docAdicion(); sinDir.filas[0].dir = '';
+    assert.match(revisar(sinDir).join(' '), /la dirección del lote nuevo/);
+    var grande = docAdicion(); grande.filas[0].nuevo = false; grande.filas[0].mr = 'Z4CC0120'; grande.filas[0].lote = '77'; grande.filas[0].areaBase = 50;
+    assert.ok(!/mayor que su área base/.test(revisar(grande).join(' ')), 'en una adición el área puede superar la base');
+    var vacio = docAdicion(); vacio.filas[0].otras = []; vacio.filas[0].dibujo = [];
+    assert.match(revisar(vacio)[0], /el área a adicionar de lote nuevo/);
+    var enDescuento = docAdicion(); enDescuento.tipo = 'cerramiento';
+    assert.match(revisar(enDescuento).join(' '), /un lote nuevo solo va en una adición/);
+    assert.equal(nombreArchivo(d), 'Adición zona verde nueva lote nuevo 2026-12-12.pdf');
+    assert.equal(pieFotos(d.filas[0]), 'Registro fotográfico del lote nuevo (Calle 80 entre Carrera 51 y Carrera 50D)');
+    assert.deepEqual(totales(d.filas, true), { base: 0, descontar: 260, actualizada: 260 });
+    var h = filasHistorial([d, docEjemplo()]);
+    assert.deepEqual(h.map((r) => r[11]), ['Descuento', 'Adición']);
+    assert.deepEqual(h[1].slice(1, 8), ['Zona verde nueva', '', 'Nuevo', '', 0, 260, 260]);
+    // Ida y vuelta por la base: se conservan las partes, el lote nuevo, su dirección y su sitio
+    d.filas[0].ubic = [6.2756, -75.5654];
+    var r = deFila(aFila(d)).filas[0];
+    assert.equal(r.otras.length, 1);
+    assert.equal(r.dibujo.length, 4);
+    assert.ok(r.nuevo);
+    assert.equal(r.dir, 'Calle 80 entre Carrera 51 y Carrera 50D');
+    assert.deepEqual(r.ubic, [6.2756, -75.5654]);
+    assert.equal(r.areaDescontar, 260);
+    assert.equal(aFila(d).area_descontar, 260);
+});
+
+test('adiciones: coordenadas pegadas para ubicar el lote nuevo', () => {
+    assert.deepEqual(coordsDeTexto('6.2756, -75.5654'), [6.2756, -75.5654]);
+    assert.deepEqual(coordsDeTexto('6.2756 75.5654'), [6.2756, -75.5654]);
+    assert.equal(coordsDeTexto('Calle 80 entre Carrera 51 y 50D'), null);
+    assert.equal(coordsDeTexto('4.6097, -74.0817'), null, 'Bogotá no');
+});
+
+test('adiciones: PDF y Word dicen «adicionar» y el área final suma', async () => {
+    var d = docAdicion();
+    var bytes = await armarPdfDescuento(d, {});
+    var pdf = await PDFDocument.load(bytes);
+    assert.ok(pdf.getPageCount() >= 1);
+    var docx = await armarDocxDescuento(d, {});
+    var { default: JSZip } = await import('jszip');
+    var xml = await (await JSZip.loadAsync(docx)).file('word/document.xml').async('string');
+    assert.match(xml, /ÁREA A ADICIONAR/);
+    assert.match(xml, /Área para adicionar:/);
+    assert.ok(!/ÁREA A DESCONTAR/.test(xml));
+    assert.match(xml, />Nuevo</);
+});
+
