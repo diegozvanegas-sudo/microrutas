@@ -148,6 +148,9 @@ main.dos-columnas .volquetas { grid-column: 1 / -1; }
 .guia-check input { width: 20px; height: 20px; flex: none; }
 .guia-marca { width: 20px; text-align: center; flex: none; }
 .guia-ayuda { flex: 1 1 100%; padding-left: 28px; }
+.guia-alco { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 28px; }
+.guia-alco .sub { flex: 1 1 200px; }
+.guia-alco .pequeno { min-height: 36px; display: inline-flex; align-items: center; }
 .guia-ojo { font-size: 11px; font-weight: 700; color: var(--aviso); background: var(--aviso-bg); border-radius: 999px; padding: 1px 7px; }
 @media (max-width: 500px) { #guia-items { grid-template-columns: 1fr; } }
 

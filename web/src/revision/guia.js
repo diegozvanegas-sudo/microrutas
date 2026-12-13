@@ -10,8 +10,11 @@ var INSTRUMENTOS = mano('instrumentos', 'Instrumentos diligenciados al finalizar
 var RECUERDA = mano('recuerda', 'Evidencias registradas y novedades notificadas en los grupos');
 
 export var GUIA = {
-    am1: { nombre: 'AM-1 · Occidente', horario: '5:00 – 13:00', turno: 'Mañana', items: [
-        mano('despacho', '3 rutas R&T en despacho y despacho total del turno 1 validado'),
+    am1: { nombre: 'AM-1 · Occidente', region: 'Occidente', horario: '5:00 – 13:00', turno: 'Mañana', items: [
+        mano('alcoholemia', 'Pruebas de alcoholemia en despacho (5:00, en la planta): FUNTRAEV y FUDEA', 'Tomar registro fotográfico. Si hay un positivo: hacer el informe, y deben reemplazar a la persona para cumplir la ruta.'),
+        mano('alco_neg', 'Resultado de alcoholemia: todas negativas', 'Márquelo solo si no hubo ningún positivo.'),
+        { id: 'despachados', texto: 'Tripulaciones R&T en despacho', tipo: 'despacho', zona: '', meta: 3 },
+        mano('despacho', 'Despacho total del turno 1 validado'),
         lv(2, 5), lv(4, 5), lv(6, 5),
         mano('pn_tn', 'Punto Naranja Terminal del Norte (6:00 a 14:00): 2 operarios', 'Se entra por la paralela al parqueadero de la Terminal; la auto compactadora está junto al punto naranja.'),
         mano('p2p', 'Reporte en el grupo puerta a puerta'),
@@ -19,7 +22,7 @@ export var GUIA = {
         mano('notificar', 'R&T en vías principales notificadas al grupo'),
         VIAS, mano('eventos', 'Eventos especiales del día'), INSTRUMENTOS, RECUERDA
     ] },
-    am2: { nombre: 'AM-2 · Oriente', horario: '5:00 – 13:00', turno: 'Mañana', items: [
+    am2: { nombre: 'AM-2 · Oriente', region: 'Oriente', horario: '5:00 – 13:00', turno: 'Mañana', items: [
         lv(1, 5), lv(3, 5), lv(5, 5), ryt(1, 1, GPS), ryt(3, 1, GPS), ryt(5, 1, GPS),
         mano('notificar', 'R&T en vías principales notificadas al grupo'),
         mano('pn_flores', 'Punto Naranja Placita de Flórez (6:00 a 14:00)'),
@@ -87,6 +90,13 @@ export function lineasGuia(clave, marcas, lunesFestivo) {
         else out.otras.push((inf[0] ? 'Zona ' + inf[0] + ': ' : '') + inf[1]);
     });
     return out;
+}
+
+// Mensaje de inicio para el grupo cuando se hacen las pruebas de alcoholemia en despacho
+export function mensajeAlcoholemia(turno, negativas) {
+    return (turno === 'Noche' ? 'Buenas noches' : turno === 'Tarde' ? 'Buenas tardes' : 'Buenos días') +
+        ', la Interventoría del Área de Servicios de Aseo realizó verificación de pruebas de alcoholemia en despacho, ambas fundaciones las realizaron y ' +
+        (negativas ? 'no se encontraron novedades.' : 'se encontraron novedades, que se reportan en el grupo para su gestión.');
 }
 
 function claveRuta(r) { return String(r.ruta || '').trim().toUpperCase() + '|' + String(r.control || '').trim().toUpperCase(); }

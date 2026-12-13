@@ -13,8 +13,8 @@ import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
 import { descargar } from '../subsanaciones/zippdf.js';
 import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, conectar, desconectar, subirPdf, nombreCarpeta, ID_CLIENTE, carpetaPrincipal, fijarCarpetaPrincipal, ultimaCarpeta, PRINCIPAL } from '../drive.js';
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
-import { GUIA, avanceGuia, lineasGuia, revisionRepetida } from './guia.js';
-import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, textoReporte, textoActividades, textoDomingo, textoDetalle, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
+import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
+import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
 
 var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
@@ -392,7 +392,12 @@ function pintarGuia() {
                 (i.hecho ? '' : '<button type="button" class="secundario pequeno" data-guia-nueva="' + i.tipo + '" data-zona="' + i.zona + '">+ Registrar</button>')
             : '<label class="guia-check"><input type="checkbox" data-guia-marca="' + i.id + '"' + (i.hecho ? ' checked' : '') + '><span class="guia-txt">' + esc(i.texto) +
 '</span></label>';
-        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + '">' + cab + (i.ayuda ? '<div class="sub guia-ayuda">' + esc(i.ayuda) + '</div>' : '') + '</div>';
+        // Al marcar las pruebas de alcoholemia: el mensaje de inicio para el grupo, listo para copiar o mandar
+        var alco = i.id === 'alcoholemia' && i.hecho ? mensajeAlcoholemia(GUIA[c].turno, !!marcasGuia(c).alco_neg) : '';
+        var msg = alco ? '<div class="guia-alco"><span class="sub">📲 Mensaje para el grupo' + (marcasGuia(c).alco_neg ? '' : ' (marque «todas negativas» si no hubo positivos)') + '</span>' +
+            '<button type="button" class="secundario pequeno" data-alco-copiar>📋 Copiar</button>' +
+            '<a class="boton primario pequeno" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(alco) + '">WhatsApp</a></div>' : '';
+        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + '">' + cab + (i.ayuda ? '<div class="sub guia-ayuda">' + esc(i.ayuda) + '</div>' : '') + msg + '</div>';
     }).join('') + (GUIA[c].pendiente ? '<div class="guia-pendiente"><b>👀 Estar pendiente toda la noche</b>' + GUIA[c].pendiente.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>' : '');
 }
 // En la línea del celular: Hoy, Ayer, Mañana, o el día y el mes
@@ -459,10 +464,14 @@ function pintarReporte() {
     var titulo = tituloReporte(turnos);
     // Lo escrito a mano queda en este equipo, por día y turno
     // Domingos y festivos: el parcial por zona y el final por actividades, salvo que ese día se haya elegido otro
-    $('r-formato').value = leer('revision_formato_' + fecha, '') || (esFestivo(fecha) ? (reporteFinal ? (titulo === 'Noche' ? 'detalle' : 'actividades') : 'domingo') : leer('revision_formato', '') || 'actividades');
+    // El turno de la mañana (Occidente u Oriente) sale por zonas con despacho, parcial y final
+    var cG = esFestivo(fecha) ? claveGuia() : '', conRegion = cG && GUIA[cG].region && (!titulo || GUIA[cG].turno === titulo);
+    $('r-formato').value = leer('revision_formato_' + fecha, '') || (esFestivo(fecha) ? (conRegion ? 'zonas' : reporteFinal ? (titulo === 'Noche' ? 'detalle' : 'actividades') : 'domingo') : leer('revision_formato', '') || 'actividades');
     var formato = $('r-formato').value, porZona = formato === 'zona', extra = leer('revision_extra_' + fecha + '_' + titulo, {});
     $('r-extras').hidden = porZona;
-    $('r-campo-despacho').hidden = formato !== 'detalle';
+    $('r-campo-despacho').hidden = formato !== 'detalle' && formato !== 'zonas';
+    $('r-despacho').placeholder = formato === 'zonas' ? 'Otras tripulaciones, una por renglón: Ruta 919220 - C584' : 'Control 669 Z1 R0119220\nAcompañamiento en pruebas de alcoholemia: negativas';
+    $('r-vias').placeholder = formato === 'zonas' ? 'Un renglón por zona:\nZona 2: Carrera 65, Autopista Norte, Av Regional\nZona 4: Av San Juan, Carrera 70' : 'Se efectuó recorrido de inspección por Avenida Oriental, San Juan…';
     ['despacho', 'vias', 'rcd', 'otras'].forEach(function (k) { if (document.activeElement !== $('r-' + k)) $('r-' + k).value = extra[k] || ''; });
     // Lo marcado en la guía entra al reporte, antes de lo escrito a mano (si el reporte es de otro turno, no)
     var cGuia = esFestivo(fecha) ? claveGuia() : '', delTurno = cGuia && (!titulo || GUIA[cGuia].turno === titulo);
@@ -474,7 +483,13 @@ function pintarReporte() {
         despacho: formato === 'detalle' ? unir(guia.despacho, extra.despacho) : extra.despacho,
         otras: unir((formato === 'detalle' ? [] : guia.despacho.map(function (l) { return 'Despacho: ' + l; })).concat(otras), extra.otras) };
     op.fecha = fecha;
-    var texto = porZona ? textoReporte(elegidas, op) : formato === 'domingo' ? textoDomingo(elegidas, op) : formato === 'detalle' ? textoDetalle(elegidas, op) : textoActividades(elegidas, op);
+    if (formato === 'zonas') {
+        // Como el reporte de la interventoría: de la guía solo la alcoholemia; lo demás de la guía es la lista de chequeo
+        var mg = delTurno ? marcasGuia(cGuia) : {};
+        op = { final: reporteFinal, fecha: fecha, region: delTurno ? GUIA[cGuia].region || '' : '', despacho: extra.despacho, vias: extra.vias,
+            otras: unir(extra.rcd ? ['RCD y voluminosos: ' + extra.rcd] : [], extra.otras), alcoholemiaRes: mg.alcoholemia ? (mg.alco_neg ? 'neg' : 'si') : '' };
+    }
+    var texto = formato === 'zonas' ? textoZonasDespacho(elegidas, op) : porZona ? textoReporte(elegidas, op) : formato === 'domingo' ? textoDomingo(elegidas, op) : formato === 'detalle' ? textoDetalle(elegidas, op) : textoActividades(elegidas, op);
     $('vista-previa').textContent = texto || 'Guarde una revisión y aquí queda el reporte para el grupo.';
     $('btn-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
     $('btn-copiar').disabled = !texto;
@@ -560,6 +575,11 @@ function arrancarEventos() {
         pintarReporte();
     });
     $('guia-items').addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-alco-copiar]')) {
+            var c = claveGuia(), t = mensajeAlcoholemia(GUIA[c].turno, !!marcasGuia(c).alco_neg);
+            navigator.clipboard.writeText(t).then(function () { toast('Mensaje de alcoholemia copiado.'); }, function () { toast('No se pudo copiar: use el botón WhatsApp.'); });
+            return;
+        }
         var b = ev.target.closest('[data-guia-nueva]');
         if (!b) return;
         var deBase = b.dataset.guiaNueva === 'despacho', f = formVacio(deBase ? 'ryt' : b.dataset.guiaNueva, '', b.dataset.zona);
@@ -660,7 +680,7 @@ function arrancarEventos() {
     $('r-final').onchange = function () { reporteFinal = this.checked; pintarReporte(); };
     $('r-formato').onchange = function () {
         escribir('revision_formato_' + fecha, this.value);
-        if (this.value !== 'domingo' && this.value !== 'detalle') escribir('revision_formato', this.value);
+        if (this.value !== 'domingo' && this.value !== 'detalle' && this.value !== 'zonas') escribir('revision_formato', this.value);
         pintarReporte();
     };
     $('r-extras').addEventListener('input', function (ev) {

@@ -150,7 +150,7 @@ test('domingos y festivos: por zona, con listas y vías principales', () => {
 });
 test('guía dominical: las cantidades del documento', () => {
     const metas = (c) => GUIA[c].items.filter(i => i.tipo).map(i => i.id + ':' + i.meta).join(' ');
-    assert.equal(metas('am1'), 'lv2:5 lv4:5 lv6:5 ryt2:1 ryt4:1 ryt6:1');
+    assert.equal(metas('am1'), 'despachados:3 lv2:5 lv4:5 lv6:5 ryt2:1 ryt4:1 ryt6:1');
     assert.equal(metas('am2'), 'lv1:5 lv3:5 lv5:5 ryt1:1 ryt3:1 ryt5:1');
     assert.equal(metas('intermedio'), 'lv7:10 ryt7:2 lv4:3 ryt9:1');
     assert.equal(metas('pm'), 'lv7:10 lv5:3 ryt7:2');
@@ -248,4 +248,90 @@ test('despacho: el reporte AM como se envía (título con la jornada, otras acti
     // La jornada elegida en el reporte manda sobre la de la hora
     assert.ok(textoDespacho({ ...datos, jornada: 'PM' }, '', 'AM').startsWith('*REPORTE DE ACTIVIDADES DE DESPACHO PM*'));
     assert.ok(textoDespacho(datos).startsWith('*REPORTE DE ACTIVIDADES DE DESPACHO*\n\nA continuación'));
+});
+
+// ---------- Domingo mañana por zonas con despacho (AM-1 Occidente), como el reporte de la interventoría ----------
+import { textoZonasDespacho } from '../src/revision/comun.js';
+import { mensajeAlcoholemia } from '../src/revision/guia.js';
+const rz = (ruta, zona, tipo, control, despacho) => ({ tipo: tipo || 'lv', ruta, zona, control: control || '', items: despacho ? { en_despacho: 'si' } : {}, operarios: [], novedad: '', enlace: '' });
+const OCC = [rz('419120', '4', 'ryt', '664', true), rz('919220', '9', 'ryt', 'C584', true), rz('911404', '9', 'ryt', '684', true),
+    rz('Z2R03DOM', '2'), rz('Z2R01DOM', '2'), rz('Z2R17DOM', '2'), rz('Z2R08DOM', '2'), rz('Z2R05DOM', '2'), rz('219020', '2', 'ryt'),
+    rz('Z4R10DOM', '4'), rz('Z4R19DOM', '4'), rz('Z4R29DOM', '4'), rz('419120', '4', 'ryt')];
+const VIAS_OCC = 'Zona 2: Carrera 65, Autopista Norte, Av Regional, La Iguana\nZona 4: Av San Juan, Carrera 70, Av Colombia, Av 80, Calle 48';
+const PARCIAL_OCC = `*REPORTE PARCIAL DE ACTIVIDADES OCCIDENTE*
+
+*29/11/2026*
+Durante la jornada se han realizado las siguientes verificaciones:
+
+*Despacho*
+
+Se verifican las siguientes tripulaciones en despacho
+
+- Ruta 419120 - C664
+- Ruta 919220 - C584
+- Ruta 911404 - C684
+
+Además, se verifica la realización de las pruebas de alcoholemia, donde no se encontraron novedades.
+
+*Zona 2*
+
+Se realiza la verificación de las siguientes rutas de limpieza vial:
+
+- Z2R03DOM
+- Z2R01DOM
+- Z2R17DOM
+- Z2R08DOM
+- Z2R05DOM
+
+Se realiza verificación de la ruta 219020 de recolección y transporte.
+
+Se realiza recorrido por vías principales del sector, tales como, Carrera 65, Autopista Norte, Av Regional, La Iguana.
+
+*Zona 4*
+
+Se realiza la verificación de las siguientes rutas de limpieza vial:
+
+- Z4R10DOM
+- Z4R19DOM
+- Z4R29DOM
+
+Se realiza verificación de la ruta 419120 de recolección y transporte.
+
+Se realiza recorrido por vías principales del sector, tales como, Av San Juan, Carrera 70, Av Colombia, Av 80, Calle 48.
+
+Las novedades evidenciadas se han enviado durante la jornada a los grupos correspondientes para la debida corrección por parte del contratista.`;
+
+test('zonas con despacho: sale igual al reporte parcial de occidente del 29/11/2026', () => {
+    assert.equal(textoZonasDespacho(OCC, { fecha: '2026-11-29', region: 'Occidente', alcoholemiaRes: 'neg', vias: VIAS_OCC }), PARCIAL_OCC);
+});
+test('zonas con despacho: el final dice «se realizaron» y suma la zona 6', () => {
+    const todas = OCC.concat([rz('Z4R17DOM', '4'), rz('Z4R24DOM', '4'), rz('Z6R15DOM', '6'), rz('Z6R10DOM', '6'), rz('615920', '6', 'ryt')]);
+    const t = textoZonasDespacho(todas, { final: true, fecha: '2026-11-29', region: 'Occidente', alcoholemiaRes: 'neg', vias: VIAS_OCC + '\nZona 6: Carrera 70, Av 80, Carrera 76, Calle 30' });
+    assert.ok(t.startsWith('*REPORTE FINAL DE ACTIVIDADES OCCIDENTE*'));
+    assert.match(t, /Durante la jornada se realizaron las siguientes verificaciones:/);
+    assert.match(t, /- Z4R29DOM\n- Z4R17DOM\n- Z4R24DOM/);
+    assert.match(t, /\*Zona 6\*\n\nSe realiza la verificación de las siguientes rutas de limpieza vial:\n\n- Z6R15DOM\n- Z6R10DOM\n\nSe realiza verificación de la ruta 615920 de recolección y transporte\.\n\nSe realiza recorrido por vías principales del sector, tales como, Carrera 70, Av 80, Carrera 76, Calle 30\./);
+    assert.equal((t.match(/Ruta 419120 - C664/g) || []).length, 1, 'la RyT en despacho no se repite en la zona como tripulación');
+});
+test('zonas con despacho: casos sueltos', () => {
+    const una = textoZonasDespacho([rz('Z2R03DOM', '2'), rz('219020', '2', 'ryt'), rz('219030', '2', 'ryt')], { alcoholemiaRes: 'si' });
+    assert.match(una, /siguiente ruta de limpieza vial:\n\n- Z2R03DOM/);
+    assert.match(una, /de las rutas 219020 y 219030 de recolección y transporte\./);
+    assert.match(una, /\*Despacho\*\n\nAdemás, se verifica la realización de las pruebas de alcoholemia\./, 'sin «todas negativas» no dice que no hubo novedades');
+    assert.ok(!/OCCIDENTE|\*\d\d\//.test(una), 'sin región ni fecha no inventa título');
+    assert.equal(textoZonasDespacho([], {}), '');
+    const otras = textoZonasDespacho([], { despacho: 'Ruta 111 - C1', vias: 'Calle 10', otras: 'Zona 2: Se verifica el Punto Naranja\nCiclovía' });
+    assert.match(otras, /- Ruta 111 - C1/);
+    assert.match(otras, /\*Zona 2\*\n\nSe verifica el Punto Naranja\./);
+    assert.match(otras, /Se realiza recorrido por vías principales, tales como, Calle 10\./);
+    assert.match(otras, /\*Otras actividades\*\n\n- Ciclovía/);
+});
+test('guía AM-1: alcoholemia y tripulaciones en despacho; mensaje de inicio', () => {
+    const ids = GUIA.am1.items.map((i) => i.id);
+    assert.ok(ids.includes('alcoholemia') && ids.includes('alco_neg') && ids.includes('despachados'));
+    assert.equal(GUIA.am1.region, 'Occidente');
+    assert.equal(mensajeAlcoholemia('Mañana', true), 'Buenos días, la Interventoría del Área de Servicios de Aseo realizó verificación de pruebas de alcoholemia en despacho, ambas fundaciones las realizaron y no se encontraron novedades.');
+    assert.match(mensajeAlcoholemia('Noche', false), /^Buenas noches, .*se encontraron novedades/);
+    const a = avanceGuia('am1', [rz('419120', '4', 'ryt', '664', true)], {}, false);
+    assert.equal(a.items.find((i) => i.id === 'despachados').lleva, 1);
 });

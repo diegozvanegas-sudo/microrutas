@@ -360,6 +360,60 @@ export function textoDetalle(todas, op) {
         partes.join('\n\n') + '\n\n' + (nov.length || (op.conAdicional !== undefined ? op.conAdicional : adicional.length) ? 'Todas las novedades fueron reportadas para su corrección oportuna.' : 'Sin novedades al momento del recorrido.');
 }
 
+// Reporte de domingo por zonas con despacho (AM-1 Occidente / AM-2 Oriente), igual al que manda la interventoría:
+// título con la región y la fecha, tripulaciones en despacho ("Ruta 419120 - C664") y la alcoholemia, y por zona las
+// rutas de LV, la(s) RyT en frase y las vías de esa zona. op.alcoholemiaRes: '' (no se marcó), 'si' o 'neg' (sin novedad).
+// En op.vias y op.otras, un renglón "Zona 2: ..." va dentro de esa zona
+var CIERRE_ZONAS = 'Las novedades evidenciadas se han enviado durante la jornada a los grupos correspondientes para la debida corrección por parte del contratista.';
+function conPunto(t) { t = String(t || '').trim(); return /[.!?]$/.test(t) ? t : t + '.'; }
+function porZonaRenglon(texto) {
+    var enZona = {}, sueltas = [];
+    lineas(texto).forEach(function (l) {
+        var m = /^zona\s*(\d+)\s*[:-]\s*(.+)$/i.exec(l);
+        if (m) (enZona[m[1]] = enZona[m[1]] || []).push(m[2].trim()); else sueltas.push(l);
+    });
+    return { enZona: enZona, sueltas: sueltas };
+}
+function tripulacion(r) {
+    var c = String(r.control || '').trim();
+    return 'Ruta ' + String(r.ruta || '').trim() + (c ? ' - ' + (/^\d+$/.test(c) ? 'C' + c : c.toUpperCase()) : '');
+}
+export function textoZonasDespacho(todas, op) {
+    op = op || {};
+    var enBase = function (r) { return r.tipo === 'ryt' && (r.items || {}).en_despacho === 'si'; };
+    var revisiones = todas.filter(function (r) { return !enBase(r); }), guion = function (x) { return '- ' + x; };
+    var partes = [];
+    var trip = unicos(todas.filter(enBase).map(tripulacion)).concat(lineas(op.despacho));
+    var alco = op.alcoholemiaRes === 'neg' ? 'Además, se verifica la realización de las pruebas de alcoholemia, donde no se encontraron novedades.'
+        : op.alcoholemiaRes ? 'Además, se verifica la realización de las pruebas de alcoholemia.' : '';
+    if (trip.length || alco) {
+        partes.push(['*Despacho*'].concat(trip.length ? ['Se verifican las siguientes tripulaciones en despacho\n\n' + trip.map(guion).join('\n')] : [], alco ? [alco] : []).join('\n\n'));
+    }
+    var vias = porZonaRenglon(op.vias), otras = porZonaRenglon(op.otras);
+    var zonas = unicos(revisiones.map(function (r) { return String(r.zona || '').trim(); }).concat(Object.keys(vias.enZona), Object.keys(otras.enZona))).sort(ordenZonas);
+    var rutas = function (z, tipo) {
+        return unicos(revisiones.filter(function (r) { return r.tipo === tipo && String(r.zona || '').trim() === z; }).map(function (r) { return String(r.ruta || '').trim(); }));
+    };
+    zonas.forEach(function (z) {
+        var sec = [z ? '*Zona ' + z + '*' : '*Sin zona*'], lv = rutas(z, 'lv'), ryt = rutas(z, 'ryt'), plan = rutas(z, 'plan');
+        if (lv.length) sec.push((lv.length === 1 ? 'Se realiza la verificación de la siguiente ruta de limpieza vial:' : 'Se realiza la verificación de las siguientes rutas de limpieza vial:') + '\n\n' + lv.map(guion).join('\n'));
+        if (ryt.length) sec.push('Se realiza verificación de ' + (ryt.length === 1 ? 'la ruta ' : 'las rutas ') + ultimoY(ryt) + ' de recolección y transporte.');
+        if (plan.length) sec.push((plan.length === 1 ? 'Se realiza verificación del plan de choque:' : 'Se realiza verificación de los siguientes planes de choque:') + '\n\n' + plan.map(guion).join('\n'));
+        var v = renglones((vias.enZona[z] || []).join(','));
+        if (v.length) sec.push('Se realiza recorrido por vías principales del sector, tales como, ' + conPunto(v.join(', ')));
+        (otras.enZona[z] || []).forEach(function (l) { sec.push(conPunto(l)); });
+        partes.push(sec.join('\n\n'));
+    });
+    var vSueltas = renglones(vias.sueltas.join(','));
+    if (vSueltas.length) partes.push('Se realiza recorrido por vías principales, tales como, ' + conPunto(vSueltas.join(', ')));
+    if (otras.sueltas.length) partes.push('*Otras actividades*\n\n' + otras.sueltas.map(guion).join('\n'));
+    if (!partes.length) return '';
+    var d = String(op.fecha || '').split('-');
+    var titulo = '*REPORTE ' + (op.final ? 'FINAL' : 'PARCIAL') + ' DE ACTIVIDADES' + (op.region ? ' ' + String(op.region).toUpperCase() : '') + '*';
+    return titulo + '\n\n' + (d.length === 3 ? '*' + d[2] + '/' + d[1] + '/' + d[0] + '*\n' : '') +
+        'Durante la jornada se ' + (op.final ? 'realizaron' : 'han realizado') + ' las siguientes verificaciones:\n\n' + partes.join('\n\n') + '\n\n' + CIERRE_ZONAS;
+}
+
 // ---------- Despacho ----------
 // [id, título, frase para cuando todo salió bien]
 export var SECCIONES_DESPACHO = [
