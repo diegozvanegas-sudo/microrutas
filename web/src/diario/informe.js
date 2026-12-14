@@ -7,6 +7,7 @@ import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS } from './comun.js';
+import { CLASES_MENSAJE, leerBase as leerBaseInfo, copiaBase as copiaBaseInfo, viasPorZona, mensajesDe, ordenZonas } from '../base_info.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 
 var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base';
@@ -202,19 +203,39 @@ function contarBase() {
     $('base-cuenta').textContent = n ? n + (n === 1 ? ' actividad.' : ' actividades.') : 'Sin actividades: los días nuevos van a abrir vacíos.';
 }
 
+// 📚 Base de información: vías por zona (una frase por zona) y las frases de RCD, voluminosos, material vegetal y otras
+function corto(t) { return t.length > 42 ? t.slice(0, 40).trim() + '…' : t; }
+function gruposBaseInfo(base) {
+    var out = [], porZona = viasPorZona(base);
+    var zonas = Object.keys(porZona).filter(Boolean).sort(ordenZonas);
+    if (zonas.length) out.push(['📚 Vías principales', zonas.map(function (z) {
+        return { t: 'Zona ' + z, texto: 'Se realiza recorrido por las vías principales de la zona ' + z + ': ' + porZona[z].join(', ') + '.' };
+    })]);
+    CLASES_MENSAJE.forEach(function (c) {
+        var lista = mensajesDe(base, c[0], []);
+        if (lista.length) out.push(['📚 ' + c[1].replace(/^\S+\s/, ''), lista.map(function (t) { return { t: corto(t), texto: t }; })]);
+    });
+    return out;
+}
+
 // ---------- Inicio ----------
 async function arrancar() {
     iniciarEncabezado();
     try { copia = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (e) { copia = {}; }
     try { $('con-fecha').checked = localStorage.getItem(PREF_FECHA) === '1'; } catch (e) {}
 
-    // Un renglón de frases por servicio
-    var grupos = [['Corte de césped', FRASES], ['Revisión de factura', FRASES_FACTURA], ['Recorridos (otro servicio)', FRASES_RECORRIDO], ['Domingos y festivos', FRASES_DOMINGO], ['Mensajes informativos (se mandan sueltos)', FRASES_INFORMATIVOS]];
-    $('frases').innerHTML = grupos.map(function (g, j) {
-        return '<div class="chips"><span class="sub grupo-frases">' + esc(g[0]) + '</span>' + g[1].map(function (f, i) {
-            return '<button type="button" class="chip" data-grupo="' + j + '" data-frase="' + i + '">' + esc(f.t) + '</button>';
-        }).join('') + '</div>';
-    }).join('');
+    // Un renglón de frases por servicio; al final, las de la 📚 Base de información (base.html), que se leen aparte
+    var fijos = [['Corte de césped', FRASES], ['Revisión de factura', FRASES_FACTURA], ['Recorridos (otro servicio)', FRASES_RECORRIDO], ['Domingos y festivos', FRASES_DOMINGO], ['Mensajes informativos (se mandan sueltos)', FRASES_INFORMATIVOS]];
+    var grupos = fijos;
+    var pintarFrases = function (base) {
+        grupos = fijos.concat(gruposBaseInfo(base));
+        $('frases').innerHTML = grupos.map(function (g, j) {
+            return '<div class="chips"><span class="sub grupo-frases">' + esc(g[0]) + '</span>' + g[1].map(function (f, i) {
+                return '<button type="button" class="chip" data-grupo="' + j + '" data-frase="' + i + '"' + (f.t !== f.texto ? ' title="' + esc(f.texto) + '"' : '') + '>' + esc(f.t) + '</button>';
+            }).join('') + '</div>';
+        }).join('');
+    };
+    pintarFrases(copiaBaseInfo().filter(function (f) { return f.activo !== false; }));
     $('frases').onclick = function (ev) {
         var b = ev.target.closest('[data-frase]');
         if (!b) return;
@@ -313,6 +334,7 @@ async function arrancar() {
     salir.title = 'Cerrar sesión de ' + usuario.email;
     salir.onclick = function () { try { localStorage.removeItem(CACHE); } catch (e) {} cerrarSesion(supabase); };
     aplicarPermisos(supabase, usuario);
+    leerBaseInfo(supabase).then(pintarFrases);
     await cargarBase();
     abrirDia(fecha);
     cargarHistorial();

@@ -8,6 +8,7 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
+import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, alternarRenglon, tieneRenglon } from '../base_info.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { TIPOS, HALLAZGOS, nombreTipo, mensajeTramo, nuevoIdTramo, normalTramo, deFilaTramo, aFilaTramo, mezclarTramos,
@@ -169,6 +170,7 @@ function abrirRevision(t) {
     $('rv-menciones').value = rev ? t.menciones : pref.menciones;
     $('rv-admin').checked = !!t.admin;
     $('rv-nota').value = t.nota || '';
+    pintarBaseTramo(t);
     $('rv-companeros').innerHTML = pref.companeros.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
     // Ya revisado: se muestra el mensaje que quedó guardado (con lo escrito a mano)
     msgAMano = rev && !!t.mensaje && t.mensaje !== mensajeTramo(t, new Date().getHours());
@@ -213,6 +215,24 @@ async function guardarRevision() {
     $('rv-guardar').disabled = false;
 }
 
+// ---------- 📚 Frases de la Base de información (base.html): tocar una la pone o la quita de la nota ----------
+var baseInfo = copiaBase().filter(function (f) { return f.activo !== false; }), zonaBase = '';
+function frasesTramo(z) {
+    var vias = viasPorZona(baseInfo)[z], out = [];
+    if (vias) out.push(['🛣️ Vías principales', ['Se realiza recorrido por las vías principales de la zona ' + z + ': ' + vias.join(', ') + '.']]);
+    CLASES_MENSAJE.forEach(function (c) { var l = mensajesDe(baseInfo, c[0], z ? [z] : []); if (l.length) out.push([c[1], l]); });
+    return out;
+}
+function pintarBaseTramo(t) {
+    if (t) zonaBase = (/\d+/.exec(String(t.zona || '')) || [''])[0];
+    var nota = $('rv-nota').value, grupos = frasesTramo(zonaBase);
+    $('rv-base').innerHTML = grupos.length ? '<span class="tr-base-tit">📚 Frases de la base (tocar para ponerla o quitarla de la nota)</span>' + grupos.map(function (g) {
+        return '<div class="tr-base-grupo"><b>' + esc(g[0]) + '</b>' + g[1].map(function (f) {
+            return '<button type="button" class="tr-base-frase" data-frase="' + esc(f) + '" aria-pressed="' + tieneRenglon(nota, f) + '">' + esc(f) + '</button>';
+        }).join('') + '</div>';
+    }).join('') : '';
+}
+
 // ---------- Inicio ----------
 function prepararVentanas() {
     $('tr-tipo').innerHTML = TIPOS.map(function (p) { return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>'; }).join('');
@@ -227,6 +247,13 @@ function prepararVentanas() {
     $('dlg-tramo').addEventListener('close', function () { editando = null; $('tr-tramo').value = ''; $('tr-zona').value = ''; });
     $('rv-hallazgos').addEventListener('change', function (ev) { sinNovedadesExclusiva(ev); armarMensaje(); });
     ['rv-companero', 'rv-menciones', 'rv-nota'].forEach(function (id) { $(id).addEventListener('input', armarMensaje); });
+    $('rv-nota').addEventListener('input', function () { pintarBaseTramo(); });
+    $('rv-base').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-frase]');
+        if (!b) return;
+        $('rv-nota').value = alternarRenglon($('rv-nota').value, b.dataset.frase).slice(0, 1000);
+        $('rv-nota').dispatchEvent(new Event('input'));
+    });
     $('rv-admin').addEventListener('change', armarMensaje);
     $('rv-mensaje').addEventListener('input', function () { msgAMano = true; $('rv-rearmar').hidden = false; enlaceWa(); });
     $('rv-rearmar').onclick = function () { msgAMano = false; $('rv-rearmar').hidden = true; armarMensaje(); };
@@ -237,7 +264,7 @@ function prepararVentanas() {
         revisando = null; msgAMano = false;
         $('rv-hallazgos').querySelectorAll('input').forEach(function (i) { i.checked = false; });
         ['rv-companero', 'rv-menciones', 'rv-nota', 'rv-mensaje'].forEach(function (id) { $(id).value = ''; });
-        $('rv-admin').checked = false; $('rv-rearmar').hidden = true;
+        $('rv-admin').checked = false; $('rv-rearmar').hidden = true; $('rv-base').innerHTML = ''; zonaBase = '';
     });
 }
 async function arrancar() {
@@ -250,6 +277,7 @@ async function arrancar() {
         $('btn-salir').title = 'Cerrar sesión de ' + usuario.email;
         $('btn-salir').onclick = function () { cerrarSesion(supabase); };
         aplicarPermisos(supabase, usuario).then(pintar, function () {});
+        leerBase(supabase).then(function (b) { baseInfo = b; if (revisando) pintarBaseTramo(); });
     }
     $('estado').hidden = true;
     $('tr-datos').hidden = false;

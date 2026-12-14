@@ -30,6 +30,7 @@ var CREAR = [
 // Páginas propias: van al principio del menú Más de todas las secciones
 var PAGINAS = [
     ['buscar.html', '🔎 Buscar en todo', 'Una sola búsqueda en visitas, revisiones, PQR y pendientes'],
+    ['base.html', '📚 Base de información', 'Vías principales por zona y frases de RCD, voluminosos, material vegetal y otras actividades: la fuente de los reportes'],
     ['analisis.html', '📐 Análisis de lotes', '¿La delimitación de cada lote cumple con su descripción? Calles, área, tipo de zona y programación, con gráficos y mapa']
 ];
 function enlace(h) { return '<a class="item-menu" href="' + h[0] + '" title="' + h[2] + '">' + h[1] + '</a>'; }

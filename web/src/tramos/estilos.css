@@ -66,3 +66,13 @@
     #dlg-revisar .pie, #dlg-tramo .pie { margin: 16px -14px -14px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     #dlg-revisar .pie > *, #dlg-tramo .pie > * { flex: 1 1 40%; }
 }
+
+/* 📚 Frases de la Base de información en la revisión del tramo (prefijo tr-base) */
+.tr-base { display: grid; gap: 6px; }
+.tr-base:empty { display: none; }
+.tr-base-tit { font-size: 13px; color: var(--muted); }
+.tr-base-grupo { display: grid; gap: 5px; }
+.tr-base-grupo > b { font-size: 12px; color: var(--muted); font-weight: 650; }
+.tr-base-frase { text-align: left; font: inherit; font-size: 13px; line-height: 1.35; padding: 8px 10px; border: 1px solid var(--line, #dce4e8); border-radius: 8px; background: #fff; color: inherit; min-height: 36px; cursor: pointer; overflow-wrap: anywhere; }
+.tr-base-frase[aria-pressed="true"] { border-color: var(--brand, #167a55); background: #edf8f3; }
+.tr-base-frase[aria-pressed="true"]::before { content: '✓ '; color: var(--brand, #167a55); font-weight: 700; }

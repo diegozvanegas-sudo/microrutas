@@ -111,7 +111,7 @@ export function contar(revisiones, tipo, zona) {
 // La otra revisión de esa ruta en ese día, si ya hay una. Otro vehículo, o en despacho y luego en la vía, cuenta aparte
 // (igual que en la guía). El plan de choque no entra: es un sector, y se puede volver a ver cómo avanza
 export function revisionRepetida(lista, r) {
-    if (r.tipo === 'plan' || !String(r.ruta || '').trim()) return null;
+    if (r.tipo === 'plan' || !String(r.ruta || '').trim() && !String(r.control || '').trim()) return null;
     return lista.find(function (x) {
         return x.id !== r.id && x.fecha === r.fecha && x.tipo === r.tipo && enDespacho(x) === enDespacho(r) && claveRuta(x) === claveRuta(r);
     }) || null;

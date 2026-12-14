@@ -1,0 +1,19 @@
+/* base.html: 📚 Base de información (prefijo bi-) */
+.base-info .bi-zona { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; }
+.base-info .bi-zona select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-height: 38px; }
+.base-info #bi-texto { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+.base-info .bi-acciones { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 8px; }
+.base-info .bi-acciones .primario { min-height: 40px; }
+.base-info .chip { min-height: 36px; }
+.bi-grupo { margin: 14px 0 6px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.bi-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bi-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.bi-fila.oculta { opacity: .6; background: #f8fafc; }
+.bi-fila .bi-edit { flex: 1 1 220px; min-width: 0; font: inherit; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; }
+.bi-fila .bi-edit:hover, .bi-fila .bi-edit:focus { border-color: var(--line); background: #fff; }
+.bi-fila .bi-txt { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; padding: 4px 2px; }
+.bi-etq { font-size: 12px; color: var(--aviso); background: var(--aviso-bg); border-radius: 999px; padding: 2px 8px; }
+.bi-botones { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.bi-botones button { min-height: 36px; min-width: 36px; }
+.bi-botones button:disabled { opacity: .35; cursor: default; }
+.bi-botones .bi-borrar { color: var(--pend); background: var(--pend-bg); }

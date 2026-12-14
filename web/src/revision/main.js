@@ -13,8 +13,9 @@ import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
 import { descargar } from '../subsanaciones/zippdf.js';
 import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, conectar, desconectar, subirPdf, nombreCarpeta, ID_CLIENTE, carpetaPrincipal, fijarCarpetaPrincipal, ultimaCarpeta, PRINCIPAL } from '../drive.js';
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
+import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarcadas, marcarVia, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
-import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
+import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
 
 var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
@@ -106,7 +107,7 @@ function pintarForm() {
     $('tipos').querySelectorAll('[data-tipo]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tipo === form.tipo); });
     $('form').innerHTML =
         '<div class="campos">' +
-            '<label class="ancho">' + (esPlan ? 'Sector' : 'Ruta') + '<input data-campo="ruta" list="rutas-lista" autocomplete="off" value="' + esc(form.ruta) + '" placeholder="' + (esPlan ? 'Ej.: CR 45 Palos Verdes' : 'Ej.: Z2R208LAS') + '"></label>' +
+            '<label class="ancho">' + (esPlan ? 'Sector' : form.tipo === 'ryt' ? 'Ruta (opcional)' : 'Ruta') + '<input data-campo="ruta" list="rutas-lista" autocomplete="off" value="' + esc(form.ruta) + '" placeholder="' + (esPlan ? 'Ej.: CR 45 Palos Verdes' : 'Ej.: Z2R208LAS') + '"></label>' +
             '<div class="aviso-cola ancho" id="aviso-repetida" role="alert" hidden></div>' +
             '<label>Zona<input data-campo="zona" inputmode="numeric" value="' + esc(form.zona) + '"></label>' +
             '<label>Fecha<input type="date" data-campo="fecha" value="' + esc(form.fecha) + '"></label>' +
@@ -159,7 +160,7 @@ function textoFotos() {
 }
 // PDF de las fotos → Drive → enlace en la revisión. Sin Drive o sin señal: se descarga el PDF para subirlo a mano
 async function subirFotos() {
-    var p = String(form.fecha || '').split('-'), nombre = form.ruta.toUpperCase() + '_' + (p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : form.fecha) + '.pdf';
+    var p = String(form.fecha || '').split('-'), nombre = etiquetaRuta(form).toUpperCase().replace(/\s+/g, '_') + '_' + (p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : form.fecha) + '.pdf';
     $('btn-guardar').textContent = 'Armando el PDF…';
     var lista = await examinar(fotosForm);
     lista.sort(function (a, b) { return String(a.fecha || a.nombre).localeCompare(String(b.fecha || b.nombre)); });
@@ -205,7 +206,9 @@ async function enviar(r) {
 }
 async function guardar() {
     form.ruta = form.ruta.trim();
-    if (!form.ruta) { toast('Escriba la ' + (form.tipo === 'plan' ? 'zona o el sector.' : 'ruta.')); return $('form').querySelector('[data-campo="ruta"]').focus(); }
+    // En RyT la ruta es opcional: basta el control o vehículo
+    var bastaControl = form.tipo === 'ryt' && String(form.control || '').trim();
+    if (!form.ruta && !bastaControl) { toast('Escriba la ' + (form.tipo === 'plan' ? 'zona o el sector.' : form.tipo === 'ryt' ? 'ruta o el control / vehículo.' : 'ruta.')); return $('form').querySelector('[data-campo="' + (form.tipo === 'ryt' ? 'control' : 'ruta') + '"]').focus(); }
     if (!form.fecha) form.fecha = hoy();
     var repetida = revisionRepetida(todas(), form);
     if (repetida) return toast(textoRepetida(repetida));
@@ -292,6 +295,7 @@ async function cargar() {
     revisiones = filas; escribir(CACHE, revisiones);
     $('estado').textContent = '';
     pintarLista();
+    leerBase(supabase).then(function (b) { baseInfo = b; pintarReporte(); });
     sincronizar();
 }
 async function eliminar(id) {
@@ -494,6 +498,41 @@ function pintarReporte() {
     $('btn-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
     $('btn-copiar').disabled = !texto;
     $('btn-whatsapp').hidden = !texto;
+    pintarBase(elegidas);
+}
+// ---------- 📚 Base de información: vías por zona para marcar y frases para tocar (base.html, ../base_info.js) ----------
+// rbAbierta: lo que el usuario abrió o cerró a mano; si no lo ha tocado, abierta la zona revisada hoy o con algo marcado
+var baseInfo = copiaBase().filter(function (f) { return f.activo !== false; }), rbAbierta = {};
+function pintarBase(elegidas) {
+    var zonasDia = elegidas.map(function (r) { return String(r.zona || '').trim(); }).filter(function (z, i, a) { return z && a.indexOf(z) === i; });
+    var porZona = viasPorZona(baseInfo), vias = $('r-vias').value;
+    var zonas = Object.keys(porZona).filter(Boolean).sort(function (a, b) { return (zonasDia.indexOf(a) === -1) - (zonasDia.indexOf(b) === -1) || ordenZonasBase(a, b); });
+    $('rb-vias').innerHTML = zonas.length ? zonas.map(function (z) {
+        var marcadas = viasMarcadas(vias, z).map(function (v) { return v.toLowerCase(); }), lista = porZona[z];
+        var n = lista.filter(function (v) { return marcadas.indexOf(v.toLowerCase()) !== -1; }).length;
+        return '<details class="rb-zona" data-rb-zona="' + z + '"' + ((z in rbAbierta ? rbAbierta[z] : zonasDia.indexOf(z) !== -1 || n) ? ' open' : '') + '><summary>Zona ' + esc(z) +
+            ' <span class="rb-cuenta">' + n + ' de ' + lista.length + '</span>' + (zonasDia.indexOf(z) !== -1 ? '<span class="rb-hoy">revisada hoy</span>' : '') + '</summary>' +
+            '<div class="rb-chks">' + lista.map(function (v) {
+                return '<label class="rb-chk"><input type="checkbox" data-rb-via="' + esc(v) + '" data-zona="' + z + '"' + (marcadas.indexOf(v.toLowerCase()) !== -1 ? ' checked' : '') + '>' + esc(v) + '</label>';
+            }).join('') + '<button type="button" class="secundario pequeno rb-todas" data-rb-todas="' + z + '">' + (n === lista.length ? 'Quitar todas' : 'Marcar todas') + '</button></div></details>';
+    }).join('') : '<span class="rb-vacio">📚 Las vías de cada zona se cargan en ⋯ Más › Base de información y aquí salen para marcar.</span>';
+    var frases = function (clases, campo) {
+        var texto = $('r-' + campo).value;
+        return clases.map(function (c) {
+            var lista = mensajesDe(baseInfo, c[0], zonasDia);
+            return lista.length ? '<div class="rb-grupo"><b>' + esc(c[1]) + '</b>' + lista.map(function (t) {
+                return '<button type="button" class="rb-frase" data-rb-frase="' + esc(t) + '" data-campo="' + campo + '" aria-pressed="' + tieneRenglon(texto, t) + '">' + esc(t) + '</button>';
+            }).join('') + '</div>' : '';
+        }).join('');
+    };
+    $('rb-rcd').innerHTML = frases(CLASES_MENSAJE.filter(function (c) { return c[0] !== 'otras'; }), 'rcd');
+    $('rb-otras').innerHTML = frases(CLASES_MENSAJE.filter(function (c) { return c[0] === 'otras'; }), 'otras');
+}
+// Lo marcado se escribe en el campo y se guarda como si se hubiera escrito a mano (el mismo evento input)
+function ponerEnCampo(campo, texto) {
+    var t = $('r-' + campo);
+    t.value = texto;
+    t.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function copiar() {
     var t = $('vista-previa').textContent;
@@ -684,12 +723,31 @@ function arrancarEventos() {
         pintarReporte();
     };
     $('r-extras').addEventListener('input', function (ev) {
+        if (!ev.target.matches('textarea')) return; // las casillas de la base escriben en el campo y llaman aquí
         var clave = 'revision_extra_' + fecha + '_' + tituloReporte(delDia().map(function (r) { return r.turno; }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }));
         var extra = leer(clave, {});
         extra[ev.target.id.slice(2)] = ev.target.value;
         escribir(clave, extra);
         pintarReporte();
     });
+    $('r-extras').addEventListener('change', function (ev) {
+        var c = ev.target.closest('[data-rb-via]');
+        if (c) ponerEnCampo('vias', marcarVia($('r-vias').value, c.dataset.zona, c.dataset.rbVia, c.checked));
+    });
+    $('r-extras').addEventListener('click', function (ev) {
+        var f = ev.target.closest('[data-rb-frase]'), todas = ev.target.closest('[data-rb-todas]');
+        if (f) ponerEnCampo(f.dataset.campo, alternarRenglon($('r-' + f.dataset.campo).value, f.dataset.rbFrase));
+        if (todas) {
+            var z = todas.dataset.rbTodas, lista = viasPorZona(baseInfo)[z] || [], t = $('r-vias').value;
+            var marcadas = viasMarcadas(t, z).map(function (v) { return v.toLowerCase(); }), todasYa = lista.every(function (v) { return marcadas.indexOf(v.toLowerCase()) !== -1; });
+            lista.forEach(function (v) { t = marcarVia(t, z, v, !todasYa); });
+            ponerEnCampo('vias', t);
+        }
+    });
+    $('r-extras').addEventListener('toggle', function (ev) {
+        var d = ev.target.closest && ev.target.closest('[data-rb-zona]');
+        if (d) rbAbierta[d.dataset.rbZona] = d.open;
+    }, true);
     $('btn-copiar').onclick = copiar;
     $('btn-recargar').onclick = cargar;
     window.addEventListener('online', sincronizar);

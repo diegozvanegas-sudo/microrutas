@@ -220,3 +220,24 @@ main.dos-columnas .volquetas { grid-column: 1 / -1; }
 .msg-campo { display: grid; gap: 4px; font-size: 13px; font-weight: 600; flex: 1 1 160px; }
 .msg-campo.ancho { flex-basis: 100%; }
 .msg-campo input { min-height: 38px; font: inherit; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+
+/* 📚 Lo de la Base de información debajo de cada campo del reporte (prefijo rb-) */
+.rb-campo { min-width: 0; }
+.rb-campo > label { display: block; }
+.rb-base { margin-top: 6px; display: grid; gap: 6px; }
+.rb-base:empty { display: none; }
+.rb-zona { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.rb-zona > summary { cursor: pointer; padding: 7px 10px; font-size: 13px; font-weight: 650; color: var(--ink); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 36px; }
+.rb-zona > summary .rb-cuenta { color: var(--muted); font-weight: 400; }
+.rb-zona > summary .rb-hoy { font-size: 11px; color: var(--brand); background: #edf8f3; border-radius: 999px; padding: 1px 7px; }
+.rb-chks { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.rb-chk { display: inline-flex !important; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px !important; font-weight: 400 !important; color: var(--ink) !important; cursor: pointer; min-height: 36px; background: #fff; }
+.rb-chk input { width: auto; margin: 0; }
+.rb-chk:has(input:checked) { border-color: var(--brand); background: #edf8f3; }
+.rb-todas { font-size: 12px; }
+.rb-grupo { display: grid; gap: 5px; }
+.rb-grupo > b { font-size: 12px; color: var(--muted); font-weight: 650; }
+.rb-frase { text-align: left; font-weight: 400; font-size: 13px; line-height: 1.35; padding: 8px 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); min-height: 36px; overflow-wrap: anywhere; }
+.rb-frase[aria-pressed="true"] { border-color: var(--brand); background: #edf8f3; }
+.rb-frase[aria-pressed="true"]::before { content: '✓ '; color: var(--brand); font-weight: 700; }
+.rb-vacio { font-size: 12px; color: var(--muted); }

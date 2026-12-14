@@ -335,3 +335,21 @@ test('guía AM-1: alcoholemia y tripulaciones en despacho; mensaje de inicio', (
     const a = avanceGuia('am1', [rz('419120', '4', 'ryt', '664', true)], {}, false);
     assert.equal(a.items.find((i) => i.id === 'despachados').lleva, 1);
 });
+
+import { nombreRevision, etiquetaRuta } from '../src/revision/comun.js';
+import { mensaje } from '../src/revision/mensajes.js';
+test('RyT sin ruta: basta el control; cuenta en la guía y sale bien en reportes', () => {
+    const sin = { tipo: 'ryt', ruta: '', zona: '2', control: '584', fecha: '2026-12-13', items: { formato: 'instrumento' }, operarios: [], novedad: '', enlace: '' };
+    assert.equal(etiquetaRuta(sin), 'Control 584');
+    assert.equal(nombreRevision(sin), 'Control 584');
+    assert.equal(nombreRevision(ryt), '0718620 (Control 434)', 'con ruta, igual que antes');
+    assert.equal(avanceGuia('am1', [sin], {}, false).items.find((i) => i.id === 'ryt2').lleva, 1);
+    const otra = Object.assign({}, sin, { id: 'b' }), hecha = Object.assign({}, sin, { id: 'a' });
+    assert.equal(revisionRepetida([hecha], otra), hecha, 'el mismo control sin ruta el mismo día es repetida');
+    assert.equal(revisionRepetida([hecha], Object.assign({}, otra, { control: '570' })), null);
+    assert.doesNotMatch(mensaje(sin, 'ryt', { placa: 'wmq328' }), /Ruta:/);
+    const t = textoZonasDespacho([sin, rz('', '', 'ryt', 'WMQ314 c570', true)], { fecha: '2026-12-13', region: 'Occidente' });
+    assert.match(t, /Control WMQ314 C570/);
+    assert.match(t, /Control 584/);
+    assert.doesNotMatch(t, /Ruta {2}|Ruta - /);
+});

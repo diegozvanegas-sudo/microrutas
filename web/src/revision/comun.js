@@ -167,7 +167,9 @@ export function detalleOperario(tipo, o, r) {
     return (r ? checklistDe(r) : CHECKLIST[tipo]).operario.map(function (g) { return [g[0], g[1].map(function (i) { return [i[1], (o.items || {})[i[0]] || '']; })]; });
 }
 export function detalleRuta(r) { return checklistDe(r).ruta.map(function (i) { return [i[1], (r.items || {})[i[0]] || '']; }); }
-export function nombreRevision(r) { return r.ruta + (r.control ? ' (Control ' + r.control + ')' : ''); }
+export function nombreRevision(r) { return String(r.ruta || '').trim() ? r.ruta + (r.control ? ' (Control ' + r.control + ')' : '') : etiquetaRuta(r); }
+// La ruta es opcional en RyT: sin ella, la revisión se nombra por su control o vehículo
+export function etiquetaRuta(r) { var ru = String(r.ruta || '').trim(), c = String(r.control || '').trim(); return ru || (c ? 'Control ' + c : 'Sin ruta'); }
 
 // ok si lo marcado cumple; "no" si algo no cumple; vacío si no se marcó nada
 function resumenGrupo(valores) {
@@ -223,7 +225,7 @@ export function textoReporte(revisiones, op) {
     });
     if (otras.length) partes.push(otras.map(function (x) { return '✅ ' + x; }).join('\n'));
     var lineas = [];
-    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (n) { lineas.push('• ' + r.ruta + ' - ' + n); }); });
+    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (n) { lineas.push('• ' + etiquetaRuta(r) + ' - ' + n); }); });
     partes.push(lineas.length ? '*NOVEDADES* 🚨\n' + lineas.join('\n') + '\n\nLas novedades encontradas se reportan en los grupos correspondientes.'
         : 'Sin novedades al momento del recorrido.');
     return partes.join('\n\n');
@@ -264,7 +266,7 @@ export function textoActividades(revisiones, op) {
         items.push(/^(zona\s*\d+|despacho)\s*:/i.test(l) ? l : 'Otras actividades: ' + l);
     });
     var nov = [];
-    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push(r.ruta + ' - ' + x); }); });
+    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push(etiquetaRuta(r) + ' - ' + x); }); });
     if (nov.length) items.push('Novedades encontradas: ' + nov.join('; ') + '. Se reportan en los grupos correspondientes.');
     if (!items.length) return '';
     var turno = limpio(op.turno);
@@ -303,7 +305,7 @@ export function textoDomingo(revisiones, op) {
     var d = String(op.fecha || '').split('-');
     var fecha = d.length === 3 ? ' ' + d[2] + ' DE ' + MESES_REPORTE[+d[1] - 1] : '';
     var nov = [];
-    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push('- ' + r.ruta + ': ' + x); }); });
+    revisiones.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push('- ' + etiquetaRuta(r) + ': ' + x); }); });
     return '*REPORTE ' + (op.final ? 'FINAL' : 'PARCIAL') + ' ACTIVIDADES INTERVENTORÍA' + fecha + (op.turno ? ' TURNO ' + op.turno.toUpperCase() : '') + '*\n\n' +
         'Durante la jornada se ' + (op.final ? 'realizaron' : 'han realizado') + ' las siguientes verificaciones:\n\n' + partes.join('\n\n') + '\n\n' +
         (nov.length ? 'Novedades:\n' + nov.join('\n') + '\n\nLas novedades encontradas durante la jornada fueron reportadas en grupos para sus respectivas correcciones.' : 'Sin novedades al momento del recorrido.');
@@ -323,7 +325,7 @@ export function textoDetalle(todas, op) {
     })).concat(op.alcoholemia ? [op.alcoholemia] : [], lineas(op.despacho));
     var nombres = function (z, tipo) {
         return unicos(revisiones.filter(function (r) { return r.tipo === tipo && String(r.zona || '').trim() === z; }).map(function (r) {
-            return tipo === 'ryt' && r.control ? 'Control ' + r.control + ' ' + r.ruta : r.ruta;
+            return tipo === 'ryt' && r.control ? ('Control ' + r.control + ' ' + r.ruta).trim() : r.ruta;
         }));
     };
     if (despacho.length) partes.push('*Despacho:*\n' + despacho.map(punto).join('\n'));
@@ -352,7 +354,7 @@ export function textoDetalle(todas, op) {
     if (vias.length) partes.push('*Vías principales*:\n' + vias.join(', '));
     if (!partes.length) return '';
     var nov = [];
-    todas.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push(punto(r.ruta + ': ' + x)); }); });
+    todas.forEach(function (r) { novedadesDe(r).forEach(function (x) { nov.push(punto(etiquetaRuta(r) + ': ' + x)); }); });
     if (nov.length) partes.push('*Novedades*\n' + nov.join('\n'));
     var conZona = zonas.filter(Boolean), alcance = (despacho.length ? ['Despacho'] : []).concat(conZona.length ? [(conZona.length === 1 ? 'Zona ' : 'Zonas ') + ultimoY(conZona)] : []).join(', ');
     var sub = [String(op.turno || '').toUpperCase(), alcance].filter(Boolean).join(' _ ');
@@ -376,7 +378,8 @@ function porZonaRenglon(texto) {
 }
 function tripulacion(r) {
     var c = String(r.control || '').trim();
-    return 'Ruta ' + String(r.ruta || '').trim() + (c ? ' - ' + (/^\d+$/.test(c) ? 'C' + c : c.toUpperCase()) : '');
+    var ru = String(r.ruta || '').trim(), cc = /^\d+$/.test(c) ? 'C' + c : c.toUpperCase();
+    return ru ? 'Ruta ' + ru + (c ? ' - ' + cc : '') : (c ? 'Control ' + cc : 'Sin ruta');
 }
 export function textoZonasDespacho(todas, op) {
     op = op || {};
@@ -392,7 +395,7 @@ export function textoZonasDespacho(todas, op) {
     var vias = porZonaRenglon(op.vias), otras = porZonaRenglon(op.otras);
     var zonas = unicos(revisiones.map(function (r) { return String(r.zona || '').trim(); }).concat(Object.keys(vias.enZona), Object.keys(otras.enZona))).sort(ordenZonas);
     var rutas = function (z, tipo) {
-        return unicos(revisiones.filter(function (r) { return r.tipo === tipo && String(r.zona || '').trim() === z; }).map(function (r) { return String(r.ruta || '').trim(); }));
+        return unicos(revisiones.filter(function (r) { return r.tipo === tipo && String(r.zona || '').trim() === z; }).map(function (r) { return tipo === 'ryt' ? etiquetaRuta(r) : String(r.ruta || '').trim(); }));
     };
     zonas.forEach(function (z) {
         var sec = [z ? '*Zona ' + z + '*' : '*Sin zona*'], lv = rutas(z, 'lv'), ryt = rutas(z, 'ryt'), plan = rutas(z, 'plan');

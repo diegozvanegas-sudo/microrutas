@@ -39,6 +39,7 @@ export var SECCIONES = [
     { clave: 'despacho', nombre: '🚦 Despacho', grupo: 'LV y RyT', pagina: 'despacho.html' },
     { clave: 'tramos', nombre: '🚶 Tramos a revisar', grupo: 'Aseo', pagina: 'tramos.html' },
     { clave: 'buscar', nombre: '🔎 Buscar en todo', grupo: 'Menú Más', pagina: 'buscar.html' },
+    { clave: 'base', nombre: '📚 Base de información', grupo: 'Menú Más', pagina: 'base.html' },
     { clave: 'pdf', nombre: '📎 Unir y comprimir PDF', grupo: 'Crear archivos', pagina: 'pdf.html' },
     { clave: 'hallazgos', nombre: '📋 Posibles hallazgos', grupo: 'Menú Más', herramienta: true, dentro: 'subsanaciones' },
     { clave: 'buenas', nombre: '✅ Buena operación', grupo: 'Menú Más', herramienta: true, dentro: 'subsanaciones' },
