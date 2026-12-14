@@ -14,6 +14,7 @@ import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
 import { estiloInstalacion } from '../sesion.js';
 import { crearRapido } from './rapido.js';
+import { crearDefecto } from './defecto.js';
 import './rapido.css';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -49,6 +50,9 @@ window.dispatchEvent(new Event('ficha-lista'));
 // eventos «subs-cambio» y «tramos-cambio».
 window.MapaRapido = crearRapido(supabase, configurado);
 window.dispatchEvent(new Event('rapido-lista'));
+// ⭐ Configuración por defecto (defecto.js): la página la abre con su botón y, lista, la trae de la cuenta
+window.MapaDefecto = crearDefecto(supabase, configurado);
+window.dispatchEvent(new Event('defecto-lista'));
 
 // ⚙️ Esta instalación (0031): el mapa no pide sesión, así que lee lo apagado con config_instalacion (abierta a todos) y
 // esconde los enlaces y botones a esas secciones (⚠️ ✅ 📋 📝, los de la ficha…). Primero lo último guardado en el equipo,

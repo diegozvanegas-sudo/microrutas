@@ -418,6 +418,13 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     window.mapaToast = toast;
     function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
     function leer(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } }
+    // ⭐ Configuración por defecto (src/mapa/defecto.js): si el usuario guardó una, el mapa siempre arranca con ella (se
+    // escribe sobre lo último que se tocó, antes de que la página lo lea). Solo claves del mapa (rapido_…)
+    (function () {
+        var d = leer('rapido_defecto', null);
+        if (!d || !d.datos || typeof d.datos !== 'object') return;
+        Object.keys(d.datos).forEach(function (k) { if (/^rapido_[a-z_]+$/.test(k) && k !== 'rapido_defecto') guardar(k, d.datos[k]); });
+    })();
 
     // ---------- Mapa (canvas: dibuja miles de polígonos mucho más rápido en el celular) ----------
     // 🧭 Girado: 180° fijo (sur arriba), sin girar con dos dedos, con Shift ni con la brújula
@@ -2330,7 +2337,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             seccion('modos', 'Herramientas', modos.join(', ') || 'ninguna', '<span class="separador"></span>',
                 '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' +
                 '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' +
-                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>'; })(window.MapaRapido) +
+                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-defecto aria-pressed="' + !!leer('rapido_defecto', null) + '" title="Lo que el mapa abre prendido: guardar lo de ahora en su cuenta">⭐ Por defecto</button>' + '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>'; })(window.MapaRapido) +
                 '<button type="button" class="chip modo" data-precision aria-pressed="' + !!verPrecision + '" title="Círculo azul alrededor de su ubicación: el margen de error del GPS">◎ Precisión GPS</button>') +
             // Revisión de predios (catastro de Medellín): cada una se prende y se apaga sola; todas arrancan apagadas
             seccion('predios', '🏛️ Revisión de predios', OPC_PREDIOS.filter(function (o) { return predPref[o[0]]; }).map(function (o) { return o[1]; }).join(', ') || 'apagada', '<span class="separador"></span>',
@@ -2460,6 +2467,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (b.dataset.pred) return alternarPredio(b.dataset.pred);
         if (b.dataset.predLista) { if (movil.matches) plegarBarra(true); return b.dataset.predLista === 'areas' ? verAreas() : revisarVista(); }
         if (b.hasAttribute('data-sel')) return modoSel(!seleccion);
+        if (b.hasAttribute('data-defecto')) {
+            if (!window.MapaDefecto) return toast('Un momento: la página aún está cargando.');
+            window.MapaDefecto.abrir({ capa: function (k) { return NOMBRES_CAPA[k] || k; }, predio: function (k) { var o = OPC_PREDIOS.find(function (x) { return x[0] === k; }); return o ? o[1] : k; } });
+            return;
+        }
         if (b.hasAttribute('data-rec-lista')) {
             var R = window.MapaRapido;
             if (!R || !R.recordatorios) return toast('Los recordatorios todavía están cargando. Intente de nuevo en un momento.');
@@ -3861,6 +3873,10 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // ---------- Inicio ----------
     // mapa_rapido.html?lote=532,371  ·  ?mr=Z2CC0308  ·  ?c=2,7 (cuadrillas)  ·  ?q=dirección o lo que se escribe en el buscador
     // Desde la pre-ruta: ?lote=532,371,363&hechos=371&cerrados=363 (los demás quedan como pendientes)
+    // ⭐ La configuración por defecto de la cuenta (si cambió en otro equipo, avisa para aplicarla ya)
+    function conDefecto() { if (!window.MapaDefecto) return; window.MapaDefecto.ponerToast(toast); window.MapaDefecto.sincronizar(); }
+    if (window.MapaDefecto) conDefecto(); else window.addEventListener('defecto-lista', conDefecto, { once: true });
+    window.addEventListener('defecto-cambio', function () { pintarChips(); });
     var q = new URLSearchParams(location.search);
     if (q.has('hechos') || q.has('cerrados')) {
         estadoRuta = {};
