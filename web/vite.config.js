@@ -53,6 +53,13 @@ export default defineConfig({
         navigateFallback: null,
         runtimeCaching: [
           {
+            // El Mapa rápido (en campo, con poca señal): espera la versión publicada solo 2 s y si no, abre la guardada;
+            // la nueva se sigue bajando y queda para la próxima vez. Va antes de la regla general de páginas
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && url.pathname.endsWith('/mapa_rapido.html'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'paginas', networkTimeoutSeconds: 2, matchOptions: { ignoreSearch: true } },
+          },
+          {
             // Las páginas: con señal siempre la versión publicada (guardadas, el celular mostraba la vieja hasta
             // abrirla dos veces); sin señal, la última que se abrió. ?lote=... no cuenta para encontrarla guardada
             urlPattern: ({ request }) => request.mode === 'navigate',
@@ -65,12 +72,23 @@ export default defineConfig({
             options: { cacheName: 'capas', expiration: { maxEntries: 80 } },
           },
           {
-            // Fondos del mapa: lo ya visto queda disponible sin señal en campo
-            urlPattern: /^https:\/\/(mt1\.google\.com|[abc]\.tile\.openstreetmap\.org)\//,
+            // Fondos del mapa: lo ya visto queda disponible sin señal en campo (Google reparte entre mt0 y mt3)
+            urlPattern: /^https:\/\/(mt[0-3]\.google\.com|[abc]\.tile\.openstreetmap\.org)\//,
             handler: 'CacheFirst',
             options: {
               cacheName: 'teselas',
               expiration: { maxEntries: 4000, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // Ortofotos de la Alcaldía y Esri: lo ya visto sale al instante y sin señal. La Alcaldía no permite CORS y se
+            // guarda «opaca» (ocupa más de lo que pesa en el cupo del navegador): por eso un tope y, si falta espacio, se vacía
+            urlPattern: /^https:\/\/(www\.medellin\.gov\.co\/servidormapas\/rest\/services\/ServiciosCiudad\/IMAGEN_WEBM[^/]*\/MapServer\/tile|server\.arcgisonline\.com\/ArcGIS\/rest\/services\/World_Imagery\/MapServer\/tile)\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ortofotos',
+              expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 24 * 3600, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [0, 200] },
             },
           },

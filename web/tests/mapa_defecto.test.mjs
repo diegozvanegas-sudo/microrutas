@@ -20,6 +20,9 @@ test('defecto: el resumen dice en palabras lo que queda prendido', () => {
     assert.equal(r.Herramientas, '⏰ Vencidos');
     assert.equal(r['Ruta de Subsanaciones'], 'por revisar, pasaron el plazo · C4');
     assert.equal(Object.fromEntries(resumen({}))['Herramientas'], '◎ Precisión GPS', 'la precisión viene prendida de fábrica');
+    assert.equal(r.Modo, '🔀 Todo', 'sin modo guardado: todo junto');
+    assert.equal(Object.fromEntries(resumen({ rapido_modo: 'aseo' })).Modo, '🧹 Aseo');
+    assert.ok(Object.keys(capturar(equipo({ rapido_modo: 'cesped', rapido_modo_guardado: { aseo: { tramos: true } } }))).length === 2, 'el modo entra en ⭐ Por defecto');
 });
 test('defecto: iguales sin importar el orden de las claves', () => {
     assert.ok(iguales({ a: 1, b: { y: 2, x: 1 } }, { b: { x: 1, y: 2 }, a: 1 }));

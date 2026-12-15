@@ -65,7 +65,8 @@ function salirAparte() {
 // LV y RyT y antes de 🧰 Crear archivos. Se agrega aquí y no en cada página, así una página nueva de Aseo sale en todas
 var ASEO = [
     ['tramos.html', '🚶 Tramos a revisar', 'Tramos y sitios para revisar en los recorridos: ubicarlos en el mapa y armar el mensaje para el grupo'],
-    ['criticos.html', '🗑 Puntos críticos', 'La lista de los puntos críticos de basura: agregarlos, corregirlos y quitarlos']
+    ['criticos.html', '🗑 Puntos críticos', 'La lista de los puntos críticos de basura: agregarlos, corregirlos y quitarlos'],
+    ['mapa_rapido.html?modo=aseo', '🗺️ Mapa de aseo', 'El Mapa rápido solo con lo de aseo: barrido, tramos, puntos críticos y guía (public/js/mapa_modos.js)']
 ];
 function agregarAseo() {
     var nav = document.querySelector('.nav-app');

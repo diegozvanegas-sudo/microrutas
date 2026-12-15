@@ -16,6 +16,7 @@ import { estiloInstalacion } from '../sesion.js';
 import { crearRapido } from './rapido.js';
 import * as filtroTramos from './tramos_filtro.js';
 import { crearDefecto } from './defecto.js';
+import { pideCompleto, marcaDe, mezclar as mezclarAud, TOPE as TOPE_AUD } from './base_local.js';
 import './rapido.css';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -163,9 +164,35 @@ window.TramosRevisar = {
 };
 window.dispatchEvent(new Event('tramos-lista'));
 
-// Lo más nuevo de la base (solo si ya hay sesión en este equipo; el mapa no pide entrar)
+// Lo más nuevo de la base (solo si ya hay sesión en este equipo; el mapa no pide entrar). Es para la ficha del lote:
+// se pide cuando el mapa ya se ve (no le quita señal al fondo ni a los lotes al abrir) y no en 🧹 Aseo, que no muestra
+// lotes; si se pasa a 🌿 Césped o 🔀 Todo (evento «mapa-modo» de la página), se pide entonces. Mientras, la ficha usa la copia.
+// Las auditorías bajan solo lo que cambió (src/mapa/base_local.js); reportes y descuentos completos, como siempre
+// (su «actualizado» no cambia al corregirlos, así que no se puede pedir solo lo nuevo).
+var COLS_AUD = 'id, quincena, microrruta, lote, novedad, ac, decision, novedad_final, actualizado';
+function auditoriasDeLaBase(uid) {
+    var marca = leer('mapa_auditorias_marca', null), dia = hoy(), copia = leer('mapa_auditorias', null);
+    var completo = pideCompleto(marca, uid, dia) || !Array.isArray(copia);
+    var q = supabase.from('auditorias_zv').select(COLS_AUD).order('actualizado', { ascending: false }).limit(TOPE_AUD);
+    if (!completo) q = q.gte('actualizado', marca.desde);
+    return q.then(function (r) {
+        if (r.error) return r;
+        var filas = completo ? r.data : mezclarAud(copia, r.data, TOPE_AUD);
+        var guardada = true;
+        try { localStorage.setItem('mapa_auditorias', JSON.stringify(filas)); } catch (e) { guardada = false; /* sin espacio: queda en memoria */ }
+        var desde = marcaDe(filas) || (marca && marca.desde);
+        try {
+            if (guardada && desde) localStorage.setItem('mapa_auditorias_marca', JSON.stringify({ desde: desde, usuario: uid, completo: completo ? dia : marca.completo }));
+            else localStorage.removeItem('mapa_auditorias_marca');   // sin copia completa: la próxima vez se baja todo
+        } catch (e) { /* nada */ }
+        return { data: filas };
+    });
+}
+var pedidaBase = false;
 async function deLaBase() {
-    if (!configurado || !supabase) return;
+    if (pedidaBase || !configurado || !supabase) return;
+    if (leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
+    pedidaBase = true;
     try {
         var s = await supabase.auth.getSession();
         if (!s.data || !s.data.session) return;
@@ -173,19 +200,23 @@ async function deLaBase() {
         var r = await Promise.all([
             supabase.from('reportes_ejecucion').select('fecha, cuadrilla, items').gte('fecha', desde),
             supabase.from('descuentos').select('id, tipo, fecha, estado, filas'),
-            supabase.from('auditorias_zv').select('quincena, microrruta, lote, novedad, ac, decision, novedad_final, actualizado').order('actualizado', { ascending: false }).limit(5000)
+            auditoriasDeLaBase(s.data.session.user.id)
         ]);
         var cambio = false;
         if (!r[0].error) { base.reportes = r[0].data.map(function (x) { return { fecha: x.fecha, cuad: String(x.cuadrilla), items: x.items || [] }; }); cambio = true; }
         if (!r[1].error) { base.descuentos = r[1].data; cambio = true; }
-        if (!r[2].error) {
-            base.auditorias = r[2].data; cambio = true;
-            try { localStorage.setItem('mapa_auditorias', JSON.stringify(r[2].data)); } catch (e) { /* sin espacio: queda en memoria */ }
-        }
+        if (!r[2].error) { base.auditorias = r[2].data; cambio = true; }
         if (cambio) window.dispatchEvent(new Event('ficha-datos'));
-    } catch (e) { /* sin señal: queda lo del equipo */ }
+    } catch (e) { pedidaBase = false; /* sin señal: queda lo del equipo y se vuelve a intentar al volver la señal */ }
 }
-deLaBase();
+function cuandoSeVea(fn) {
+    // Tras cargar la página, un momento más y cuando el celular esté desocupado (máximo 1,5 s de espera extra)
+    var ir = function () { setTimeout(function () { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 1500 }); else fn(); }, 800); };
+    if (document.readyState === 'complete') ir(); else window.addEventListener('load', ir, { once: true });
+}
+cuandoSeVea(deLaBase);
+window.addEventListener('mapa-modo', function (e) { if (e.detail !== 'aseo') deLaBase(); });
+window.addEventListener('online', deLaBase);
 
 // La programación del mes (⭐ Especiales y «qué día le toca») sale de la base (programaciones, 0030): si llega una más
 // nueva que la del equipo, la página la vuelve a leer

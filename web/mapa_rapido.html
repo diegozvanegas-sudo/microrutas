@@ -7,6 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Mapa</title>
     <link rel="stylesheet" href="css/leaflet.css">
+    <!-- La ortofoto de la Alcaldía es el fondo de siempre: la conexión se abre mientras carga lo demás -->
+    <link rel="preconnect" href="https://www.medellin.gov.co">
     <style>
     :root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5; }
     * { box-sizing: border-box; }
@@ -35,6 +37,10 @@
     @media (min-width: 761px) { .chips { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; } }
     .salto { flex-basis: 100%; height: 0; }
     .grupo, .grupo-cuerpo, .fila-quitar { display: contents; }
+    /* 🔀 Modo del mapa (Todo, 🌿 Césped, 🧹 Aseo): botones unidos al inicio de la barra */
+    .modo-mapa { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: #f4f7f8; padding: 2px; gap: 2px; margin-right: 4px; }
+    .modo-mapa .chip.modo-m { border: 0; background: none; padding: 5px 11px; }
+    .modo-mapa .chip.modo-m[aria-pressed="true"] { background: var(--brand); color: #fff; box-shadow: none; }
     .chip.quitar-todo { color: #b91c1c; border-color: #fca5a5; }
     .chip.quitar-todo:disabled { color: var(--muted); border-color: var(--line); opacity: .55; cursor: default; }
     .sec { display: none; }
@@ -278,6 +284,8 @@
         #hoja-capas .grupo:first-child, #hoja-capas .fila-quitar + .grupo { border-top: 0; }
         /* En el celular «Quitar todo» va en la cabecera, junto a Listo (el de la barra del computador se esconde) */
         #hoja-capas .fila-quitar { display: none; }
+        #hoja-capas .modo-mapa { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; margin: 0 0 12px; padding: 3px; }
+        #hoja-capas .modo-mapa .chip.modo-m { justify-content: center; min-height: 44px; padding: 8px 4px; font-size: 15px; border-radius: 10px; }
         .hoja-acc { display: flex; align-items: center; gap: 8px; }
         #hoja-quitar { padding: 10px 14px; font-size: 14px; min-height: 40px; border-radius: 10px; }
         #hoja-capas .sec { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 2px; background: none; color: var(--ink); border-radius: 0; font-size: 16px; text-align: left; }
@@ -412,6 +420,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
 <script src="js/direcciones.js"></script>
 <script src="js/entre_calles.js"></script>
 <script src="js/camara_marca.js"></script>
+<script src="js/mapa_modos.js"></script>
 <!-- Datos de la ficha del lote (pendientes, reportes, descuentos, auditoría, requerimientos, PQR y propuesta): src/mapa -->
 <script type="module" src="/src/mapa/main.js"></script>
 <script>
@@ -452,12 +461,13 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     try { var vistaGiro = JSON.parse(sessionStorage.getItem('mapa_girado_vista')); sessionStorage.removeItem('mapa_girado_vista'); if (vistaGiro) map.setView(vistaGiro.c, vistaGiro.z); } catch (e) {}
     L.control.zoom({ position: 'topleft' }).addTo(map);
     // Google reparte los cuadros en mt0..mt3: pedirlos a los cuatro carga más rápido
-    var satelite = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { subdomains: '0123', maxZoom: 21, maxNativeZoom: 20, attribution: 'Imágenes © Google' });
+    // crossOrigin en Google y Calles (permiten CORS): el celular las guarda con su peso real. No en las de la Alcaldía (no lo permite)
+    var satelite = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { crossOrigin: true, subdomains: '0123', maxZoom: 21, maxNativeZoom: 20, attribution: 'Imágenes © Google' });
     // Híbrido: la misma foto de Google con nombres de calles y barrios encima
-    var hibrido = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { subdomains: '0123', maxZoom: 21, maxNativeZoom: 20, attribution: 'Imágenes © Google' });
+    var hibrido = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { crossOrigin: true, subdomains: '0123', maxZoom: 21, maxNativeZoom: 20, attribution: 'Imágenes © Google' });
     // Esri (Maxar): otra fecha y otros colores; en Medellín solo llega hasta el zoom 19, más cerca se estira
     var esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19, attribution: 'Imágenes © Esri, Maxar' });
-    var calles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
+    var calles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { crossOrigin: true, maxZoom: 21, maxNativeZoom: 19, attribution: '© OpenStreetMap' });
     // Ortofoto oficial de la Alcaldía (agosto 2025): los lotes se dibujaron sobre ella, así que cuadran con andenes y separadores.
     // Google se ve corrido unos metros en Medellín por la inclinación de sus fotos.
     var orto = L.tileLayer('https://www.medellin.gov.co/servidormapas/rest/services/ServiciosCiudad/IMAGEN_WEBM_2024/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 21, attribution: 'Ortofoto © Alcaldía de Medellín' });
@@ -1055,7 +1065,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         comunas: { color: '#e41a1c', weight: 2, fill: false },
         operativos: { color: 'rgba(35,35,35,.4)', weight: 1, fillColor: 'rgb(237,171,21)', fillOpacity: .4 },
         rutas_sif: { color: '#e5f214', weight: 3 },
-        espartillos: { color: '#00f5d4', weight: 2, opacity: 1, fillColor: '#00f5d4', fillOpacity: .55 },
+        // smoothFactor 2 en las capas más pesadas (Espartillos, LV, RyT): con el mapa lejos dibuja menos puntos; de cerca igual
+        espartillos: { color: '#00f5d4', weight: 2, opacity: 1, fillColor: '#00f5d4', fillOpacity: .55, smoothFactor: 2 },
         // Sombreado con el color de cada zona (p.c); va en su propio panel, debajo de los lotes, y no captura clics
         zonas: { weight: 2, opacity: .9, fillOpacity: .25, interactive: false, pane: 'zonas', renderer: L.canvas({ pane: 'zonas' }) },
         puntos_criticos: { radius: 7, color: '#fff', weight: 2, fillColor: '#0288d1', fillOpacity: 1, bubblingMouseEvents: false },
@@ -1073,8 +1084,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         barrido_noche: { weight: 4, opacity: .95, bubblingMouseEvents: false },
         // Microrrutas de LV y RyT (GeoPDF de Emvarias, tools/rutas_desde_geopdf.py): cada ruta con su color (p.c, distinto
         // al de sus vecinas); RyT punteada para no confundirla con LV
-        rutas_lv: { weight: 3, opacity: .9, bubblingMouseEvents: false },
-        rutas_ryt: { weight: 3, opacity: .9, dashArray: '7 5', bubblingMouseEvents: false }
+        rutas_lv: { weight: 3, opacity: .9, bubblingMouseEvents: false, smoothFactor: 2 },
+        rutas_ryt: { weight: 3, opacity: .9, dashArray: '7 5', bubblingMouseEvents: false, smoothFactor: 2 }
     };
     // Capas de microrrutas: al tocar una se resalta, salen inicio y fin y se abre su ficha
     var CAPAS_RUTA = { barrido_dom: 'Microrruta de barrido', barrido_manana: 'Microrruta de barrido de mañana', barrido_tarde: 'Microrruta de barrido de tarde',
@@ -2029,6 +2040,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // «🔭 Ver todo al abrir» (Cuadrillas): apagado, el mapa arranca cerca (encuadrar todas alejaba el mapa a todo el valle)
     var encuadrarAlAbrir = leer('rapido_encuadrar', false) === true;
     var capasActivas = leer('rapido_capas', []).filter(function (k) { return IDX.capas && IDX.capas[k]; });
+    // 🔀 Modo del mapa (public/js/mapa_modos.js): 'todo', 'cesped' o 'aseo'; cada uno muestra solo sus secciones y capas
+    var MM = window.MapaModos, modoMapa = MM.valido(leer('rapido_modo', 'todo'));
     var filtroRutas = leer('rapido_filtro_rutas', null);
     if (!filtroRutas || !Array.isArray(filtroRutas.z) || !Array.isArray(filtroRutas.j)) filtroRutas = { z: [], j: [] };
     var ZONAS_RUTA = ['1', '2', '3', '4', '5', '6', '7', '8'];
@@ -2336,6 +2349,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // En el computador el título no se ve y los botones siguen en la barra (antes: el separador o la etiqueta "antes").
     var plegadas = leer('rapido_secciones', { capas: true });
     function seccion(id, titulo, resumen, antes, botones) {
+        if (!MM.veSeccion(modoMapa, id)) return '';   // del otro modo (🌿 Césped / 🧹 Aseo): no sale
         var cerrada = !!plegadas[id];
         return '<div class="grupo' + (cerrada ? ' plegado' : '') + '">' +
             '<button type="button" class="sec" data-sec="' + id + '" aria-expanded="' + !cerrada + '"><b>' + titulo + '</b><span class="res">' + esc(resumen) + '</span><span class="flecha">' + (cerrada ? '▸' : '▾') + '</span></button>' +
@@ -2346,13 +2360,18 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var capaChip = function (k) {
             return '<button type="button" class="chip capa" data-capa="' + k + '" aria-pressed="' + (capasActivas.indexOf(k) !== -1) + '" title="' + IDX.capas[k].kb + ' KB">' + NOMBRES_CAPA[k] + '</button>';
         };
-        var ks = Object.keys(IDX.capas || {}), ksRuta = Object.keys(CAPAS_RUTA).filter(function (k) { return ks.indexOf(k) !== -1; }), ksOtras = ks.filter(function (k) { return !CAPAS_RUTA[k]; });
+        var ks = Object.keys(IDX.capas || {}).filter(function (k) { return MM.veCapa(modoMapa, k); }), ksRuta = Object.keys(CAPAS_RUTA).filter(function (k) { return ks.indexOf(k) !== -1; }), ksOtras = ks.filter(function (k) { return !CAPAS_RUTA[k]; });
         var puestas = function (lista) { return lista.filter(function (k) { return capasActivas.indexOf(k) !== -1; }).map(function (k) { return NOMBRES_CAPA[k]; }); };
         var modos = [vencidos && '⏰ Vencidos', seleccion && '☑ Pre-ruta', verPrecision && '◎ GPS'].filter(Boolean);
         var filtroTxt = filtroRutas.z.map(function (z) { return 'Z' + z; }).concat(filtroRutas.j.map(textoJornada));
         var hayAlgo = activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn ||
             OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn;
+        var TIT_MODO = { todo: 'Todo junto, como siempre', cesped: 'Solo lo del corte de césped: cuadrillas, lotes, predios y especiales',
+            aseo: 'Solo lo de aseo: microrrutas de barrido, tramos, puntos críticos y guía de recorridos' };
         $('chips').innerHTML =
+            '<div class="modo-mapa" role="group" aria-label="Qué trabajo ver en el mapa">' + MM.MODOS.map(function (m) {
+                return '<button type="button" class="chip modo-m" data-modo-mapa="' + m[0] + '" aria-pressed="' + (modoMapa === m[0]) + '" title="' + TIT_MODO[m[0]] + '">' + m[1] + '</button>';
+            }).join('') + '</div>' +
             '<div class="fila-quitar"><button type="button" class="chip quitar-todo" data-quitar-todo' + (hayAlgo ? '' : ' disabled') +
                 ' title="Apagar de una vez cuadrillas, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
                 '<button type="button" class="chip" data-todas aria-pressed="' + todas + '" title="Cargar todas las cuadrillas">Todas</button>' +
@@ -2364,9 +2383,9 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                 // Preferencia de este equipo: al abrir el mapa, alejarlo para que se vea completo lo de las cuadrillas prendidas
                 '<button type="button" class="chip modo" data-encuadrar-abrir aria-pressed="' + encuadrarAlAbrir + '" title="Al abrir el mapa, mostrar completo todo lo de las cuadrillas prendidas (queda en este equipo)">🔭 Ver todo al abrir</button>') +
             seccion('modos', 'Herramientas', modos.join(', ') || 'ninguna', '<span class="separador"></span>',
-                '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' +
-                '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' +
-                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-defecto aria-pressed="' + !!leer('rapido_defecto', null) + '" title="Lo que el mapa abre prendido: guardar lo de ahora en su cuenta">⭐ Por defecto</button>' + '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>'; })(window.MapaRapido) +
+                (MM.veHerramienta(modoMapa, 'vencidos') ? '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' : '') +
+                (MM.veHerramienta(modoMapa, 'sel') ? '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' : '') +
+                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-defecto aria-pressed="' + !!leer('rapido_defecto', null) + '" title="Lo que el mapa abre prendido: guardar lo de ahora en su cuenta">⭐ Por defecto</button>' + (MM.veHerramienta(modoMapa, 'rec') ? '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>' : ''); })(window.MapaRapido) +
                 '<button type="button" class="chip modo" data-precision aria-pressed="' + !!verPrecision + '" title="Círculo azul alrededor de su ubicación: el margen de error del GPS">◎ Precisión GPS</button>') +
             // Revisión de predios (catastro de Medellín): cada una se prende y se apaga sola; todas arrancan apagadas
             seccion('predios', '🏛️ Revisión de predios', OPC_PREDIOS.filter(function (o) { return predPref[o[0]]; }).map(function (o) { return o[1]; }).join(', ') || 'apagada', '<span class="separador"></span>',
@@ -2412,7 +2431,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         activas.forEach(function (c) { n += IDX.cuadrillas[c].n; kb += IDX.cuadrillas[c].kb; });
         var faltan = activas.filter(function (c) { return !grupos[c]; }).length;
         // En el celular las cuadrillas están en la hoja del botón 🗂 Capas (abajo); en el computador, en esta barra
-        $('estado').textContent = !activas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija una o varias cuadrillas para ver sus lotes.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
+        $('estado').textContent = !activas.length && modoMapa === 'aseo' ? '🧹 Aseo: prenda las microrrutas de barrido, los tramos o los puntos críticos.' : !activas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija una o varias cuadrillas para ver sus lotes.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
             (faltan ? 'Cargando… ' : '') + (activas.length === 1 ? (activas[0] === 'sin' ? 'Sin cuadrilla' : 'Cuadrilla ' + activas[0]) : activas.length + ' cuadrillas') +
             ' · ' + n.toLocaleString('es-CO') + ' lotes · ' + (kb >= 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB');
         pintarPlegar();
@@ -2440,6 +2459,47 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (capasExtra[k]) capasExtra[k].addTo(map);
         else cargarArchivo('capa_' + k, function () { if (capasActivas.indexOf(k) !== -1) capasExtra[k].addTo(map); });
     }
+    // ---------- 🔀 Modos del mapa: Todo, 🌿 Césped, 🧹 Aseo (public/js/mapa_modos.js) ----------
+    // Lo del modo que se oculta se apaga (no se descarga) y queda en rapido_modo_guardado; vuelve al volver a mostrarse.
+    function aplicarModo(nuevo, inicio) {
+        nuevo = MM.valido(nuevo);
+        var antes = { cuadrillas: activas.slice(), capas: capasActivas.slice(), predios: JSON.parse(JSON.stringify(predPref)), especiales: !!espOn,
+            vencidos: !!vencidos, tramos: !!trOn, guia: { on: guiaPref.on.slice(), hoy: !!guiaPref.hoy } };
+        var r = MM.cambiar(antes, leer('rapido_modo_guardado', {}), nuevo), e = r.estado;
+        modoMapa = nuevo;
+        guardar('rapido_modo', modoMapa);
+        guardar('rapido_modo_guardado', r.guardado);
+        var fuera = function (a, b) { return a.filter(function (k) { return b.indexOf(k) === -1; }); };
+        var capasFuera = fuera(antes.capas, e.capas), capasDentro = fuera(e.capas, antes.capas);
+        capasActivas = e.capas; guardar('rapido_capas', capasActivas);
+        activas = e.cuadrillas.filter(function (c) { return IDX.cuadrillas[c]; }); guardar('rapido_cuadrillas', activas);
+        predPref = e.predios; guardar('rapido_predios', predPref);
+        espOn = e.especiales; guardar('rapido_especiales', espOn);
+        vencidos = e.vencidos; guardar('rapido_vencidos', vencidos);
+        guiaPref.on = e.guia.on; guiaPref.hoy = e.guia.hoy; guardar('rapido_guia', guiaPref);
+        var trAhora = e.tramos;
+        pintarBuscador(); pintarControlPrivados();
+        if (inicio) { trOn = trAhora; guardar('rapido_tramos', trOn); return; }   // al abrir, el arranque pinta lo que quedó prendido
+        window.dispatchEvent(new CustomEvent('mapa-modo', { detail: modoMapa }));   // src/mapa/main.js pide los datos de la ficha si faltan
+        if (modoMapa !== 'cesped' && !trSync) sincronizarTramos();
+        if (seleccion && !MM.veHerramienta(modoMapa, 'sel')) modoSel(false);
+        if (barridoSel.length && capasFuera.some(function (k) { return CAPAS_RUTA[k]; })) { quitarBarridoSel(); cerrarFicha(); }
+        if (!OPC_PREDIOS.some(function (o) { return predPref[o[0]]; })) capaPredios.clearLayers();
+        capasFuera.forEach(function (k) { mostrarCapa(k, false); });
+        capasDentro.forEach(function (k) { mostrarCapa(k, true); });
+        if (antes.vencidos !== vencidos) { repintarLotes(); if (!vencidos && !estadoRuta) $('leyenda').hidden = true; }
+        if (antes.especiales !== espOn) { pintarEspeciales(); if (espOn && especiales().length) { sincronizarEsp(); ubicarEspeciales(); } }
+        if (guias.length) pintarGuia(false);
+        if (trAhora !== trOn) alternarTramos(trAhora);
+        mostrarCuadrillas(false);
+    }
+    function cambiarModo(m) {
+        m = MM.valido(m);
+        if (m === modoMapa) return;
+        aplicarModo(m);
+        toast({ todo: '🔀 Todo: se ve todo junto, como siempre.', cesped: '🌿 Césped: cuadrillas, lotes, predios y especiales. Lo de aseo queda guardado.',
+            aseo: '🧹 Aseo: barrido, tramos, puntos críticos y guía. Lo de césped queda guardado.' }[m]);
+    }
     // «✕ Quitar todo»: deja el mapa limpio de una vez (cuadrillas, herramientas, predios, capas, microrrutas, guía y filtro)
     function quitarTodo() {
         if (seleccion) modoSel(false);
@@ -2461,6 +2521,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (espOn) { espOn = false; guardar('rapido_especiales', false); pintarEspeciales(); }
         if (trOn) alternarTramos(false);
         activas = [];
+        guardar('rapido_modo_guardado', {});   // tampoco vuelve lo guardado de 🌿 Césped / 🧹 Aseo
         mostrarCuadrillas(false);
         toast('Se quitó todo del mapa. Elija de nuevo lo que quiere ver.');
     }
@@ -2469,6 +2530,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var b = ev.target.closest('button');
         if (!b) return;
         if (b.hasAttribute('data-quitar-todo')) return quitarTodo();
+        if (b.dataset.modoMapa) return cambiarModo(b.dataset.modoMapa);
         if (b.dataset.sec) {
             plegadas[b.dataset.sec] = !plegadas[b.dataset.sec];
             guardar('rapido_secciones', plegadas);
@@ -2576,6 +2638,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (faltan.length) toast('No se encontró: ' + faltan.map(function (k) { return k.v; }).join(', '));
         claves = claves.filter(function (k) { return k.cuad; });
         if (!claves.length) return;
+        // En 🧹 Aseo no se ven los lotes: buscar uno pasa a 🌿 Césped (lo de aseo queda guardado para cuando vuelva)
+        if (modoMapa === 'aseo') { aplicarModo('cesped'); toast('Pasó a 🌿 Césped para mostrar el lote. Lo de aseo vuelve al tocar 🧹 Aseo o 🔀 Todo.'); }
         // Activa las cuadrillas que hagan falta, sin quitar las que ya estaban
         claves.forEach(function (k) { if (activas.indexOf(k.cuad) === -1) activas.push(k.cuad); });
         mostrarCuadrillas(false);
@@ -3781,7 +3845,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                 return r;
             }, function () { return null; });
     }
-    window.addEventListener('tramos-lista', function () { pintarTramos(); pintarChips(); if (!trSync && !new URLSearchParams(location.search).get('tramo')) sincronizarTramos(); });
+    // En 🌿 Césped los tramos no se ven: no se piden al abrir (sí se suben los dibujos pendientes); se piden al pasar a 🧹 o 🔀
+    window.addEventListener('tramos-lista', function () {
+        pintarTramos(); pintarChips();
+        if (!trSync && !new URLSearchParams(location.search).get('tramo') && (modoMapa !== 'cesped' || Object.keys(trPend).length)) sincronizarTramos();
+    });
     function alternarTramos(si) {
         trOn = si == null ? !trOn : si;
         guardar('rapido_tramos', trOn);
@@ -4000,6 +4068,13 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         });
     }
     $('btn-completo').href = 'index.html' + location.search; // el mapa completo también entiende ?lote= y ?mr=
+    // 🔀 Modo con que abre (?modo=, o el que pide el enlace: lotes → césped, tramo/punto/guía → aseo)
+    var modoAbre = MM.deEnlace(function (k) { return q.get(k); }, modoMapa);
+    if (modoAbre !== modoMapa) {
+        aplicarModo(modoAbre, true);
+        if (!q.get('modo')) setTimeout(function () { toast({ todo: 'Abrió en 🔀 Todo', cesped: 'Abrió en 🌿 Césped', aseo: 'Abrió en 🧹 Aseo' }[modoAbre] + ' por el enlace. Cambie el modo arriba del panel de capas.'); }, 400);
+    }
+    pintarChips();
     if (q.get('c')) activas = q.get('c').split(',').filter(function (c) { return IDX.cuadrillas[c]; });
     plegarBarra(movil.matches || plegada); // en el celular la hoja arranca cerrada
     // Al abrir no se encuadran todas las cuadrillas guardadas (alejaba el mapa a todo el valle); solo si vienen en el enlace (?c=)

@@ -12,7 +12,8 @@
 export var CLAVES = {
     cuadrillas: 'rapido_cuadrillas', capas: 'rapido_capas', filtroRutas: 'rapido_filtro_rutas', guia: 'rapido_guia',
     especiales: 'rapido_especiales', tramos: 'rapido_tramos', tramosFiltro: 'rapido_tramos_filtro', predios: 'rapido_predios',
-    vencidos: 'rapido_vencidos', precision: 'rapido_precision', encuadrar: 'rapido_encuadrar', filtroRuta: 'rapido_filtro_ruta'
+    vencidos: 'rapido_vencidos', precision: 'rapido_precision', encuadrar: 'rapido_encuadrar', filtroRuta: 'rapido_filtro_ruta',
+    modo: 'rapido_modo', modoGuardado: 'rapido_modo_guardado'   // 🔀 modo del mapa y lo apagado del otro modo (public/js/mapa_modos.js)
 };
 export var COPIA = 'rapido_defecto', CLAVE_BASE = 'mapa_defecto';
 var LISTA = Object.keys(CLAVES).map(function (k) { return CLAVES[k]; });
@@ -46,7 +47,9 @@ export function resumen(datos, nombres) {
     var filtroRutas = (fr.z || []).map(function (z) { return 'Z' + z; }).concat((fr.j || []).map(String));
     var herr = [datos[CLAVES.vencidos] && '⏰ Vencidos', datos[CLAVES.precision] !== false && '◎ Precisión GPS', datos[CLAVES.encuadrar] && '🔭 Ver todo al abrir'].filter(Boolean);
     var ruta = datos[CLAVES.filtroRuta] || null;
+    var modo = { cesped: '🌿 Césped', aseo: '🧹 Aseo' }[datos[CLAVES.modo]] || '🔀 Todo';
     return [
+        ['Modo', modo],
         ['Cuadrillas', cuads.length ? cuads.map(nombreCuad).join(', ') : 'ninguna'],
         ['Capas', capas.length ? capas.join(', ') : 'ninguna'],
         filtroRutas.length ? ['Rutas (zonas y jornadas)', filtroRutas.join(', ')] : null,
