@@ -85,6 +85,8 @@ async function guardarPunto(p, msg) {
 }
 
 // ---------- Lista ----------
+// Botón solo con ícono: el nombre sale al dejar el puntero o el dedo encima (title) y lo lee el lector de pantalla (aria-label)
+function ico(tag, attr, icono, nombre) { return '<' + tag + ' type="button" class="secundario pc-ico" ' + attr + ' title="' + esc(nombre) + '" aria-label="' + esc(nombre) + '">' + icono + '</' + tag + '>'; }
 // orden: { n, m } si se ve dentro de un tramo (n = en qué orden se pasa, m = metros a la vía)
 function tarjeta(p, orden) {
     var z = zonaNormal(p.zona) || p.zona, desc = String(p.descripcion || '').trim();
@@ -101,13 +103,14 @@ function tarjeta(p, orden) {
         '<div class="pc-nombre">' + esc(p.nombre || p.direccion || 'Punto crítico') + '</div>' +
         (p.direccion && p.direccion !== p.nombre ? '<div class="pc-detalle">📍 ' + esc(p.direccion) + '</div>' : '') +
         (desc ? '<div class="pc-detalle">📝 ' + esc(recorte(desc, 220)) + '</div>' : '') +
-        '<div class="pc-coord">' + coordTxt(p) + (orden && orden.m > 5 ? ' · a ' + orden.m + ' m de la vía' : '') + '</div>' +
-        '<div class="pc-acciones">' +
-            '<button type="button" class="secundario" data-editar>✏️ Editar</button>' +
-            '<a class="boton secundario" href="mapa_rapido.html?critico=' + encodeURIComponent(p.id) + '" data-seccion="mapa">🗺️ Ver en el mapa</a>' +
-            '<button type="button" class="secundario" data-copiar>📋 Copiar</button>' +
-            (p.quitado ? '<button type="button" class="secundario" data-poner>↩ Volver a ponerlo</button>'
-                : '<button type="button" class="secundario" data-quitar title="Ya se recuperó: deja de verse en el mapa">✓ Ya no es crítico</button>') +
+        '<div class="pc-item-pie">' +
+            '<div class="pc-coord">' + coordTxt(p) + (orden && orden.m > 5 ? ' · a ' + orden.m + ' m de la vía' : '') + '</div>' +
+            '<div class="pc-acciones">' +
+                ico('button', 'data-editar', '✏️', 'Editar') +
+                '<a class="boton secundario pc-ico" href="mapa_rapido.html?critico=' + encodeURIComponent(p.id) + '" data-seccion="mapa" title="Ver en el mapa" aria-label="Ver en el mapa">🗺️</a>' +
+                ico('button', 'data-copiar', '📋', 'Copiar para WhatsApp') +
+                (p.quitado ? ico('button', 'data-poner', '↩', 'Volver a ponerlo') : ico('button', 'data-quitar', '✓', 'Ya no es crítico (ya se recuperó: deja de verse en el mapa)')) +
+            '</div>' +
         '</div></article>';
 }
 function pintar() {
