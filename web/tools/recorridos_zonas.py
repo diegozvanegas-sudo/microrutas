@@ -299,9 +299,16 @@ ALIAS = {'carabobo': ['Carabobo'], 'avenida carabobo': ['Carabobo'], 'bolivar': 
          'autopista norte': ['Autopista Norte'], 'av regional': REG, 'avenida regional': REG}
 
 
+def norm_base(t):
+    """Igual que NORM de la Base: sin «(aclaración)» al final y «Av» = «Avenida»."""
+    return re.sub(r'^av\.?\s+', 'avenida ', re.sub(r'\s*\(.*\)$', '', sin_tilde(t)))
+
+
 def vias_de_base(texto):
-    """«Carrera 50 – Palacé» → [(texto, nombres)] con una sola vía; «Calle 73 – Calle 74» → dos vías; sin nombres = solo texto."""
-    partes = [p.strip() for p in re.split(r'\s+[–-]\s+', texto) if p.strip()]
+    """«Carrera 50 – Palacé» → [(texto, nombres)] con una sola vía; «Calle 73 – Calle 74» → dos vías; sin nombres = solo texto.
+    Lo de entre paréntesis también se lee («Ayacucho (Calle 49)»); una «Avenida …» o «Vía …» sin número se busca por su nombre."""
+    t2 = re.sub(r'\(([^)]*)\)', lambda m: ' – ' + m.group(1).split(',')[0], texto)
+    partes = [p.strip() for p in re.split(r'\s+[–-]\s+', t2) if p.strip()]
     numeradas, otras = [], []
     for p in partes:
         m = re.match(r'^(avenida |av\.? )?(calle|carrera|transversal|diagonal|circular) (\d+[a-z]{0,2})$', sin_tilde(p))
@@ -309,16 +316,22 @@ def vias_de_base(texto):
             tipo, n = m.group(2).capitalize(), m.group(3).upper()
             numeradas.append((p, [tipo + ' ' + n, 'Avenida ' + tipo + ' ' + n]))
         elif sin_tilde(p) in ALIAS: otras += ALIAS[sin_tilde(p)]
+        elif re.match(r'^(avenida|autopista|via|circular) [a-z]', sin_tilde(p)): otras.append(p)
     if not numeradas: return [(texto, otras)]
     if len(numeradas) == 1: return [(texto, numeradas[0][1] + otras)]
     return [(p, noms) for p, noms in numeradas]
 
 
 def leer_base(archivo):
-    """Filas de base_info exportadas ({zona, texto, mensaje}) → VIAS y LUGARES de esas zonas."""
+    """Filas de base_info exportadas ({zona, texto, mensaje}) → VIAS y LUGARES de esas zonas. Si el texto ya está en VIAS
+    (misma vía, aunque diga «Av» o tenga aclaración), se usan sus nombres y su rango; los sitios de LUGARES no van como vía."""
     vias, lugares, sin_sitio = {}, {}, []
     for f in json.load(open(archivo, encoding='utf-8')):
         z, t = f['zona'], f['texto']
+        conocida = [v for v in VIAS.get(z, []) if norm_base(v[0]) == norm_base(t)]
+        if any(norm_base(x[0]) == norm_base(t) for x in LUGARES.get(z, [])): continue
+        if conocida and not (f.get('mensaje') or '').startswith('📍'):
+            vias.setdefault(z, []).append((t, conocida[0][1], conocida[0][2])); continue
         if (f.get('mensaje') or '').startswith('📍'):
             c = SITIOS.get(sin_tilde(re.split(r'\s+[–-]\s+', t)[0]))
             if c: lugares.setdefault(z, []).append((t, c))

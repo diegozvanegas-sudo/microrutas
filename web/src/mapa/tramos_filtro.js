@@ -85,3 +85,7 @@ export function etiqueta(t) {
     if (resto.length > MAX_RESTO) resto = resto.slice(0, MAX_RESTO - 1).trim() + '…';
     return { titulo: titulo, resto: resto };
 }
+
+// Color de cada zona en el mapa (líneas, puntos y el punto del chip). Ninguno es el azul ni el naranja de los puntos críticos.
+var COLORES = { 'Zona 1': '#7c3aed', 'Zona 2': '#db2777', 'Zona 3': '#16a34a', 'Zona 4': '#4338ca', 'Zona 5': '#b45309', 'Zona 6': '#0e7490', 'Zona 7': '#be123c' };
+export function colorZona(zona) { return COLORES[zona] || '#64748b'; }

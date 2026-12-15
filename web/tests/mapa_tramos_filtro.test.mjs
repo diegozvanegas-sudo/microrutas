@@ -56,3 +56,11 @@ test('etiqueta separa el título del recorrido y recorta lo demás', () => {
     const largo = F.etiqueta({ tramo: 'T: ' + 'x'.repeat(300) });
     assert.ok(largo.resto.length <= 110 && largo.resto.endsWith('…'));
 });
+
+test('colorZona: uno distinto por zona y gris sin zona', () => {
+    const cs = ['Zona 1', 'Zona 2', 'Zona 3', 'Zona 4', 'Zona 5', 'Zona 6', 'Zona 7'].map(F.colorZona);
+    assert.equal(new Set(cs).size, 7);
+    assert.ok(!cs.includes('#0288d1') && !cs.includes('#f97316'), 'no se confunde con los puntos críticos');
+    assert.equal(F.colorZona('Sin zona'), '#64748b');
+    assert.equal(F.colorZona(F.zonaDe({ zona: 'zona 3' })), '#16a34a');
+});

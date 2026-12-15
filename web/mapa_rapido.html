@@ -326,9 +326,9 @@
     .tr-sel-lista .tr-sel-zona { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px; }
     .tr-sel-item { box-sizing: border-box; flex: 1; min-width: 0; white-space: normal; display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 7px 10px;
                    border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
-    .tr-sel-item[aria-pressed="true"] { color: var(--ink); border-color: #7c3aed; box-shadow: inset 0 0 0 1px #7c3aed; }
+    .tr-sel-item[aria-pressed="true"] { color: var(--ink); border-color: var(--tr-color, #7c3aed); box-shadow: inset 0 0 0 1px var(--tr-color, #7c3aed); }
     .tr-sel-item i { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 2px solid #b8c6cd; font-style: normal; font-size: 13px; line-height: 15px; text-align: center; color: #fff; }
-    .tr-sel-item[aria-pressed="true"] i { background: #7c3aed; border-color: #7c3aed; }
+    .tr-sel-item[aria-pressed="true"] i { background: var(--tr-color, #7c3aed); border-color: var(--tr-color, #7c3aed); }
     .tr-sel-item span { flex: 1; min-width: 0; }
     .tr-sel-item b { display: block; overflow-wrap: anywhere; font-size: 13px; }
     .tr-sel-item small { display: block; font-size: 12px; overflow-wrap: anywhere; }
@@ -2392,7 +2392,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             ((trLista || []).length || trOn ? seccion('tramos', '🚶 Tramos a revisar', trOn ? trVisibles().length + ' de ' + (trLista || []).length + ' en el mapa' : 'apagados', '<span class="separador"></span>',
                 '<button type="button" class="chip capa" data-tr-on aria-pressed="' + trOn + '" title="Tramos pendientes de revisar en los recorridos de aseo">🚶 Tramos (' + (trLista || []).length + ')</button>' +
                 (trOn && trFiltro() ? trFiltro().zonas(trLista).filter(function (z, i, a) { return a.length > 1; }).map(function (z) {
-                    return '<button type="button" class="chip filtro" data-tr-zona="' + esc(z.zona) + '" aria-pressed="' + (trPref.zonas.indexOf(z.zona) !== -1) + '" title="Solo los tramos de ' + esc(z.zona) + ' (se pueden elegir varias; ninguna = todas)">' + esc(z.zona) + ' (' + z.n + ')</button>';
+                    return '<button type="button" class="chip filtro" data-tr-zona="' + esc(z.zona) + '" aria-pressed="' + (trPref.zonas.indexOf(z.zona) !== -1) + '" title="Solo los tramos de ' + esc(z.zona) + ' (se pueden elegir varias; ninguna = todas)"><span class="punto" style="background:' + trFiltro().colorZona(z.zona) + '"></span>' + esc(z.zona) + ' (' + z.n + ')</button>';
                 }).join('') +
                     '<button type="button" class="chip capa" data-tr-elegir title="Ver solo uno o los tramos que elija">🎯 Elegir tramos (' + trVisibles().length + ')</button>' +
                     (IDX.capas && IDX.capas.puntos_criticos ? capaChip('puntos_criticos') : '') +
@@ -3669,6 +3669,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // enlace ?tramo=, que se ve aunque el filtro lo esconda. pcEligiendo: «➕ Punto crítico» espera el toque en el mapa.
     var trPref = leer('rapido_tramos_filtro', { zonas: [], ocultos: [] }), trForzado = null, pcEligiendo = false;
     function trFiltro() { return window.TramosRevisar && window.TramosRevisar.filtro; }
+    // Color de la zona del tramo (src/mapa/tramos_filtro.js); sin el módulo todavía, el morado de siempre
+    function colorTr(t) { var F = trFiltro(); return F ? F.colorZona(F.zonaDe(t)) : COLOR_TR; }
     function trVisibles() { var F = trFiltro(); return F ? trLista.filter(function (t) { return F.visible(t, trPref, trForzado); }) : trLista; }
     function guardarFiltroTr(p) {
         trPref = p; guardar('rapido_tramos_filtro', trPref);
@@ -3688,14 +3690,14 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             '<div class="cab"><span class="titulo">🚶 Elegir tramos</span></div>' +
             '<div class="mr">' + vis + ' de ' + trLista.length + ' en el mapa. Toque un tramo para mostrarlo u ocultarlo, o «Solo» para ver únicamente ese.</div>' +
             (zs.length > 1 ? '<div class="tr-sel-zonas">' + zs.map(function (z) {
-                return '<button type="button" class="chip filtro" data-tr-zona="' + esc(z.zona) + '" aria-pressed="' + (trPref.zonas.indexOf(z.zona) !== -1) + '">' + esc(z.zona) + ' (' + z.n + ')</button>';
+                return '<button type="button" class="chip filtro" data-tr-zona="' + esc(z.zona) + '" aria-pressed="' + (trPref.zonas.indexOf(z.zona) !== -1) + '"><span class="punto" style="background:' + F.colorZona(z.zona) + '"></span>' + esc(z.zona) + ' (' + z.n + ')</button>';
             }).join('') + '</div>' : '') +
             '<div class="tr-sel-acc"><button type="button" class="boton secundario" data-tr-todos="1">Mostrar todos</button><button type="button" class="boton secundario" data-tr-todos="0">Ocultar todos</button></div>' +
             (de.length ? '<ul class="tr-sel-lista">' + de.map(function (t) {
                 var z = F.zonaDe(t), e = F.etiqueta(t), on = F.visible(t, trPref, trForzado);
                 var cab = z !== zonaAnt && zs.length > 1 ? '<li class="tr-sel-zona">' + esc(z) + '</li>' : '';
                 zonaAnt = z;
-                return cab + '<li><button type="button" class="tr-sel-item" data-tr-ver="' + esc(t.id) + '" aria-pressed="' + on + '"><i aria-hidden="true">' + (on ? '✓' : '') + '</i>' +
+                return cab + '<li><button type="button" class="tr-sel-item" style="--tr-color:' + F.colorZona(z) + '" data-tr-ver="' + esc(t.id) + '" aria-pressed="' + on + '"><i aria-hidden="true">' + (on ? '✓' : '') + '</i>' +
                     '<span><b>' + esc(e.titulo) + '</b>' + (e.resto ? '<small>' + esc(e.resto) + '</small>' : '') + (trGeo(t) ? '' : '<small class="tr-sel-sin">sin dibujo</small>') + '</span></button>' +
                     '<button type="button" class="boton secundario tr-sel-solo" data-tr-solo="' + esc(t.id) + '" title="Ver solo este tramo">Solo</button></li>';
             }).join('') + '</ul>' : '<div class="mr">Ningún tramo en las zonas elegidas.</div>') +
@@ -3744,12 +3746,12 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             var g = trGeo(t);
             if (!g) return;
             var aprox = !!g.auto, tip = '🚶 ' + (t.tramo || 'Tramo') + (aprox ? ' (aproximado)' : '');
-            var est = { color: COLOR_TR, weight: 6, opacity: .85, dashArray: aprox ? '8 8' : null, bubblingMouseEvents: false };
+            var col = colorTr(t), est = { color: col, weight: 6, opacity: .85, dashArray: aprox ? '8 8' : null, bubblingMouseEvents: false };
             var al = function (capa) { capa.bindTooltip(esc(tip), { sticky: true }).on('click', function (e) { L.DomEvent.stop(e); verTramo(t.id, true); }).addTo(trCapa); };
             (g.lineas || []).forEach(function (l) { al(L.polyline(l, est)); });
             // Zona = perímetro: las revisiones se hacen por fuera, así que solo se pinta el borde (esquinas en orden, sin cruzarse)
             (g.areas || []).forEach(function (a) { al(L.polygon(window.TramosRevisar ? window.TramosRevisar.ordenar(a) : a, L.extend({}, est, { weight: 5, fill: false }))); });
-            (g.puntos || []).forEach(function (p) { al(L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: COLOR_TR, fillOpacity: 1, bubblingMouseEvents: false })); });
+            (g.puntos || []).forEach(function (p) { al(L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: col, fillOpacity: 1, bubblingMouseEvents: false })); });
         });
     }
     function subirGeoTramo(id) {
