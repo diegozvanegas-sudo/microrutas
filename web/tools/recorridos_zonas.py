@@ -1,6 +1,7 @@
 """Recorrido más corto por las vías principales y los puntos críticos de cada zona (🚶 Tramos a revisar, menú Aseo).
 
     python -I tools/recorridos_zonas.py <salida.sql> [<salida.json>]      (desde web/)
+    python -I tools/recorridos_zonas.py <salida.sql> <salida.json> --base <base.json>   (vías y 📍 puntos de esas zonas desde la Base)
 
 Por zona: cada vía de VIAS se busca en las calles de OpenStreetMap (tools/.cache_osm_vias.json, la misma de
 ajustar_a_calles.py) por su nombre o su otro nombre (alt_name: «Avenida Oriental» es la Carrera 46), dentro del polígono
@@ -283,6 +284,50 @@ def corto(nombre):
     return s
 
 
+# Puntos estratégicos de la Base (📍, no son vías) con su ubicación en OpenStreetMap: texto → (lat, lon)
+SITIOS = {
+    'terminal del norte': (6.27865, -75.57078), 'hospital pablo tobon uribe': (6.27732, -75.57971),
+    'florida parque comercial': (6.27229, -75.57704), 'parque juanes de la paz': (6.29237, -75.56867),
+    'unidad deportiva rene higuita': (6.29763, -75.57149), 'tecnologico de antioquia': (6.2802, -75.58281),
+    'cerro el volador': (6.26638, -75.58168), 'exito robledo': (6.2732, -75.59382), 'cancha la maracana': (6.293, -75.5763),
+    'cai aures': (6.29109, -75.5925), 'estacion caribe': (6.27832, -75.56941), 'estacion tricentenario': (6.29031, -75.56471),
+    'estacion acevedo': (6.2999, -75.55865),
+}
+# Otros nombres de la vía en la Base → nombres en OSM (sin tilde). Lo que no está aquí ni es «Calle/Carrera… N» es descripción.
+ALIAS = {'carabobo': ['Carabobo'], 'avenida carabobo': ['Carabobo'], 'bolivar': ['Bolivar'], 'palace': ['Palace'],
+         'venezuela': ['Venezuela'], 'barranquilla': ['Barranquilla'], 'avenida 80': ['Avenida 80'],
+         'autopista norte': ['Autopista Norte'], 'av regional': REG, 'avenida regional': REG}
+
+
+def vias_de_base(texto):
+    """«Carrera 50 – Palacé» → [(texto, nombres)] con una sola vía; «Calle 73 – Calle 74» → dos vías; sin nombres = solo texto."""
+    partes = [p.strip() for p in re.split(r'\s+[–-]\s+', texto) if p.strip()]
+    numeradas, otras = [], []
+    for p in partes:
+        m = re.match(r'^(avenida |av\.? )?(calle|carrera|transversal|diagonal|circular) (\d+[a-z]{0,2})$', sin_tilde(p))
+        if m:
+            tipo, n = m.group(2).capitalize(), m.group(3).upper()
+            numeradas.append((p, [tipo + ' ' + n, 'Avenida ' + tipo + ' ' + n]))
+        elif sin_tilde(p) in ALIAS: otras += ALIAS[sin_tilde(p)]
+    if not numeradas: return [(texto, otras)]
+    if len(numeradas) == 1: return [(texto, numeradas[0][1] + otras)]
+    return [(p, noms) for p, noms in numeradas]
+
+
+def leer_base(archivo):
+    """Filas de base_info exportadas ({zona, texto, mensaje}) → VIAS y LUGARES de esas zonas."""
+    vias, lugares, sin_sitio = {}, {}, []
+    for f in json.load(open(archivo, encoding='utf-8')):
+        z, t = f['zona'], f['texto']
+        if (f.get('mensaje') or '').startswith('📍'):
+            c = SITIOS.get(sin_tilde(re.split(r'\s+[–-]\s+', t)[0]))
+            if c: lugares.setdefault(z, []).append((t, c))
+            else: sin_sitio.append((z, t))
+            continue
+        for txt, noms in vias_de_base(t): vias.setdefault(z, []).append((txt, noms, None))
+    return vias, lugares, sin_sitio
+
+
 def marca(p): return '📍 ' if p.get('lugar') else '🗑 '
 
 
@@ -309,8 +354,13 @@ def sql_txt(s): return "'" + str(s).replace("'", "''") + "'"
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    salida = sys.argv[1]
-    salida_json = sys.argv[2] if len(sys.argv) > 2 else None
+    args = sys.argv[1:]
+    sin_sitio = []
+    if '--base' in args:   # zonas cuyas vías y puntos se toman de la Base (export de base_info): reemplazan VIAS y LUGARES
+        k = args.index('--base'); bv, bl, sin_sitio = leer_base(args[k + 1]); del args[k:k + 2]
+        for z in bv: VIAS[z] = bv[z]; LUGARES[z] = [x for x in LUGARES.get(z, []) if z not in bl] + bl.get(z, [])
+    salida = args[0]
+    salida_json = args[1] if len(args) > 1 else None
     zonas = {i['n'].split()[-1]: Polygon(dec(i['g'][0][0])).buffer(0) for i in leer_capa('zonas')['items'] if i['n'].startswith('Zona')}
     criticos = {}
     for p in leer_capa('puntos_criticos')['items']:
@@ -324,7 +374,7 @@ def main():
         area = zonas[z].buffer(BORDE_M)
         x0, y0, x1, y1 = area.buffer(FUERA_M + 300).bounds
         red = Red(ways, (x0, y0, x1, y1))
-        items, solo_texto = [], []
+        items, solo_texto = [], [t for zz, t in sin_sitio if zz == z]
         print('Zona %s: %d nodos de calle' % (z, len(red.pos)), flush=True)
         for k, (txt, noms, rango) in enumerate(VIAS[z]):
             base.append((z, txt, k + 1))
@@ -352,7 +402,7 @@ def main():
         sitios = []
         for k, (txt, rx) in enumerate(LUGARES.get(z, [])):
             base.append((z, txt, len(VIAS[z]) + k + 1))
-            c = lugar(verdes, z, rx)
+            c = rx if isinstance(rx, tuple) else lugar(verdes, z, rx)
             if c: sitios.append({'n': txt, 'g': [round(c[1] * 1e6), round(c[0] * 1e6)], 'lugar': True})
             else: solo_texto.append(txt)
         for p in criticos.get(z, []) + sitios:
@@ -378,6 +428,7 @@ def main():
             if actual and km + paso > MAX_KM * 1000: partes.append(actual); actual, km = [], 0.0; paso = items[i]['ab'][s][2]
             actual.append((i, s)); km += paso
         if actual: partes.append(actual)
+        if len(partes) > 1 and all(items[i]['tipo'] != 'via' for i, s in partes[-1]): partes[-2] += partes.pop()   # sin vías: va con el anterior
         for np_, parte in enumerate(partes):
             nodos, largo, puntos, pasos = [], 0.0, [], []
             for k, (i, s) in enumerate(parte):
