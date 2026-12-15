@@ -1221,6 +1221,19 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             '</form></div>';
     }
     function verCritico(id, sinMover) { var p = pcDe(id); if (p) abrirPanel(fichaCritico(p), L.latLng(p.lat, p.lon), sinMover); }
+    // ?critico=<id> (desde 🗑 Puntos críticos, criticos.html): prende la capa, centra el punto y abre su ficha.
+    // Los agregados en campo llegan con la base: se espera unos segundos a que estén.
+    function abrirCriticoUrl(id) {
+        activarCriticos(function () {
+            var intentos = 0;
+            (function ir() {
+                var p = pcDe(id);
+                if (p) { map.setView([p.lat, p.lon], Math.max(map.getZoom(), 17)); return verCritico(id, true); }
+                if (++intentos < 20) return setTimeout(ir, 500);
+                toast('Ese punto crítico no está en el mapa: puede que ya no sea crítico (mírelo en 🗑 Puntos críticos › Quitados).');
+            })();
+        });
+    }
     function refrescarFichaCritico() { var f = document.querySelector('.ficha-critico[data-critico]'); if (f) verCritico(f.dataset.critico, true); }
     function nuevoCritico(ll, nombre) {
         if (!ll) return toast('Todavía no hay ubicación: espere el GPS o deje el dedo sobre el mapa donde está el punto.');
@@ -4024,6 +4037,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // 🚶 Tramos prendidos la última vez (lo guardado en el equipo; se pone al día con la base) o el del enlace (?tramo=)
     pintarTramos();
     if (q.get('tramo')) abrirTramoUrl(q.get('tramo'));
+    if (q.get('critico')) abrirCriticoUrl(q.get('critico'));
     // ?puntos=…: las direcciones de un mensaje, numeradas (solas o junto con ?lote=)
     if (q.get('puntos') && pintarPuntosUrl(q.get('puntos')) && !q.get('lote') && !q.get('mr')) map.fitBounds(cajaPuntosUrl().pad(0.3), { maxZoom: 18 });
     // ?ll=6.2751,-75.5737: ubica el lote que contiene el punto

@@ -64,7 +64,8 @@ function salirAparte() {
 // Pestaña 🧹 Aseo (recorridos de la Interventoría del Área de Servicio de Aseo), igual en todas las secciones: va después de
 // LV y RyT y antes de 🧰 Crear archivos. Se agrega aquí y no en cada página, así una página nueva de Aseo sale en todas
 var ASEO = [
-    ['tramos.html', '🚶 Tramos a revisar', 'Tramos y sitios para revisar en los recorridos: ubicarlos en el mapa y armar el mensaje para el grupo']
+    ['tramos.html', '🚶 Tramos a revisar', 'Tramos y sitios para revisar en los recorridos: ubicarlos en el mapa y armar el mensaje para el grupo'],
+    ['criticos.html', '🗑 Puntos críticos', 'La lista de los puntos críticos de basura: agregarlos, corregirlos y quitarlos']
 ];
 function agregarAseo() {
     var nav = document.querySelector('.nav-app');

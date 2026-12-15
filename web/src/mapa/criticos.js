@@ -42,10 +42,11 @@ export function mezclarCriticos(fijos, base, locales) {
     return Object.keys(por).map(function (k) { return por[k]; }).filter(function (p) { return !p.quitado && isFinite(p.lat) && isFinite(p.lon); });
 }
 
-// Fila de la base (tabla puntos_criticos) → fila del mapa
+// Fila de la base (tabla puntos_criticos) → fila del mapa. Lleva su id: sin él mezclarCriticos la descarta y los puntos de
+// otros equipos no salían en el mapa.
 export function deFilaCritico(r) {
-    return limpio({ id: r.id, nombre: r.nombre, direccion: r.direccion, zona: r.zona, descripcion: r.descripcion, lat: r.lat, lon: r.lon,
-        origen: r.origen, quitado: !!r.quitado, hora: Date.parse(r.actualizado) || 0 });
+    return Object.assign({ id: String(r.id) }, limpio({ id: r.id, nombre: r.nombre, direccion: r.direccion, zona: r.zona, descripcion: r.descripcion, lat: r.lat, lon: r.lon,
+        origen: r.origen, quitado: !!r.quitado, hora: Date.parse(r.actualizado) || 0 }));
 }
 export function aFilaCritico(p) {
     return { id: p.id, nombre: String(p.nombre || '').trim().slice(0, 200), direccion: String(p.direccion || '').trim().slice(0, 300), zona: String(p.zona || '').trim().slice(0, 40),

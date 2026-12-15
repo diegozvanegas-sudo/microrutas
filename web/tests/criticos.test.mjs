@@ -54,6 +54,8 @@ test('puntos críticos: ida y vuelta por la base y texto para WhatsApp', () => {
     assert.equal(fila.descripcion.length, MAX_DESCRIPCION);
     assert.equal(fila.actualizado, new Date(1700000000000).toISOString());
     var vuelta = deFilaCritico(fila);
+    assert.equal(vuelta.id, 'c:9', 'lleva su id');
+    assert.equal(mezclarCriticos([], { 'c:9': vuelta }, {}).length, 1, 'lo de la base (de otro equipo) sale en el mapa');
     assert.equal(vuelta.hora, 1700000000000);
     assert.equal(vuelta.origen, 'campo');
     var t = textoCritico({ nombre: 'Parque Guadalupe', direccion: 'Calle 95A carrera 42B', zona: 'Zona 1', descripcion: 'Escombros', lat: 6.286639, lon: -75.549763 }, 'https://maps');

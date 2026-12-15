@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#167a55">
+    <link rel="icon" type="image/png" href="icons/icono-192.png">
+    <link rel="apple-touch-icon" href="icons/icono-192.png">
+    <title>Puntos críticos</title>
+</head>
+<body>
+<header>
+    <div class="marca">
+        <span class="logo" aria-hidden="true">🗑</span>
+        <div class="nombre"><h1>Puntos críticos</h1><div class="lema">Aseo · los puntos críticos de basura: agregarlos, corregirlos y quitarlos</div></div>
+    </div>
+    <!-- Un desplegable por servicio: Zonas verdes, General (sirve a todos) y LV y RyT. El mapa completo está en "Más" -->
+    <nav class="nav-app" aria-label="Secciones">
+        <details class="nav-menu">
+            <summary>🌿 <span>Zonas verdes</span></summary>
+            <div class="nav-menu-lista">
+                <a href="subsanaciones.html" title="Visitas a los lotes, novedades y pre-rutas">📋 Subsanaciones</a>
+                <a href="mapa_rapido.html" title="Mapa principal de lotes, rutas y visitas">🗺️ Mapa</a>
+                <a href="pqr.html" title="Leer una queja y armar la respuesta">📝 PQR</a>
+                <a href="radicar.html" title="Dejar lista una PQR para radicarla en el formulario de EMVARIAS">🏛️ Radicar PQR</a>
+                <a href="subsanaciones.html#auditar" title="Subir el ZIP de fotos de una cuadrilla y que el motor del PC haga la auditoría">🔍 Auditar ZIP</a>
+                <a href="cruce.html" title="Lo programado por quincena y día contra lo que las cuadrillas reportaron hecho: dónde va cada una">📊 Cruce programado / realizado</a>
+                <a href="optimizar.html" title="La programación del mes contra una armada por sectores: lotes cercanos el mismo día y quincenales a 14 días">🛣️ Programación por cercanía</a>
+                <a href="descuentos.html" title="Documento de descuento o adición de área (cerramiento, predio privado, zona verde nueva…) con el área dibujada en el mapa">📐 Descuentos y adiciones</a>
+                <a href="contrato.html?doc=GUIA-CAMPO" id="nav-guia" hidden title="Qué revisar en campo del corte de césped, con ejemplos y lo que dice el contrato">🧭 Guía de campo</a>
+                <a href="requerimiento.html" id="nav-req" hidden title="Requerimientos de interventoría al contratista, en PDF para enviar por correo">📨 Requerimientos</a>
+                <a href="espartillos.html" title="Los espartillos por zona y comuna, con lo programado y ejecutado en el mes">🌾 Espartillos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>📂 <span>General</span></summary>
+            <div class="nav-menu-lista">
+                <a href="pendientes.html" title="Lo que queda por hacer">📌 Pendientes</a>
+                <a href="informe.html" title="Reporte diario de actividades">🗒️ Informe</a>
+                <a href="contrato.html" id="nav-contrato" hidden title="Contratos, convenios y mapas mentales">📜 Contrato</a>
+                <a href="cronogramas.html" title="Recorridos y frecuencias por zona, con su guía en el mapa">🗓️ Cronogramas</a>
+                <a href="programados.html" title="Mensajes de WhatsApp que salen solos a la hora elegida">⏰ Envíos programados</a>
+                <a href="preguntar.html" title="Preguntas sobre el mapa, las revisiones, las visitas y el contrato; las responde Claude desde el PC">🤖 Pregúntale a Claude</a>
+                <a href="instrumento.html" title="Formularios de Google de los instrumentos (plan de choque y domingos), ya llenos para revisar y enviar">🧾 Instrumentos</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>🚛 <span>LV y RyT</span></summary>
+            <div class="nav-menu-lista">
+                <a href="horas.html" title="Validar las horas extras con la hora real y los horarios">⏱️ Horas extras</a>
+                <a href="horarios.html" title="Horario de salida de cada ruta de recolección">🕒 Horarios de rutas</a>
+                <a href="revision.html" title="Checklist de LV, RyT y plan de choque, por ruta y por operario">✅ Revisión</a>
+                <a href="despacho.html" title="Reporte de asignación, retrasos, volquetas, motocarros y Stand By">🚦 Despacho</a>
+            </div>
+        </details>
+    </nav>
+    <details class="menu-mas">
+        <summary aria-label="Más opciones">⋯ <span class="largo">Más</span></summary>
+        <div class="menu-lista">
+            <button type="button" class="item-menu" id="btn-recargar">↻ Actualizar</button>
+            <hr>
+            <a class="item-menu" href="index.html" title="Mapa con todas las capas">🗺️ Mapa completo</a>
+            <a class="item-menu" id="menu-usuarios" href="usuarios.html" hidden>👥 Usuarios</a>
+            <a class="item-menu" id="menu-whatsapp" href="whatsapp.html" hidden>💬 WhatsApp</a>
+            <button type="button" class="item-menu" id="btn-salir" hidden>⎋ Salir</button>
+        </div>
+    </details>
+</header>
+<main class="pc">
+    <div id="estado" class="pc-estado" role="status">Cargando…</div>
+    <div id="aviso"></div>
+    <section class="panel pc-panel" id="pc-datos" hidden>
+        <div class="pc-cab">
+            <h2>🗑 Puntos críticos</h2>
+            <button type="button" class="primario" id="pc-nuevo">➕ Agregar punto crítico</button>
+        </div>
+        <p class="sub">Los mismos del mapa (capa «Puntos críticos»), para todo el equipo. Lo que se agrega o corrige aquí sale en el Mapa rápido y en los recorridos.
+            «✓ Ya no es crítico» lo deja de mostrar, pero queda guardado y se puede volver a poner.</p>
+        <div id="pc-cuenta" class="pc-cuenta"></div>
+        <div class="pc-zonas" id="pc-zonas" role="group" aria-label="Filtrar por zona"></div>
+        <div class="pc-filtros">
+            <label>Ver <select id="pc-ver">
+                <option value="activos">Activos</option>
+                <option value="campo">Solo los agregados en campo</option>
+                <option value="sindesc">Sin descripción</option>
+                <option value="quitados">Quitados (ya no son críticos)</option>
+            </select></label>
+            <label class="pc-buscar">Buscar <input type="search" id="pc-texto" placeholder="Calle, sitio, barrio, descripción…" autocomplete="off"></label>
+        </div>
+        <div id="pc-cuantos" class="pc-cuantos" role="status" aria-live="polite"></div>
+        <div id="pc-lista" class="pc-lista"></div>
+    </section>
+    <p class="nota-privada">Se guardan en la base y los ve todo el equipo, en el computador y en el celular. Para guardar hay que tener la sesión abierta y señal.</p>
+</main>
+
+<dialog id="dlg-pc">
+    <div class="cuerpo">
+        <h2 id="pc-f-titulo">➕ Agregar punto crítico</h2>
+        <p class="sub" id="pc-f-sub">Dónde se acumula la basura. La ubicación es obligatoria: pegue las coordenadas o el enlace de Google Maps, o use su ubicación si está en el sitio.</p>
+        <div class="pc-form">
+            <label class="pc-ancho">Nombre o referencia <input type="text" id="pc-f-nombre" maxlength="200" placeholder="Calle 67 con carrera 49" autocomplete="off"></label>
+            <label class="pc-ancho">Dirección <input type="text" id="pc-f-direccion" maxlength="300" placeholder="Calle 67 # 49-20, Aranjuez" autocomplete="off"></label>
+            <label>Zona <select id="pc-f-zona"></select></label>
+            <div class="pc-ancho pc-ubic" id="pc-f-ubic">
+                <label>Ubicación <input type="text" id="pc-f-coords" placeholder="6.2751, -75.5737 o enlace de Google Maps" autocomplete="off"></label>
+                <button type="button" class="secundario" id="pc-f-gps">📍 Usar mi ubicación</button>
+            </div>
+            <p class="pc-ancho pc-ll" id="pc-f-ll" role="status" aria-live="polite"></p>
+            <label class="pc-ancho">Descripción <textarea id="pc-f-desc" maxlength="1000" rows="3" placeholder="Qué se acumula (bolsas, escombros, llantas, voluminosos), cada cuánto y cómo se llega"></textarea></label>
+        </div>
+        <p class="pc-f-error" id="pc-f-error" role="alert" hidden></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="pc-f-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="pc-f-guardar">💾 Guardar</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="dlg-confirmar">
+    <div class="cuerpo">
+        <h2 id="conf-titulo"></h2>
+        <p id="conf-texto"></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="conf-no">Cancelar</button>
+            <button type="button" class="peligro-fuerte" id="conf-si"></button>
+        </div>
+    </div>
+</dialog>
+<div class="toast" id="toast"></div>
+<script src="js/coordenadas.js"></script>
+<script type="module" src="/src/criticos/main.js"></script>
+</body>
+</html>
