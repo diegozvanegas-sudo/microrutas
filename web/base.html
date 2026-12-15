@@ -79,14 +79,40 @@
             <textarea id="bi-texto" rows="3"></textarea>
             <div class="bi-acciones">
                 <span class="sub" id="bi-ayuda"></span>
-                <button type="button" class="primario" id="bi-agregar">＋ Agregar</button>
+                <span class="bi-btns">
+                    <button type="button" class="secundario" id="bi-con-ficha" title="Una sola, con mensaje, dirección y enlace a una foto">📝 Agregar con ficha</button>
+                    <button type="button" class="primario" id="bi-agregar">＋ Agregar</button>
+                </span>
             </div>
         </div>
-        <p class="bi-solo-ver sub" id="bi-solo-ver" hidden>👀 Solo el administrador cambia esta base. Si falta algo, pídaselo.</p>
+        <p class="bi-permiso sub" id="bi-permiso" hidden></p>
     </section>
     <div id="estado" class="estado-carga">Cargando…</div>
     <div id="bi-lista"></div>
 </main>
+<!-- Ficha de una fila: el texto del reporte y, si quiere, un mensaje, una dirección y el enlace a una foto -->
+<dialog id="bi-dlg" aria-labelledby="bi-dlg-titulo">
+    <div class="cuerpo">
+        <h2 id="bi-dlg-titulo">📝 Ficha</h2>
+        <p class="sub" id="bi-dlg-ayuda">Solo el texto sale en los reportes. El mensaje, la dirección y la foto quedan aquí como referencia para todo el equipo.</p>
+        <label class="bi-campo">Texto <span class="sub">(como sale en el reporte)</span>
+            <input id="bi-f-texto" maxlength="600" autocomplete="off" required></label>
+        <label class="bi-campo" id="bi-f-campo-zona">Zona <select id="bi-f-zona"></select></label>
+        <label class="bi-campo">Mensaje <span class="sub">(opcional: detalles, qué revisar, a quién avisar…)</span>
+            <textarea id="bi-f-mensaje" rows="4" maxlength="2000"></textarea></label>
+        <label class="bi-campo">Dirección <span class="sub">(opcional: dirección, sitio o coordenadas)</span>
+            <span class="bi-con-enlace"><input id="bi-f-direccion" maxlength="300" autocomplete="off" placeholder="Ej.: Calle 44 con Carrera 70 · 6.2442, -75.5812">
+            <a class="boton secundario pequeno" id="bi-f-mapa" target="_blank" rel="noopener" hidden>📍 Ver en el mapa</a></span></label>
+        <label class="bi-campo">Enlace a una foto <span class="sub">(opcional: el enlace para compartir de Drive o Google Fotos)</span>
+            <span class="bi-con-enlace"><input id="bi-f-foto" type="url" inputmode="url" maxlength="1000" autocomplete="off" placeholder="https://…">
+            <a class="boton secundario pequeno" id="bi-f-ver-foto" target="_blank" rel="noopener" hidden>🖼 Abrir</a></span></label>
+        <p class="bi-f-error" id="bi-f-error" role="alert" hidden></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="bi-f-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="bi-f-guardar">Guardar</button>
+        </div>
+    </div>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/src/base/main.js"></script>
 </body>
