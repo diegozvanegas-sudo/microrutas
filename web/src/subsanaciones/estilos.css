@@ -390,6 +390,9 @@ fieldset { min-width: 0; }
 .ruta-card.plegada .progreso { margin-bottom: 12px; }
 .ruta-completa { --c: #1e3a8a; } /* azul oscuro: no se confunde con la Cuadrilla 1 */
 .ruta-completa .ruta-cab { padding-bottom: 0; }
+/* Mientras se calcula la ruta completa al abrir: el botón «Ver todos en el mapa» no se puede tocar y la tarjeta dice «Calculando…» */
+.rcalc-espera.otra-mapa { opacity: .55; pointer-events: none; }
+.ruta-completa.rcalc-espera .ruta-cab { padding-bottom: 14px; }
 .parada.corte { border-top: 2px dashed #b8c6cd; }
 .progreso { height: 6px; background: #e8efec; margin: 0 14px; border-radius: 99px; overflow: hidden; }
 .progreso span { display: block; height: 100%; background: var(--ok); }

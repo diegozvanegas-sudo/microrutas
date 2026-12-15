@@ -154,6 +154,51 @@ test('recorrido: visita los lotes en línea sin devolverse', () => {
     assert.deepEqual(orden, ['a', 'b', 'c', 'd']);
 });
 
+// El 2-opt de antes (copiaba y medía la ruta entera por cada prueba): el rápido debe dar exactamente el mismo orden
+function recorridoAntes(ps, desde, distLotes) {
+    if (ps.length < 2) return ps;
+    var D = {}, U = {};
+    ps.forEach(function (a) {
+        D[a.id] = {};
+        ps.forEach(function (b) { D[a.id][b.id] = a === b ? 0 : (D[b.id] && D[b.id][a.id] != null ? D[b.id][a.id] : distLotes(a.id, b.id)); });
+        if (desde) U[a.id] = distLotes(desde, a.id);
+    });
+    var d = function (a, b) { return a ? D[a.id][b.id] : desde ? U[b.id] : 0; };
+    var largo = function (o) { var t = 0, a = null; o.forEach(function (p) { t += d(a, p); a = p; }); return t; };
+    var mejor = null;
+    (desde ? [null] : ps).forEach(function (ini) {
+        var resto = ps.slice(), orden = [], actual = null;
+        if (ini) { orden.push(resto.splice(resto.indexOf(ini), 1)[0]); actual = ini; }
+        while (resto.length) {
+            var k = 0;
+            resto.forEach(function (p, i) { if (d(actual, p) < d(actual, resto[k])) k = i; });
+            actual = resto[k];
+            orden.push(resto.splice(k, 1)[0]);
+        }
+        if (!mejor || largo(orden) < largo(mejor)) mejor = orden;
+    });
+    for (var mejoro = true; mejoro;) {
+        mejoro = false;
+        for (var i = 0; i < mejor.length - 1; i++) for (var k = i + 1; k < mejor.length; k++) {
+            var prueba = mejor.slice(0, i).concat(mejor.slice(i, k + 1).reverse(), mejor.slice(k + 1));
+            if (largo(prueba) < largo(mejor) - 1) { mejor = prueba; mejoro = true; }
+        }
+    }
+    return mejor;
+}
+
+test('recorrido: el 2-opt rápido da el mismo orden que el de antes (con y sin ubicación)', () => {
+    let semilla = 7;
+    const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; };
+    for (let j = 0; j < 60; j++) {
+        const n = 2 + (j * 7) % 70, P = {};
+        const ps = Array.from({ length: n }, (_, i) => { P['l' + i] = [6.15 + azar() * 0.2, -75.65 + azar() * 0.15]; return { id: 'l' + i }; });
+        const dist = (x, y) => metros(typeof x === 'string' ? P[x] : x, typeof y === 'string' ? P[y] : y);
+        const desde = j % 2 ? [6.2 + azar() * 0.1, -75.62 + azar() * 0.1] : null;
+        assert.deepEqual(recorridoCorto(ps, desde, dist).map((p) => p.id), recorridoAntes(ps, desde, dist).map((p) => p.id), 'juego ' + j);
+    }
+});
+
 test('fechas: formatos del Excel y del formulario', () => {
     assert.equal(claveFecha('18/10/2026'), '20261018');
     assert.equal(claveFecha('18-10-26'), '20261018');

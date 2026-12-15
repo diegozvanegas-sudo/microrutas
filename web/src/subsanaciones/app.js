@@ -1658,7 +1658,14 @@ export function iniciar(api, CFG) {
     try { if (TRAMOS.indexOf(+localStorage.getItem('subsanaciones_tramo')) !== -1) TRAMO = +localStorage.getItem('subsanaciones_tramo'); } catch (e) {}
     // Todas las cuadrillas: entra cada lote pendiente; los que no tienen coordenadas van al final y Maps los busca por
     // su dirección. Solo quedan fuera los que la cuadrilla aún ejecuta (se cuentan aparte).
+    // Se calcula una vez por pintada (pintarRutas la borra al empezar) y la usan la tarjeta, «Ver todos en el mapa» y los tramos
+    var rutaHecha = null;
     function rutaCompleta() {
+        if (rutaHecha) return rutaHecha;
+        rutaHecha = calcularRutaCompleta();
+        return rutaHecha;
+    }
+    function calcularRutaCompleta() {
         var porId = {}, lista = [], curso = [];
         rutas.forEach(function (ruta) {
             ruta.paradas.forEach(function (p) {
@@ -1800,6 +1807,7 @@ export function iniciar(api, CFG) {
     // el interventor y cada parada dice a qué distancia queda de usted. Solo repinta al moverse unos metros.
     var precision = 0, estadoUbic = '', vigia = null, pintadaEn = null, gps = null;
     var AQUI_M = 60; // dentro de esta distancia de alguna parte del lote se considera "en el lote"
+    var REPINTAR_M = 150; // el GPS vuelve a pintar la lista (y a ordenar la ruta completa) solo si usted se movió más que esto
 
     // Ubicación fijada: al registrar la visita de una parada (o con "📍 Estoy aquí") ese lote queda como su ubicación,
     // así "Cómo llegar", las distancias y el orden salen de ahí aunque el GPS del celular esté corrido.
@@ -1847,8 +1855,9 @@ export function iniciar(api, CFG) {
             if (fijada && precision <= 30 && (fijada.p ? distLotes(gps, puntosDe(fijada.id).length ? fijada.id : fijada.p) : Infinity) > 150) { soltar(); }
             usarFijada();
             var antes = estadoUbic; estadoUbic = 'ok';
-            if (antes !== 'ok') ordenarConGps();
-            if (antes !== 'ok' || !pintadaEn || metros(pintadaEn, posicion) > 25) pintarRutas();
+            // La primera ubicación ordena las pre-rutas fuera de este aviso del GPS, para no congelar la pantalla
+            if (antes !== 'ok') return setTimeout(function () { ordenarConGps(); pintarRutas(); }, 0);
+            if (!pintadaEn || metros(pintadaEn, posicion) > REPINTAR_M) pintarRutas();
         }, function (err) {
             if (err.code === 1) { estadoUbic = 'negada'; navigator.geolocation.clearWatch(vigia); }
             else if (!posicion) estadoUbic = 'sin';
@@ -1952,14 +1961,18 @@ export function iniciar(api, CFG) {
         }
         seguirUbicacion();
         pintadaEn = posicion;
+        rutaHecha = null;
+        var n = ++pintadaN, esperar = !rutaYaVista;
         var vencidos = [];
         // "+ Otra pre-ruta" arriba, encima de la ruta completa, para no tener que bajar hasta el final; al lado
-        // "Ver todos en el mapa" con los lotes de todas las pre-rutas, sin tener que desplegar ninguna
-        var urlTodas = urlMapaTodas();
+        // "Ver todos en el mapa" con los lotes de todas las pre-rutas, sin tener que desplegar ninguna.
+        // La primera vez, las tarjetas de las cuadrillas salen ya y la ruta completa se calcula justo después
+        var urlTodas = esperar ? '' : urlMapaTodas();
         cont.innerHTML = '<div class="ruta-arriba"><button type="button" class="primario otra" data-ruta="nueva">+ Otra pre-ruta</button>' +
-            (urlTodas ? '<a class="boton secundario otra-mapa" href="' + esc(urlTodas) + '" title="Abrir el mapa con los lotes de ' + (rutas.length > 1 ? 'todas las pre-rutas' : 'la pre-ruta') +
-                ': pendientes numerados en orden y los ya revisados con su estado">🗺 Ver todos en el mapa</a>' : '') + '</div>' +
-            pintarRutaCompleta() + rutas.map(function (ruta, ri) {
+            (esperar ? '<a class="boton secundario otra-mapa rcalc-espera" id="rcalc-mapa" aria-disabled="true" title="Calculando la ruta completa…">🗺 Ver todos en el mapa</a>'
+                : urlTodas ? botonMapaTodas(urlTodas) : '') + '</div>' +
+            (esperar ? (rutas.length > 1 ? '<div class="ruta-card ruta-completa rcalc-espera" id="rcalc-card"><div class="ruta-cab"><div><b>🗺 Ruta completa</b>' +
+                ' <span class="sub">· Calculando el recorrido…</span></div></div></div>' : '') : pintarRutaCompleta()) + rutas.map(function (ruta, ri) {
             var paradas = ruta.paradas.map(function (p) {
                 var x = infoLote(p.id); x.fecha = p.fecha; x.creada = p.creada; x.despues = p.despues; x.carga = p.carga; x.visita = visitaDe(p, x); x.encurso = !x.visita && p.encurso; x.sinfotos = p.sinfotos;
                 x.du = fijada && fijada.id === String(x.id) ? 0 : posicion && puntosDe(String(x.id)).length ? distLotes(posicion, String(x.id)) : null;
@@ -2062,6 +2075,18 @@ export function iniciar(api, CFG) {
                 }).join('') + '</ol></div>';
         }).join('');
         avisarVencidos(vencidos);
+        if (esperar) setTimeout(function () {
+            if (n !== pintadaN) return;   // ya se volvió a pintar: esa pintada pone lo suyo
+            rutaYaVista = true;
+            var url = urlMapaTodas(), boton = $('rcalc-mapa'), card = $('rcalc-card');
+            if (boton) { if (url) boton.outerHTML = botonMapaTodas(url); else boton.remove(); }
+            if (card) card.outerHTML = pintarRutaCompleta();
+        }, 0);
+    }
+    var pintadaN = 0, rutaYaVista = false;
+    function botonMapaTodas(url) {
+        return '<a class="boton secundario otra-mapa" href="' + esc(url) + '" title="Abrir el mapa con los lotes de ' + (rutas.length > 1 ? 'todas las pre-rutas' : 'la pre-ruta') +
+            ': pendientes numerados en orden y los ya revisados con su estado">🗺 Ver todos en el mapa</a>';
     }
 
     // Lotes por tramo de la ruta completa
