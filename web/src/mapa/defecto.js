@@ -11,7 +11,7 @@
 // Las preferencias del mapa que entran (claves de localStorage que lee mapa_rapido.html al arrancar)
 export var CLAVES = {
     cuadrillas: 'rapido_cuadrillas', capas: 'rapido_capas', filtroRutas: 'rapido_filtro_rutas', guia: 'rapido_guia',
-    especiales: 'rapido_especiales', tramos: 'rapido_tramos', predios: 'rapido_predios',
+    especiales: 'rapido_especiales', tramos: 'rapido_tramos', tramosFiltro: 'rapido_tramos_filtro', predios: 'rapido_predios',
     vencidos: 'rapido_vencidos', precision: 'rapido_precision', encuadrar: 'rapido_encuadrar', filtroRuta: 'rapido_filtro_ruta'
 };
 export var COPIA = 'rapido_defecto', CLAVE_BASE = 'mapa_defecto';

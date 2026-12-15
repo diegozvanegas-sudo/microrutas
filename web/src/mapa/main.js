@@ -14,6 +14,7 @@ import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
 import { estiloInstalacion } from '../sesion.js';
 import { crearRapido } from './rapido.js';
+import * as filtroTramos from './tramos_filtro.js';
 import { crearDefecto } from './defecto.js';
 import './rapido.css';
 
@@ -139,6 +140,7 @@ window.dispatchEvent(new Event('criticos-lista'));
 // cambia su dibujo (geo). Sin sesión o sin señal responde { ok: false } y el mapa deja el dibujo pendiente en el equipo
 window.TramosRevisar = {
     cruces: crucesDelTexto, lugar: lugarDelTexto, lejanos: quitarLejanos, ordenar: ordenarEsquinas, limpia: geoLimpia, vacia: geoVacia, centro: centroGeo, tipo: nombreTipo, zona: textoZona,
+    filtro: filtroTramos,   // 🚶 filtro por zona y tramo por tramo (src/mapa/tramos_filtro.js)
     // → { ok, tramos: [tramo] } los pendientes (y el pedido por id aunque ya esté revisado)
     leer: async function (id) {
         if (!(await conSesion())) return { ok: false };
