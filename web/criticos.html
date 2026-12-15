@@ -85,9 +85,11 @@
                 <option value="sindesc">Sin descripción</option>
                 <option value="quitados">Quitados (ya no son críticos)</option>
             </select></label>
+            <label class="pc-tramo" id="pc-tramo-lbl" hidden>🚶 Tramo <select id="pc-tramo"><option value="">Todos los tramos</option></select></label>
             <label class="pc-buscar">Buscar <input type="search" id="pc-texto" placeholder="Calle, sitio, barrio, descripción…" autocomplete="off"></label>
         </div>
-        <div id="pc-cuantos" class="pc-cuantos" role="status" aria-live="polite"></div>
+        <div id="pc-tramo-info" class="pc-tramo-info" hidden></div>
+        <div class="pc-cuantos-fila"><span id="pc-cuantos" class="pc-cuantos" role="status" aria-live="polite"></span><button type="button" class="pc-quitar-filtros" id="pc-quitar-filtros" hidden>✕ Quitar filtros</button></div>
         <div id="pc-lista" class="pc-lista"></div>
     </section>
     <p class="nota-privada">Se guardan en la base y los ve todo el equipo, en el computador y en el celular. Para guardar hay que tener la sesión abierta y señal.</p>

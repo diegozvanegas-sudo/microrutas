@@ -87,3 +87,48 @@ export function validar(form, original, ll) {
 }
 
 export function recorte(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
+
+// ---------- Filtro por un tramo (🚶 Tramos a revisar, tabla tramos_revisar 0034) ----------
+// Un punto es del tramo si coincide con uno de sus puntos dibujados (≤ IGUAL_M) o queda junto a su línea (≤ CERCA_M, lo
+// mismo que usa tools/recorridos_zonas.py). Salen en el orden en que se pasa por ellos: por la línea o, sin línea,
+// en el orden de sus puntos.
+var IGUAL_M = 15, CERCA_M = 70;
+function xy(lat, lon, lat0) { var r = Math.PI / 180; return [lon * r * Math.cos(lat0 * r) * 6371000, lat * r * 6371000]; }
+
+// tramo = { geo: { lineas: [[[lat, lon], …]], puntos: [[lat, lon], …] } } → [{ p, n (1, 2, …), m (metros a la línea), propio }]
+// propio: es uno de los puntos del tramo (los de su nota); si no, solo queda junto a la vía (otra zona o un trayecto de paso)
+export function deTramo(lista, tramo) {
+    var g = (tramo && tramo.geo) || {}, lineas = g.lineas || [], puntos = g.puntos || [];
+    if (!lineas.length && !puntos.length) return [];
+    var lat0 = (lineas[0] && lineas[0][0] ? lineas[0][0][0] : puntos[0][0]);
+    var segs = [], largo = 0;
+    lineas.forEach(function (l) {
+        for (var i = 1; i < l.length; i++) {
+            var a = xy(l[i - 1][0], l[i - 1][1], lat0), b = xy(l[i][0], l[i][1], lat0), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            segs.push({ a: a, b: b, L: L, ini: largo }); largo += L;
+        }
+    });
+    var pts = puntos.map(function (q) { return xy(q[0], q[1], lat0); });
+    var out = [];
+    (lista || []).forEach(function (p) {
+        if (!isFinite(p.lat) || !isFinite(p.lon)) return;
+        var c = xy(p.lat, p.lon, lat0), mejor = null;
+        segs.forEach(function (s) {
+            var dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], t = s.L ? ((c[0] - s.a[0]) * dx + (c[1] - s.a[1]) * dy) / (s.L * s.L) : 0;
+            t = Math.max(0, Math.min(1, t));
+            var d = Math.hypot(c[0] - s.a[0] - t * dx, c[1] - s.a[1] - t * dy);
+            if (!mejor || d < mejor.m) mejor = { m: d, pos: s.ini + t * s.L };
+        });
+        var k = -1, dk = Infinity;
+        pts.forEach(function (q, i) { var d = Math.hypot(c[0] - q[0], c[1] - q[1]); if (d < dk) { dk = d; k = i; } });
+        if (dk <= IGUAL_M || (mejor && mejor.m <= CERCA_M)) out.push({ p: p, m: mejor ? mejor.m : dk, pos: mejor ? mejor.pos : k, propio: dk <= IGUAL_M });
+    });
+    return out.sort(function (a, b) { return a.pos - b.pos; }).map(function (x, i) { return { p: x.p, n: i + 1, m: Math.round(x.m), propio: x.propio }; });
+}
+
+// Nombre corto del tramo para la lista: «Recorrido Zona 1 (1 de 11) · 13.9 km» (lo de antes de «: »)
+export function nombreTramo(t) {
+    var s = String((t && t.tramo) || '').trim(), i = s.indexOf(': ');
+    s = i > 0 && i <= 70 ? s.slice(0, i) : s;
+    return recorte(s || 'Tramo sin texto', 70);
+}

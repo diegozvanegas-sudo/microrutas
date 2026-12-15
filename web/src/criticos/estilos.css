@@ -24,16 +24,37 @@
 .pc-filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .pc-filtros label { flex: 1 1 180px; }
 .pc-filtros .pc-buscar { flex: 2 1 240px; }
+.pc-filtros .pc-tramo { flex: 2 1 260px; }
+.pc-filtros .pc-tramo[hidden] { display: none; }
+.pc-filtros select, .pc-filtros input { min-height: 40px; }
+.pc-cuantos-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; }
 .pc-cuantos { font-size: 13px; color: var(--muted); }
-.pc-cuantos:empty { display: none; }
+.pc-quitar-filtros { min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #b91c1c; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pc-quitar-filtros[hidden] { display: none; }
 
-.pc-lista { display: grid; gap: 10px; }
+/* Punto de color de la zona (el mismo del Mapa rápido) */
+.pc-punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+/* El tramo elegido */
+.pc-tramo-info { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px; border: 1px solid var(--line); border-left-width: 6px; border-radius: 10px; background: #f8fafc; }
+.pc-tramo-info[hidden] { display: none; }
+.pc-tramo-txt { flex: 1 1 240px; display: grid; gap: 2px; min-width: 0; }
+.pc-tramo-txt b { font-size: 14.5px; overflow-wrap: anywhere; }
+.pc-tramo-txt span { font-size: 12.5px; color: var(--muted); }
+.pc-tramo-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-tramo-acc > * { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+.pc-orden { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; background: #0f172a; color: #fff; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* En PC las tarjetas van en columnas; en celular, una debajo de otra */
+.pc-lista { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); align-items: start; }
+.pc-lista > .pc-vacio { grid-column: 1 / -1; }
 .pc-vacio { padding: 22px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
-.pc-item { border: 1px solid var(--line); border-left: 4px solid #0288d1; border-radius: 10px; padding: 10px 12px; display: grid; gap: 5px; min-width: 0; background: #fff; }
+.pc-item { border: 1px solid var(--line); border-left: 4px solid #0288d1; border-radius: 10px; padding: 10px 12px; display: grid; gap: 5px; min-width: 0; background: #fff; transition: box-shadow .15s; }
+.pc-item:hover { box-shadow: 0 2px 10px rgba(15, 23, 42, .08); }
 .pc-item.campo { border-left-color: #f97316; }
 .pc-item.quitado { border-left-color: #94a3b8; background: #f8fafc; }
 .pc-item-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: var(--ink); font-weight: 600; font-size: 12px; }
+.pc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: var(--ink); font-weight: 600; font-size: 12px; }
 .pc-chip.campo { background: #ffedd5; color: #9a3412; }
 .pc-chip.ok { background: #dcfce7; color: #166534; }
 .pc-chip.ojo { background: #fef3c7; color: #92400e; }
@@ -41,7 +62,7 @@
 .pc-detalle { font-size: 13px; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
 .pc-coord { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pc-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
-.pc-acciones button, .pc-acciones .boton { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+.pc-acciones button, .pc-acciones .boton { min-height: 38px; padding-left: 10px; padding-right: 10px; display: inline-flex; align-items: center; justify-content: center; }
 
 /* Ventana para agregar o corregir */
 @media (min-width: 561px) { #dlg-pc { width: min(560px, calc(100% - 24px)); } }
@@ -64,7 +85,7 @@
 
 @media (max-width: 560px) {
     .pc-form { grid-template-columns: 1fr; }
-    .pc-acciones > * { flex: 1 1 40%; }
+    .pc-acciones > * { flex: 1 1 40%; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
     #dlg-pc .pie { margin: 16px -14px -14px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     #dlg-pc .pie > * { flex: 1 1 40%; }
 }

@@ -10,13 +10,18 @@ import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../ses
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc } from '../subsanaciones/util.js';
 import { nuevoIdCritico, deFilaCritico, aFilaCritico, textoCritico } from '../mapa/criticos.js';
-import { ZONAS, zonaNormal, fijosDeArchivo, listaCompleta, contar, filtrar, validar, recorte } from './lista.js';
+import { ZONAS, zonaNormal, fijosDeArchivo, listaCompleta, contar, filtrar, validar, recorte, deTramo, nombreTramo } from './lista.js';
+import { colorZona, zonaDe } from '../mapa/tramos_filtro.js';
+import { deFilaTramo } from '../tramos/tramos.js';
 
 var BASE = 'criticos_base', PREF = 'criticos_pref';
 var COLUMNAS = 'id, nombre, direccion, zona, descripcion, lat, lon, origen, quitado, actualizado';
 var fijos = [], base = leer(BASE, {}) || {}, lista = [], usuarioId = null, sinTabla = false;
 var pref = leer(PREF, {}) || {};
-pref = { ver: String(pref.ver || 'activos'), zonas: Array.isArray(pref.zonas) ? pref.zonas : [] };
+pref = { ver: String(pref.ver || 'activos'), zonas: Array.isArray(pref.zonas) ? pref.zonas : [], tramo: String(pref.tramo || '') };
+// 🚶 Tramos (tabla tramos_revisar, solo se leen): para ver los puntos críticos de un solo recorrido, en el orden en que se pasa.
+// Sin señal se usa la copia que deja la página de Tramos en este equipo (tramos_base); aquí no se escribe.
+var tramos = [];
 var editando = null, llForm = null, guardando = false;
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -53,6 +58,20 @@ function explicar(e) {
     if (/fetch|network|Failed/i.test(m)) return 'No hay señal: no se guardó. Inténtelo de nuevo cuando haya conexión.';
     return 'No se pudo guardar (' + m + ').';
 }
+async function traerTramos() {
+    var filas = null;
+    if (configurado) {
+        var r = await supabase.from('tramos_revisar').select('id, zona, tramo, tipo, estado, geo, quitado, actualizado').eq('quitado', false).limit(1000);
+        if (!r.error) filas = r.data.map(deFilaTramo);
+    }
+    if (!filas) { var b = leer('tramos_base', {}) || {}; filas = Object.keys(b).map(function (k) { return b[k]; }); }
+    tramos = filas.filter(function (t) { return t && t.id && !t.quitado && t.geo && ((t.geo.lineas || []).length || (t.geo.puntos || []).length); })
+        .sort(function (a, b) { return zonaNum(a) - zonaNum(b) || String(a.id).localeCompare(String(b.id), 'es', { numeric: true }); });
+}
+function zonaNum(t) { var m = /(\d+)/.exec(zonaDe(t)); return m ? +m[1] : 99; }
+function tramoElegido() { return pref.tramo ? tramos.find(function (t) { return t.id === pref.tramo; }) || null : null; }
+function puntoZona(z) { return '<i class="pc-punto" style="background:' + colorZona(z) + '" aria-hidden="true"></i>'; }
+
 // → true si quedó en la base
 async function guardarPunto(p, msg) {
     if (!configurado || !usuarioId) { toast('Para guardar hay que entrar con la sesión.'); return false; }
@@ -66,11 +85,15 @@ async function guardarPunto(p, msg) {
 }
 
 // ---------- Lista ----------
-function tarjeta(p) {
+// orden: { n, m } si se ve dentro de un tramo (n = en qué orden se pasa, m = metros a la vía)
+function tarjeta(p, orden) {
     var z = zonaNormal(p.zona) || p.zona, desc = String(p.descripcion || '').trim();
     return '<article class="pc-item' + (p.quitado ? ' quitado' : p.origen === 'campo' ? ' campo' : '') + '" data-id="' + esc(p.id) + '">' +
         '<div class="pc-item-cab">' +
-            (z ? '<span class="pc-chip">' + esc(z) + '</span>' : '<span class="pc-chip ojo">Sin zona</span>') +
+            (orden ? '<span class="pc-orden" title="Orden en el recorrido">' + orden.n + '</span>' +
+                (orden.propio ? '<span class="pc-chip ok" title="Está en la lista de puntos de este tramo">🚶 Del recorrido</span>'
+                    : '<span class="pc-chip" title="No está en la lista del tramo, pero la vía pasa a ' + orden.m + ' m">👀 Pasa cerca</span>') : '') +
+            (z ? '<span class="pc-chip">' + puntoZona(zonaNormal(p.zona)) + esc(z) + '</span>' : '<span class="pc-chip ojo">Sin zona</span>') +
             (p.origen === 'campo' ? '<span class="pc-chip campo" title="Lo agregó el equipo en un recorrido">🟠 Agregado en campo</span>' : '<span class="pc-chip" title="Viene del plano de puntos críticos">🔵 Del plano</span>') +
             (p.quitado ? '<span class="pc-chip ok">✓ Ya no es crítico</span>' : '') +
             (!desc && !p.quitado ? '<span class="pc-chip ojo">Sin descripción</span>' : '') +
@@ -78,7 +101,7 @@ function tarjeta(p) {
         '<div class="pc-nombre">' + esc(p.nombre || p.direccion || 'Punto crítico') + '</div>' +
         (p.direccion && p.direccion !== p.nombre ? '<div class="pc-detalle">📍 ' + esc(p.direccion) + '</div>' : '') +
         (desc ? '<div class="pc-detalle">📝 ' + esc(recorte(desc, 220)) + '</div>' : '') +
-        '<div class="pc-coord">' + coordTxt(p) + '</div>' +
+        '<div class="pc-coord">' + coordTxt(p) + (orden && orden.m > 5 ? ' · a ' + orden.m + ' m de la vía' : '') + '</div>' +
         '<div class="pc-acciones">' +
             '<button type="button" class="secundario" data-editar>✏️ Editar</button>' +
             '<a class="boton secundario" href="mapa_rapido.html?critico=' + encodeURIComponent(p.id) + '" data-seccion="mapa">🗺️ Ver en el mapa</a>' +
@@ -100,15 +123,45 @@ function pintar() {
     }).join('');
     var zs = ZONAS.concat(c.porZona['Sin zona'] ? ['Sin zona'] : []);
     $('pc-zonas').innerHTML = zs.map(function (z) {
-        return '<button type="button" class="chip-pc" data-zona="' + esc(z) + '" aria-pressed="' + (pref.zonas.indexOf(z) !== -1) + '">' + esc(z) + ' <small>' + (c.porZona[z] || 0) + '</small></button>';
+        return '<button type="button" class="chip-pc" data-zona="' + esc(z) + '" aria-pressed="' + (pref.zonas.indexOf(z) !== -1) + '">' + puntoZona(z) + esc(z) + ' <small>' + (c.porZona[z] || 0) + '</small></button>';
     }).join('') + (pref.zonas.length ? '<button type="button" class="chip-pc pc-zona-todas" data-zona="">Todas las zonas</button>' : '');
     $('pc-ver').value = pref.ver;
-    var l = filtrar(lista, { ver: pref.ver, zonas: pref.zonas, q: $('pc-texto').value });
-    var delVer = filtrar(lista, { ver: pref.ver }).length;
-    $('pc-cuantos').textContent = l.length === delVer ? '' : 'Se ven ' + plural(l.length, 'punto', 'puntos') + ' de ' + delVer + '.';
-    $('pc-lista').innerHTML = l.length ? l.map(tarjeta).join('') :
-        '<div class="pc-vacio">' + (lista.length ? 'Ningún punto crítico con este filtro.' : 'Todavía no hay puntos críticos. Toque <b>➕ Agregar punto crítico</b>.') + '</div>';
-    if (!permitida('mapa')) $('pc-lista').querySelectorAll('[data-seccion="mapa"]').forEach(function (a) { a.hidden = true; });
+    // Tramos de las zonas elegidas (todas si no hay); si el elegido ya no está entre ellos, se suelta
+    var opc = tramos.filter(function (t) { return !pref.zonas.length || pref.zonas.indexOf(zonaDe(t)) !== -1; });
+    if (pref.tramo && !opc.some(function (t) { return t.id === pref.tramo; }) && (tramos.length || !configurado)) pref.tramo = '';
+    $('pc-tramo-lbl').hidden = !tramos.length;
+    var grupos = {};
+    opc.forEach(function (t) { (grupos[zonaDe(t)] = grupos[zonaDe(t)] || []).push(t); });
+    $('pc-tramo').innerHTML = '<option value="">Todos los tramos (' + opc.length + ')</option>' + Object.keys(grupos).map(function (z) {
+        return '<optgroup label="' + esc(z) + '">' + grupos[z].map(function (t) {
+            return '<option value="' + esc(t.id) + '">' + esc(nombreTramo(t)) + (t.estado === 'revisado' ? ' · ✓ revisado' : '') + '</option>';
+        }).join('') + '</optgroup>';
+    }).join('');
+    $('pc-tramo').value = pref.tramo;
+    var t = tramoElegido(), ordenes = {}, l, delVer;
+    if (t) {
+        var en = deTramo(lista, t);
+        en.forEach(function (x) { ordenes[x.p.id] = x; });
+        l = filtrar(en.map(function (x) { return x.p; }), { ver: pref.ver, q: $('pc-texto').value });
+        delVer = filtrar(lista, { ver: pref.ver }).length;
+        var propios = en.filter(function (x) { return !x.p.quitado && x.propio; }).length, cerca = en.filter(function (x) { return !x.p.quitado && !x.propio; }).length;
+        $('pc-tramo-info').style.borderLeftColor = colorZona(zonaDe(t));
+        $('pc-tramo-info').innerHTML = '<div class="pc-tramo-txt"><b>🚶 ' + esc(nombreTramo(t)) + '</b><span>' + plural(propios, 'punto crítico', 'puntos críticos') + ' del recorrido' +
+            (cerca ? ' y ' + cerca + ' más junto a la vía (👀 pasa cerca)' : '') + ', en el orden en que se pasa por ellos.</span></div>' +
+            '<div class="pc-tramo-acc"><a class="boton secundario" href="mapa_rapido.html?tramo=' + encodeURIComponent(t.id) + '" data-seccion="mapa">🗺️ Ver el tramo</a>' +
+            '<button type="button" class="secundario" data-sin-tramo>✕ Todos los tramos</button></div>';
+    } else {
+        l = filtrar(lista, { ver: pref.ver, zonas: pref.zonas, q: $('pc-texto').value });
+        delVer = filtrar(lista, { ver: pref.ver }).length;
+    }
+    $('pc-tramo-info').hidden = !t;
+    $('pc-cuantos').textContent = l.length === delVer ? 'Se ven los ' + plural(delVer, 'punto', 'puntos') + '.' : 'Se ven ' + plural(l.length, 'punto', 'puntos') + ' de ' + delVer + '.';
+    $('pc-quitar-filtros').hidden = !(pref.zonas.length || pref.tramo || $('pc-texto').value.trim());
+    $('pc-lista').innerHTML = l.length ? l.map(function (p) { return tarjeta(p, ordenes[p.id]); }).join('') :
+        '<div class="pc-vacio">' + (!lista.length ? 'Todavía no hay puntos críticos. Toque <b>➕ Agregar punto crítico</b>.'
+            : t && !Object.keys(ordenes).length ? 'Este tramo no pasa por ningún punto crítico (a menos de 70 m de su línea).'
+                : 'Ningún punto crítico con este filtro.') + '</div>';
+    if (!permitida('mapa')) $('pc-datos').querySelectorAll('[data-seccion="mapa"]').forEach(function (a) { a.hidden = true; });
 }
 function guardarPref() { guardarLS(PREF, pref); pintar(); }
 
@@ -215,6 +268,9 @@ async function arrancar() {
     $('pc-datos').hidden = false;
     pintar();
     $('pc-ver').onchange = function () { pref.ver = this.value; guardarPref(); };
+    $('pc-tramo').onchange = function () { pref.tramo = this.value; guardarPref(); };
+    $('pc-tramo-info').addEventListener('click', function (ev) { if (ev.target.closest('[data-sin-tramo]')) { pref.tramo = ''; guardarPref(); } });
+    $('pc-quitar-filtros').onclick = function () { pref.zonas = []; pref.tramo = ''; $('pc-texto').value = ''; guardarPref(); };
     var espera;
     $('pc-texto').oninput = function () { clearTimeout(espera); espera = setTimeout(pintar, 150); };
     $('pc-cuenta').addEventListener('click', function (ev) { var b = ev.target.closest('[data-ver]'); if (b) { pref.ver = b.dataset.ver; guardarPref(); } });
@@ -239,6 +295,7 @@ async function arrancar() {
     });
     async function actualizar() {
         $('btn-recargar').disabled = true;
+        try { await traerTramos(); } catch (e) { /* sin tramos: no sale el filtro */ }
         try { await traerBase(); avisoBase(''); } catch (e) {
             avisoBase(sinTabla ? 'La tabla de puntos críticos no está en la base (migración 0033).' : 'Sin conexión: se muestra lo último guardado en este equipo.');
         }

@@ -66,3 +66,24 @@ test('zonaNormal y recorte', () => {
     assert.equal(recorte('  uno   dos  ', 20), 'uno dos');
     assert.equal(recorte('abcdefghij', 5), 'abcd…');
 });
+
+test('deTramo: los puntos junto a la línea o en sus puntos, en el orden del recorrido', async () => {
+    const { deTramo, nombreTramo } = await import('../src/criticos/lista.js');
+    const lista = [
+        { id: 'lejos', lat: 6.2600, lon: -75.5600 },            // ~1 km de la línea
+        { id: 'fin', lat: 6.2500, lon: -75.5520 },              // al final de la línea
+        { id: 'inicio', lat: 6.2503, lon: -75.5590 },           // ~33 m de la línea, cerca del comienzo
+        { id: 'parada', lat: 6.2400, lon: -75.5700 }            // lejos de la línea pero es un punto del tramo
+    ];
+    const tramo = { geo: { lineas: [[[6.25, -75.56], [6.25, -75.55]]], puntos: [[6.24, -75.57]] } };
+    const r = deTramo(lista, tramo);
+    assert.deepEqual(r.map(x => x.p.id), ['parada', 'inicio', 'fin']);
+    assert.deepEqual(r.map(x => x.n), [1, 2, 3]);
+    assert.ok(r[1].m > 25 && r[1].m < 40);
+    assert.deepEqual(r.map(x => x.propio), [true, false, false]);
+    // sin línea: en el orden de sus puntos
+    const solo = deTramo(lista, { geo: { puntos: [[6.25, -75.552], [6.24, -75.57]] } });
+    assert.deepEqual(solo.map(x => x.p.id), ['fin', 'parada']);
+    assert.deepEqual(deTramo(lista, { geo: null }), []);
+    assert.equal(nombreTramo({ tramo: 'Recorrido Zona 1 (1 de 11) · 13.9 km: Calle 94 → Carrera 50' }), 'Recorrido Zona 1 (1 de 11) · 13.9 km');
+});
