@@ -13,12 +13,14 @@ import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { TIPOS, HALLAZGOS, nombreTipo, mensajeTramo, nuevoIdTramo, normalTramo, deFilaTramo, aFilaTramo, mezclarTramos,
     cuentaTramos, geoVacia, textoZona } from './tramos.js';
+// Zona de cada tramo y su color: los mismos del filtro del Mapa rápido (se usan, no se cambian)
+import { zonaDe, zonas as zonasDe, colorZona } from '../mapa/tramos_filtro.js';
 
 var BASE = 'tramos_base', LOCALES = 'tramos_locales', PREF = 'tramos_pref';
 var COLUMNAS = 'id, fecha, zona, tramo, tipo, estado, hallazgos, companero, menciones, admin, nota, mensaje, geo, quitado, actualizado';
 var base = leer(BASE, {}), locales = leer(LOCALES, {}), lista = [], usuarioId = null, sinTabla = false;
 var pref = leer(PREF, {}) || {};
-pref = { ver: String(pref.ver || 'pendientes'), companeros: (pref.companeros || []).slice(0, 8), menciones: String(pref.menciones || '') };
+pref = { ver: String(pref.ver || 'pendientes'), zonas: Array.isArray(pref.zonas) ? pref.zonas : [], companeros: (pref.companeros || []).slice(0, 8), menciones: String(pref.menciones || '') };
 var editando = null, revisando = null, msgAMano = false, subiendo = false;
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -71,7 +73,8 @@ async function guardarTramo(t, msg) {
 }
 
 // ---------- Lista ----------
-function filtrada() {
+// Por «Ver» y el buscador (sin la zona): de aquí salen los números de cada chip de zona
+function porVer() {
     var q = $('tr-texto').value.trim().toLowerCase();
     return lista.filter(function (t) {
         if (pref.ver === 'pendientes' && t.estado !== 'pendiente') return false;
@@ -80,6 +83,23 @@ function filtrada() {
         if (!q) return true;
         return [t.tramo, t.zona, textoZona(t.zona), t.companero, t.menciones, t.nota, nombreTipo(t.tipo)].join(' ').toLowerCase().indexOf(q) !== -1;
     });
+}
+// Con zonas elegidas (varias a la vez; ninguna = todas) salen ordenados por zona y número de recorrido
+function filtrada() {
+    var l = porVer();
+    if (!pref.zonas.length) return l;
+    return l.filter(function (t) { return pref.zonas.indexOf(zonaDe(t)) !== -1; }).sort(function (a, b) {
+        return zonaDe(a).localeCompare(zonaDe(b), 'es', { numeric: true }) || String(a.id).localeCompare(String(b.id), 'es', { numeric: true });
+    });
+}
+function pintarZonas() {
+    var zs = zonasDe(porVer()), elegidas = pref.zonas.filter(function (z) { return !zs.some(function (x) { return x.zona === z; }); });
+    // Una zona elegida que con este filtro no tiene tramos sigue saliendo (con 0) para poder quitarla
+    zs = zs.concat(elegidas.map(function (z) { return { zona: z, n: 0 }; }));
+    $('tr-zonas').innerHTML = zs.length < 2 && !pref.zonas.length ? '' : zs.map(function (z) {
+        return '<button type="button" class="tr-zona" data-zona="' + esc(z.zona) + '" aria-pressed="' + (pref.zonas.indexOf(z.zona) !== -1) + '">' +
+            '<i style="background:' + colorZona(z.zona) + '"></i>' + esc(z.zona) + ' <small>' + z.n + '</small></button>';
+    }).join('') + (pref.zonas.length ? '<button type="button" class="tr-zona tr-zona-todas" data-zona="">Todas las zonas</button>' : '');
 }
 function tarjeta(t) {
     var rev = t.estado === 'revisado', ubic = !geoVacia(t.geo);
@@ -114,8 +134,9 @@ function pintar() {
         return '<button type="button" class="tr-dato ' + d[3] + '" data-ver="' + d[0] + '" aria-pressed="' + (pref.ver === d[0]) + '"><b>' + d[1].toLocaleString('es-CO') + '</b><span>' + d[2] + '</span></button>';
     }).join('');
     $('tr-ver').value = pref.ver;
+    pintarZonas();
     var l = filtrada();
-    $('tr-cuantos').textContent = l.length === lista.length ? '' : 'Se ven ' + plural(l.length, 'tramo', 'tramos') + ' de ' + lista.length + '.';
+    $('tr-cuantos').textContent = l.length === lista.length ? '' : 'Se ven ' + plural(l.length, 'tramo', 'tramos') + ' de ' + lista.length + (pref.zonas.length ? ' (' + pref.zonas.join(', ') + ')' : '') + '.';
     $('tr-lista').innerHTML = l.length ? l.map(tarjeta).join('') :
         '<div class="tr-vacio">' + (lista.length ? 'Ningún tramo con este filtro.' : 'Todavía no hay tramos. Toque <b>➕ Nuevo tramo</b> cuando le pasen uno para revisar.') + '</div>';
     // Sin acceso al mapa, su botón no sale (data-seccion)
@@ -285,6 +306,13 @@ async function arrancar() {
     $('tr-ver').onchange = function () { pref.ver = this.value; guardarPref(); pintar(); };
     var espera;
     $('tr-texto').oninput = function () { clearTimeout(espera); espera = setTimeout(pintar, 150); };
+    $('tr-zonas').addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-zona]');
+        if (!b) return;
+        var z = b.dataset.zona, i = pref.zonas.indexOf(z);
+        if (!z) pref.zonas = []; else if (i === -1) pref.zonas.push(z); else pref.zonas.splice(i, 1);
+        guardarPref(); pintar();
+    });
     $('tr-cuenta').addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-ver]');
         if (b) { pref.ver = b.dataset.ver; guardarPref(); pintar(); }

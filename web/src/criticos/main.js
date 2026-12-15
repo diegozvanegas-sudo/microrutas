@@ -101,7 +101,7 @@ function pintar() {
     var zs = ZONAS.concat(c.porZona['Sin zona'] ? ['Sin zona'] : []);
     $('pc-zonas').innerHTML = zs.map(function (z) {
         return '<button type="button" class="chip-pc" data-zona="' + esc(z) + '" aria-pressed="' + (pref.zonas.indexOf(z) !== -1) + '">' + esc(z) + ' <small>' + (c.porZona[z] || 0) + '</small></button>';
-    }).join('') + (pref.zonas.length ? '<button type="button" class="chip-pc limpiar" data-zona="">Todas las zonas</button>' : '');
+    }).join('') + (pref.zonas.length ? '<button type="button" class="chip-pc pc-zona-todas" data-zona="">Todas las zonas</button>' : '');
     $('pc-ver').value = pref.ver;
     var l = filtrar(lista, { ver: pref.ver, zonas: pref.zonas, q: $('pc-texto').value });
     var delVer = filtrar(lista, { ver: pref.ver }).length;
