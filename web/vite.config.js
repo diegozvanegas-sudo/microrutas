@@ -72,7 +72,20 @@ export default defineConfig({
             options: { cacheName: 'capas', expiration: { maxEntries: 80 } },
           },
           {
-            // Fondos del mapa: lo ya visto queda disponible sin señal en campo (Google reparte entre mt0 y mt3)
+            // Fondos pedidos con CORS (Mapa rápido con crossOrigin, imagen satelital de Descuentos): caja aparte y solo
+            // respuestas 200. Si compartieran caja con las «opacas» de las demás páginas (sin crossOrigin), el navegador
+            // rechazaría la copia opaca y el fondo saldría gris (pasó el 16/12/2026)
+            urlPattern: ({ url, request }) => request.mode === 'cors' && /^https:\/\/(mt[0-3]\.google\.com|[abc]\.tile\.openstreetmap\.org)\//.test(url.href),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'teselas-cors',
+              expiration: { maxEntries: 4000, maxAgeSeconds: 30 * 24 * 3600, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Fondos del mapa: lo ya visto queda disponible sin señal en campo (Google reparte entre mt0 y mt3).
+            // Las demás páginas los piden sin CORS (respuesta opaca); los pedidos con CORS van a la regla de arriba
             urlPattern: /^https:\/\/(mt[0-3]\.google\.com|[abc]\.tile\.openstreetmap\.org)\//,
             handler: 'CacheFirst',
             options: {
