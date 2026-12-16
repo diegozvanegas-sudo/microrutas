@@ -79,6 +79,8 @@
                 <input type="file" id="cz-archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
                 <button type="button" class="secundario cz-ancho" id="cz-elegir">📁 Elegir el Excel de programación</button>
                 <div class="sub">Es la misma de 📅 Programación del día (Subsanaciones): <b>queda guardada en este equipo</b> hasta que suba otra.</div>
+                <button type="button" class="secundario cz-ll-abrir" id="cz-llenar">📥 Llenar el Excel con lo ejecutado</button>
+                <div class="sub">Pone la X, la fecha y la observación en Q1, Q2, SIF_CC y SIF_ESP con lo reportado, la pre-ruta y las revisiones.</div>
             </div>
             <div class="cz-caja">
                 <h3>2. Reportes de las cuadrillas</h3>
@@ -125,6 +127,22 @@
     <p class="nota-privada">Los reportes pegados quedan guardados para cruzarlos cualquier día; el texto del cuadro se borra al cargarlos.</p>
 </main>
 <div class="toast" id="toast"></div>
+<dialog id="dlg-llenar" aria-labelledby="ll-titulo">
+    <div class="cuerpo">
+        <h2 id="ll-titulo">📥 Llenar el Excel de programación</h2>
+        <p class="sub cz-ll-ayuda">Elija el Excel del mes (el más reciente que tenga). La app llena <b>EJECUCIÓN, FECHA y OBSERVACIÓN</b> de Q1, Q2, SIF_CC y SIF_ESP
+            con lo ejecutado: reportes del 📊 Cruce, lotes de la pre-ruta y revisiones. <b>Solo llena casillas vacías</b>: lo que usted ya escribió no se cambia,
+            y si no se sabe la fecha la casilla queda vacía. No se guarda nada: se descarga una copia del archivo.</p>
+        <input type="file" id="ll-archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <button type="button" class="secundario cz-ancho" id="ll-elegir">📁 Elegir el Excel del mes</button>
+        <div id="ll-estado" class="cz-linea" role="status"></div>
+        <div id="ll-res" class="cz-ll-res"></div>
+        <div class="pie">
+            <button type="button" class="secundario" id="ll-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="ll-bajar" disabled>⬇️ Descargar el Excel lleno</button>
+        </div>
+    </div>
+</dialog>
 <dialog id="dlg-confirmar">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>

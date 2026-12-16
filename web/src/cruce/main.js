@@ -11,6 +11,7 @@ import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
 import { leerReportes, cruzar, sumarDias, diaCorto, textoDif, textoSituacion, textoCruce, rotulo, esHecho, ESTADOS, claveReporte, cierres, tituloCierre, textoCierre } from './cruce.js';
 import { crearGuardado } from './guardado.js';
+import { iniciarLlenar } from './llenar_ui.js';
 
 var PROG_CACHE = 'programacion_cache';
 var LOTES = window.direccionesLotes || {};
@@ -236,6 +237,8 @@ async function arrancar() {
     $('cz-elegir').onclick = function () { $('cz-archivo').click(); };
     $('cz-archivo').onchange = function () { cargarProg(this.files && this.files[0]); };
     $('cz-cargar').onclick = cargarReportes;
+    // 📥 Llenar el Excel de programación con lo ejecutado (lee los reportes al día, sin depender de lo pintado)
+    iniciarLlenar({ supabase: configurado ? supabase : null, reportes: async function () { var r = await guardado.leer(); donde(r); return r.reportes; } });
     $('cz-texto').addEventListener('input', function () { $('cz-limpiar').hidden = !this.value; });
     $('cz-limpiar').onclick = function () { $('cz-texto').value = ''; $('cz-rep-estado').textContent = ''; this.hidden = true; $('cz-texto').focus(); };
     $('cz-fecha').onchange = pintar;

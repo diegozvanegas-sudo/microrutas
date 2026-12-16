@@ -126,3 +126,30 @@
 .cz-cierre-q h3 { margin: 0; font-size: 16px; }
 .cz-cierre-cuad { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, .07); }
 .cz-cierre-cuad .cz-chip { background: #fff; }
+/* 📥 Llenar el Excel de programación (ventana #dlg-llenar, prefijo cz-ll-) */
+.cz-ll-abrir { width: 100%; min-height: 44px; margin-top: 4px; }
+#dlg-llenar { width: min(680px, calc(100% - 24px)); }
+#dlg-llenar .cuerpo { display: grid; gap: 10px; }
+#dlg-llenar h2 { margin: 0; }
+.cz-ll-ayuda { margin: 0; font-size: 13px; line-height: 1.45; }
+.cz-ll-res { display: grid; gap: 10px; min-width: 0; }
+.cz-ll-res:empty { display: none; }
+.cz-ll-fuentes, .cz-ll-aviso, .cz-ll-res > .sub { margin: 0; }
+.cz-ll-aviso { font-size: 13px; }
+.cz-ll-tabla-caja { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.cz-ll-tabla { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cz-ll-tabla th, .cz-ll-tabla td { padding: 7px 10px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.cz-ll-tabla thead th { border-top: 0; background: #f8fafc; font-size: 12px; color: var(--muted); }
+.cz-ll-tabla th:first-child { text-align: left; }
+.cz-ll-tabla td.bien { color: #166534; font-weight: 700; }
+.cz-ll-lista { list-style: none; margin: 6px 0 4px; padding: 0; max-height: 240px; overflow: auto; font-size: 13px; }
+.cz-ll-lista li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cz-ll-lista li span { color: var(--muted); }
+.cz-ll-revisar { border-color: #fcd34d; background: #fffbeb; }
+#dlg-llenar .pie { position: sticky; bottom: -18px; background: #fff; padding: 10px 0 0; margin-top: 4px; }
+#dlg-llenar .pie button { min-height: 44px; }
+@media (max-width: 560px) {
+    #dlg-llenar .pie { bottom: -14px; margin: 4px -14px 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+    #dlg-llenar .pie button { flex: 1 1 auto; }
+    .cz-ll-tabla th, .cz-ll-tabla td { padding: 7px 6px; font-size: 13px; }
+}
