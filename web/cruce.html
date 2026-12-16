@@ -94,6 +94,7 @@
                     <summary><span id="cz-rep-resumen">Reportes guardados</span></summary>
                     <div id="cz-rep-lista" class="cz-rep-lista"></div>
                 </details>
+                <button type="button" class="secundario cz-dt-abrir" id="cz-detalle">📋 Ver el detalle de los reportes</button>
                 <div class="sub" id="cz-donde"></div>
             </div>
         </div>
@@ -129,6 +130,24 @@
     <p class="nota-privada">Los reportes pegados quedan guardados para cruzarlos cualquier día; el texto del cuadro se borra al cargarlos.</p>
 </main>
 <div class="toast" id="toast"></div>
+<dialog id="dlg-detalle" aria-labelledby="dt-titulo">
+    <div class="cuerpo">
+        <h2 id="dt-titulo">📋 Detalle de los reportes</h2>
+        <p class="sub cz-ll-ayuda">Todo lo guardado en el Cruce, día por día: cada cuadrilla con sus microrrutas y lotes, y de dónde vino
+            (💬 pegado de WhatsApp o 📍 cargado en la pre-ruta). Si a un reporte de WhatsApp se le sumaron lotes de la pre-ruta, sale como WhatsApp.</p>
+        <div class="cz-dt-filtros">
+            <label>Cuadrilla <select id="dt-cuad"></select></label>
+            <label>Origen <select id="dt-origen"><option value="">Todos</option><option value="whatsapp">💬 WhatsApp</option><option value="preruta">📍 Pre-ruta</option></select></label>
+            <label class="cz-dt-buscar">Buscar <input type="search" id="dt-buscar" placeholder="Lote o microrruta: 43, Z1CC0125" autocomplete="off"></label>
+        </div>
+        <div id="dt-cuenta" class="cz-cuenta"></div>
+        <div id="dt-lista" class="cz-dt-lista"></div>
+        <div class="pie">
+            <button type="button" class="secundario" id="dt-cerrar">Cerrar</button>
+            <button type="button" class="primario" id="dt-copiar" disabled>📋 Copiar para WhatsApp</button>
+        </div>
+    </div>
+</dialog>
 <dialog id="dlg-llenar" aria-labelledby="ll-titulo">
     <div class="cuerpo">
         <h2 id="ll-titulo">📥 Llenar el Excel de programación</h2>
