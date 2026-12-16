@@ -9,378 +9,7 @@
     <link rel="stylesheet" href="css/leaflet.css">
     <!-- La ortofoto de la Alcaldía es el fondo de siempre: la conexión se abre mientras carga lo demás -->
     <link rel="preconnect" href="https://www.medellin.gov.co">
-    <style>
-    :root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5; }
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    html, body { height: 100%; margin: 0; }
-    body { display: flex; flex-direction: column; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--bg); font-size: 14px; }
-    #barra { flex: none; background: var(--surface); border-bottom: 1px solid var(--line); padding: 8px 12px 6px; display: grid; gap: 6px; box-shadow: 0 2px 10px rgba(15, 45, 35, .08); z-index: 1001; }
-    .fila { display: flex; gap: 6px; align-items: center; min-width: 0; }
-    .fila input { flex: 1; min-width: 0; min-height: 38px; border: 1px solid #b8c6cd; border-radius: 9px; padding: 6px 10px; font: inherit; color: var(--ink); background: #fff; }
-    button, .boton { font: inherit; border: 0; border-radius: 9px; padding: 8px 12px; cursor: pointer; font-weight: 650; text-decoration: none; white-space: nowrap; display: inline-block; }
-    .primario { color: #fff; background: var(--brand); }
-    .primario:hover { background: var(--brand-dark); }
-    .secundario { color: var(--brand); background: #edf8f3; }
-    .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
-    .chips::-webkit-scrollbar { display: none; }
-    .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 600; font-size: 13px; }
-    .chip .punto { width: 10px; height: 10px; border-radius: 50%; }
-    .chip[aria-pressed="true"] { border-color: var(--brand); background: #e3f4ec; box-shadow: inset 0 0 0 1px var(--brand); }
-    .chip.cargando { opacity: .6; }
-    .chip.capa { border-style: dashed; color: var(--muted); }
-    .chip.capa[aria-pressed="true"] { border-style: solid; color: var(--ink); }
-    .chip.filtro { font-weight: 500; }
-    .chip.filtro[aria-pressed="true"] { border-color: #0369a1; background: #e0f2fe; box-shadow: inset 0 0 0 1px #0369a1; }
-    .separador { flex: none; width: 1px; background: var(--line); margin: 4px 2px; }
-    /* Computador: los botones bajan a otra fila en vez de salirse de la pantalla; el filtro de rutas va en su propia fila */
-    @media (min-width: 761px) { .chips { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; } }
-    .salto { flex-basis: 100%; height: 0; }
-    .grupo, .grupo-cuerpo, .fila-quitar { display: contents; }
-    /* 🔀 Modo del mapa (Todo, 🌿 Césped, 🧹 Aseo): botones unidos al inicio de la barra */
-    .modo-mapa { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: #f4f7f8; padding: 2px; gap: 2px; margin-right: 4px; }
-    .modo-mapa .chip.modo-m { border: 0; background: none; padding: 5px 11px; }
-    .modo-mapa .chip.modo-m[aria-pressed="true"] { background: var(--brand); color: #fff; box-shadow: none; }
-    .chip.quitar-todo { color: #b91c1c; border-color: #fca5a5; }
-    .chip.quitar-todo:disabled { color: var(--muted); border-color: var(--line); opacity: .55; cursor: default; }
-    .sec { display: none; }
-    .et-grupo { flex: none; align-self: center; font-size: 12px; font-weight: 650; color: var(--muted); margin-right: 2px; }
-    #estado { font-size: 12px; color: var(--muted); min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #map { flex: 1; min-height: 0; }
-    /* Solo el mapa (botón ⛶ de la esquina): sin barra ni el botón de capas del celular */
-    body.solo-mapa #barra, body.solo-mapa #btn-capas, body.solo-mapa #hoja-capas { display: none !important; }
-    .solo-mapa-ctl a { font-size: 18px; line-height: 30px; text-align: center; font-weight: 700; }
-    body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
-    @media (max-width: 760px) { .solo-mapa-ctl a { width: 40px !important; height: 40px !important; line-height: 40px !important; font-size: 21px; } }
-    .leaflet-bar a { color: var(--ink); }
-    .ubicar a, .herramientas a { font-size: 17px; line-height: 30px; text-align: center; }
-    .girar a { font-size: 17px; line-height: 30px; text-align: center; }
-    .girar a.activo { background: #dcfce7; box-shadow: inset 0 0 0 2px #15803d; }   /* 🧭 con el mapa girado */
-    /* «🔵 Dónde estoy»: grande y con texto para tocarlo fácil con el dedo */
-    .leaflet-control.donde-estoy { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #1d4ed8; font: 700 15px/1 system-ui, sans-serif;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, .3); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    .leaflet-control.donde-estoy:active { background: #dbeafe; }
-    @media (max-width: 760px) { body.con-ficha .leaflet-control.donde-estoy { display: none; } }   /* en el celular la ficha lo tapa */
-    .leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.35; }
-    .leaflet-popup-content table { border-collapse: collapse; }
-    .leaflet-popup-content td { padding: 3px 0; vertical-align: top; }
-    .parada-num { background: var(--brand); color: #fff; border: 2px solid #fff; border-radius: 50%; width: 28px !important; height: 28px !important; margin: -14px 0 0 -14px !important;
-                  display: grid; place-items: center; font-weight: 700; font-size: 13px; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
-    /* Pre-ruta: revisados en verde, pendientes en rojo, cerrados en gris */
-    .parada-num.pendiente { background: #dc2626; }
-    /* Pasó el plazo de visita (3 días desde la ejecución) y sigue sin revisar: fucsia, con su número */
-    .parada-num.vencido { background: #c026d3; box-shadow: 0 0 0 3px rgba(192, 38, 211, .35), 0 2px 6px rgba(0, 0, 0, .4); }
-    /* Direcciones de un mensaje (?puntos=, desde 📍 Ubicar direcciones): cuadro morado con su número, distinto de los círculos de los lotes */
-    .dir-num { background: #7c3aed; color: #fff; border: 2px solid #fff; border-radius: 8px 8px 8px 2px; min-width: 30px; width: auto !important; height: 28px !important;
-        padding: 0 6px; display: flex; align-items: center; justify-content: center; font: 700 13px/1 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
-    .parada-num.hecho { background: #16a34a; }
-    .parada-num.cerrado { background: #64748b; font-size: 12px; }
-    .parada-num.subsanar { background: #ea580c; }
-    .parada-num.curso { background: #2563eb; font-size: 11px; }
-    .ruta-estado.curso { color: #1e40af; background: #dbeafe; }
-    .ruta-estado.subsanar { color: #9a3412; background: #ffedd5; }
-    .ficha-lote .acciones a.subsanar-btn { color: #fff; background: #15803d; }
-    .ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; }
-    .ficha-lote .acciones .sn-btn { color: #fff; background: #15803d; }
-    .ficha-lote .acciones .sn-btn:hover { background: #166534; }
-    .ficha-lote .acciones .quitar-pr { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
-    .ficha-lote .acciones .quitar-pr:hover { background: #fee2e2; }
-    .ficha-lote .acciones .sn-btn:disabled { opacity: .7; cursor: progress; }
-    .ficha-lote .acciones a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
-    #leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; }
-    #leyenda span { display: inline-flex; align-items: center; gap: 5px; }
-    #leyenda i { width: 12px; height: 12px; border-radius: 3px; border: 2px solid; }
-    #leyenda .ley-chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 9px; min-height: 30px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; cursor: pointer; }
-    #leyenda .ley-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-    #leyenda .ley-chip[aria-pressed="true"] { border-color: #167a55; background: #edf8f3; }
-    #leyenda .ley-chip .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-    #leyenda .ley-sep { width: 1px; align-self: stretch; background: #cbd5e1; margin: 0 2px; }
-    #leyenda .ley-nada { color: #92400e; font-weight: 600; }
-    .ficha-lote .ruta-estado { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .ruta-estado.pendiente { color: #b91c1c; background: #fee2e2; }
-    .ruta-estado.hecho { color: #15803d; background: #dcfce7; }
-    .ruta-estado.cerrado { color: #334155; background: #e2e8f0; }
-    .ficha-lote .linea-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
-    .ficha-lote .linea-estado .ruta-estado { margin-top: 0; }
-    /* Leaflet pinta de azul los enlaces del mapa: se fija el color del botón */
-    .ficha-lote a.ver-visita { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; text-decoration: none;
-                               color: #fff; background: var(--brand); }
-    .ficha-lote a.ver-visita:hover { color: #fff; background: var(--brand-dark); }
-    .ficha-lote .visita-det { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #f2fbf7; border-left: 3px solid var(--brand); }
-    .ficha-lote .visita-det .datos { margin: 0 0 8px; }
-    .ficha-lote .visita-det .dato { background: #fff; }
-    .ficha-lote .chip-no { display: inline-block; margin: 3px 4px 0 0; padding: 2px 8px; border-radius: 6px; font-size: 12px; color: #b91c1c; background: #fee2e2; }
-    .ficha-lote .visita-det .copia { font-size: 11px; color: var(--muted); margin-top: 6px; }
-    .ficha-lote .visita-det a.editar-visita { display: block; text-align: center; margin-top: 8px; padding: 9px; color: var(--brand); background: #fff; border: 1px solid #9fd3bd; }
-    /* Sentinel-2: cuadro de fecha y nubes, solo visible con ese fondo elegido */
-    .s2-panel { background: var(--surface); border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.3); padding: 10px 12px; width: 230px; max-width: calc(100vw - 80px);
-        font-size: 12.5px; line-height: 1.35; color: var(--ink); }
-    .s2-panel[hidden] { display: none; }
-    .s2-panel b { display: block; font-size: 13.5px; margin-bottom: 6px; }
-    .s2-panel label { display: block; margin: 6px 0 2px; font-weight: 600; }
-    .s2-panel input, .s2-panel select { width: 100%; box-sizing: border-box; min-height: 36px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-    .s2-panel .s2-sub { color: var(--muted); margin: 6px 0 0; }
-    .s2-panel .s2-err { color: #b91c1c; margin: 6px 0 0; }
-    .s2-panel .s2-acc { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    .s2-panel button { min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font: inherit; cursor: pointer; }
-    .s2-panel button.s2-ok { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
-    .s2-panel button:disabled { opacity: .6; cursor: wait; }
-    .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 2000; display: none; max-width: calc(100% - 32px); }
-    /* Ficha del lote: ventana en computador, panel desde abajo en el celular */
-    .ficha-lote { font-size: 14px; line-height: 1.35; color: var(--ink); }
-    .ficha-lote .cab { display: flex; align-items: center; gap: 8px; padding-right: 26px; }
-    .ficha-lote .titulo { font-size: 22px; font-weight: 800; }
-    .ficha-lote .nota-lote { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #edf8f3; text-decoration: none; font-size: 18px; flex: none; }
-    .ficha-lote .cuad { color: #fff; font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-    .ficha-lote .mr { color: var(--muted); font-size: 13px; margin-top: 2px; }
-    .ficha-tent { max-width: 300px; font-size: 13px; line-height: 1.45; }
-    .ficha-tent .aviso-tent { margin: 6px 0 8px; padding: 7px 10px; border: 1px dashed #9a3412; border-radius: 8px; background: #ffedd5; color: #7c2d12; }
-    .ficha-lote .aviso-aprox { margin-top: 8px; padding: 7px 10px; border: 1px dashed #111827; border-radius: 8px; background: #fef9c3; color: #713f12; font-size: 13px; }
-    .ficha-lote .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin: 10px 0; }
-    .ficha-lote .dato { background: var(--bg); border-radius: 8px; padding: 6px 9px; min-width: 0; }
-    .ficha-lote .et { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .ficha-lote .dato b { font-size: 14px; overflow-wrap: anywhere; }
-    .ficha-lote .bloque { margin: 0 0 10px; }
-    .ficha-lote .desc { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-    .ficha-lote .desc.abierta { display: block; }
-    .ficha-lote .mas { color: var(--brand); font-size: 12px; font-weight: 700; cursor: pointer; }
-    /* "Este sector": lo que se ve en el polígono tocado, arriba y resaltado */
-    .ficha-lote .sector { background: #edf8f3; border-left: 4px solid var(--brand); border-radius: 8px; padding: 8px 10px; }
-    .ficha-lote .sector .et { color: var(--brand); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .ficha-lote .sector .txt { font-weight: 600; overflow-wrap: anywhere; }
-    .ficha-lote .copiar { border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 11px; font-weight: 700; text-transform: none; letter-spacing: 0; cursor: pointer; }
-    .ficha-lote .desc.plegada { -webkit-line-clamp: 1; line-clamp: 1; color: var(--muted); }
-    /* Acciones: dos columnas parejas; Waze y Street View más pequeños en un solo renglón */
-    .ficha-lote .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .ficha-lote .acciones .boton { text-align: center; padding: 11px 10px; font-size: 14.5px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-    .ficha-lote .acciones .subs, .ficha-lote .acciones .ancho, .ficha-lote .acciones .acc-otras { grid-column: 1 / -1; }
-    .ficha-lote .acc-otras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .ficha-lote .acc-otras .boton { padding: 7px 8px; font-size: 13px; min-height: 36px; font-weight: 600; }
-    /* Estado del lote: un renglón por quién lo dice (contratista / interventoría) */
-    .ficha-lote .estado-f { display: grid; gap: 6px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--line); }
-    .ficha-lote .fila-est { display: grid; gap: 4px; }
-    .ficha-lote .et-est { font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-    .ficha-lote .estado-f .linea-estado { margin-top: 0; gap: 5px 6px; }
-    .ficha-lote .fila-est + .fila-est { border-top: 1px dashed var(--line); padding-top: 6px; }
-    /* Avisos: lo que hay que atender (pendientes con su plazo, descuentos, requerimientos, PQR) */
-    .ficha-lote .avisos-f { display: grid; gap: 6px; margin-top: 8px; }
-    .ficha-lote .aviso-f { border-radius: 10px; padding: 8px 10px; border-left: 4px solid #94a3b8; background: #f8fafc; font-size: 13px; }
-    .ficha-lote .aviso-f.mal { border-left-color: #dc2626; background: #fef2f2; }
-    .ficha-lote .aviso-f.ojo { border-left-color: #d97706; background: #fffbeb; }
-    .ficha-lote .aviso-f.bien { border-left-color: #16a34a; background: #f0fdf4; }
-    .ficha-lote .aviso-f.info { border-left-color: #2563eb; background: #eff6ff; }
-    .ficha-lote .aviso-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
-    .ficha-lote .plazo-f { font-weight: 800; font-size: 12px; }
-    .ficha-lote .aviso-f.mal .plazo-f { color: #b91c1c; }
-    .ficha-lote .aviso-f.ojo .plazo-f { color: #b45309; }
-    .ficha-lote .aviso-f.bien .plazo-f { color: #15803d; }
-    .ficha-lote .aviso-f ul, .ficha-lote .lista-f { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 2px; }
-    .ficha-lote .lista-f { list-style: none; padding-left: 0; }
-    .ficha-lote .aviso-f a.ver-visita { padding: 3px 10px; font-size: 11.5px; }
-    .ficha-lote .sub-f { color: var(--muted); font-size: 12px; font-weight: 400; }
-    /* 🗑 Punto crítico: descripción con sus saltos de línea y formulario para agregar o editar */
-    .ficha-critico .pc-desc { white-space: pre-line; }
-    /* 🚶 Tramos a revisar: barra de abajo mientras se dibuja (toques en el mapa) */
-    .tr-barra { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1900; width: min(560px, calc(100% - 20px)); box-sizing: border-box;
-        background: #fff; border: 2px solid #f97316; border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 45, 35, .25); padding: 10px 12px; display: grid; gap: 8px; font-size: 14px; }
-    .tr-barra[hidden] { display: none; }
-    .tr-barra-bot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-    .tr-barra-bot .boton { flex: 1 1 auto; min-height: 42px; }
-    .tr-barra-bot .boton:disabled { opacity: .5; }
-    .pc-form { display: grid; gap: 10px; margin-top: 8px; }
-    .pc-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
-    .pc-form input, .pc-form textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); background: #fff; }
-    .pc-form textarea { resize: vertical; min-height: 96px; }
-    .ficha-lote .dato-sub { display: block; font-size: 11.5px; color: #b45309; font-weight: 600; margin-top: 1px; }
-    /* Historial y análisis (plegado) */
-    .ficha-lote .mas-f { margin: 4px 0 2px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
-    .ficha-lote .mas-f summary { cursor: pointer; font-weight: 700; font-size: 13.5px; min-height: 30px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .ficha-lote .mas-bloque { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
-    .ficha-lote .punto-f { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #94a3b8; vertical-align: middle; }
-    .ficha-lote .punto-f.mal { background: #dc2626; }
-    .ficha-lote .punto-f.bien { background: #16a34a; }
-    .ficha-lote .punto-f.prop { background: #0d9488; }
-    .ficha-lote a.enlace-f { color: var(--brand); font-weight: 700; font-size: 12px; text-decoration: none; margin-left: 4px; }
-    .ficha-lote .datos { margin: 8px 0 10px; }
-    /* Leaflet pinta de azul todos los enlaces del mapa: se fuerzan los colores de los botones */
-    .ficha-lote .acciones a.primario { color: #fff; background: var(--brand); }
-    .ficha-lote .acciones a.primario:hover { color: #fff; background: var(--brand-dark); }
-    .ficha-lote .acciones a.secundario { color: var(--brand); background: #edf8f3; }
-    .ficha-lote .acciones a.secundario:hover { color: var(--brand-dark); background: #dcf1e7; }
-    .leaflet-popup-content .ficha-lote { min-width: 250px; }
-    /* Secciones plegables de la ficha: se toca el encabezado; plegada deja ver una línea de resumen. Se recuerda en el equipo */
-    .ficha-lote .sec-f { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-    .ficha-lote .sec-f > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; -webkit-user-select: none; user-select: none; }
-    .ficha-lote .sec-f > summary::-webkit-details-marker { display: none; }
-    .ficha-lote .sec-f > summary::after { content: '▾'; margin-left: auto; color: var(--muted); font-size: 13px; flex: none; }
-    .ficha-lote .sec-f[open] > summary::after { content: '▴'; }
-    .ficha-lote .sec-tit { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; flex: none; max-width: 60%; }
-    .ficha-lote .sec-res { font-size: 12.5px; color: var(--ink); min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ficha-lote .sec-f[open] .sec-res { display: none; }
-    .ficha-lote .sec-cuerpo { padding: 0 10px 10px; }
-    .ficha-lote .sec-f .estado-f { margin-top: 0; padding: 0; border: 0; background: none; }
-    .ficha-lote .sec-f .avisos-f, .ficha-lote .sec-f .datos { margin: 0; }
-    .ficha-lote .sec-sector { background: #edf8f3; border-color: #9fd3bd; border-left: 4px solid var(--brand); }
-    .ficha-lote .sec-sector .sec-tit { color: var(--brand); }
-    .ficha-lote .sec-sector .txt { font-weight: 600; overflow-wrap: anywhere; }
-    .ficha-lote .sec-acc { display: flex; justify-content: flex-end; margin-top: 6px; }
-    .ficha-lote .sec-acc .copiar { min-height: 32px; padding: 4px 12px; font-size: 12px; }
-    .ficha-lote .texto-f { overflow-wrap: anywhere; white-space: pre-line; }
-    .ficha-lote .mas-f { margin-top: 8px; }
-    /* Acciones con ícono y nombre corto: un toque hace la acción; dejar el dedo (o el mouse) encima dice el nombre completo */
-    .ficha-lote .acc-ico { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    .ficha-lote .acciones .ico { flex-direction: column; gap: 3px; padding: 7px 2px 6px; min-height: 60px; font-size: 11.5px; font-weight: 700; line-height: 1.1; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-    .ficha-lote .ico .i { font-size: 21px; line-height: 1; }
-    .ficha-lote .ico .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* La X de Leaflet (24 px gris claro) casi no se ve ni se atina: círculo grande como el del panel del celular */
-    .leaflet-container a.leaflet-popup-close-button { top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: var(--bg);
-        color: var(--ink); font: 600 24px/34px system-ui, sans-serif; z-index: 2; }
-    .leaflet-container a.leaflet-popup-close-button:hover { background: #dfe6ea; color: var(--ink); }
-    .leaflet-popup-content .ficha-lote .cab { padding-right: 76px; }
-    /* ⤢ Ampliar la ventana del lote: al lado de la X, con el mismo estilo */
-    .ampliar-ficha { position: absolute; top: 8px; right: 48px; z-index: 2; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
-        background: var(--bg); color: var(--ink); font: 600 18px/34px system-ui, sans-serif; text-align: center; cursor: pointer; }
-    .ampliar-ficha:hover { background: #dfe6ea; }
-    .leaflet-popup.grande .ficha-lote { min-width: 380px; }
-    /* La ventana se arrastra por el título para ver el lote que tapa; ya movida, la punta no señala nada */
-    .leaflet-popup-content .ficha-lote .cab { cursor: move; touch-action: none; user-select: none; }
-    .leaflet-popup.movida .leaflet-popup-tip-container { display: none; }
-    .leaflet-popup.movida .leaflet-popup-content-wrapper { box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
-    .leaflet-popup.arrastrando { opacity: .9; }
-    .leaflet-popup.arrastrando .leaflet-popup-content .ficha-lote .cab { cursor: grabbing; }
-    #ficha .ampliar-ficha { top: 12px; right: 50px; width: 32px; height: 32px; line-height: 32px; color: var(--muted); }
-    #ficha .ficha-lote .cab { padding-right: 76px; }
-    #ficha.grande { max-height: calc(100dvh - 24px); }
-    #ficha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: var(--surface); border-radius: 16px 16px 0 0;
-             box-shadow: 0 -6px 24px rgba(0, 0, 0, .25); padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
-             max-height: 55vh; overflow-y: auto; transform: translateY(105%); transition: transform .22s ease; }
-    #ficha.abierta { transform: none; }
-    #ficha .asa { width: 40px; height: 5px; border-radius: 3px; background: #cbd5db; margin: 2px auto 10px; }
-    #ficha .cerrar { position: absolute; top: 12px; right: 10px; background: var(--bg); color: var(--muted); width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 32px; }
-    #btn-plegar, #btn-completo .ico, #btn-capas, #hoja-capas { display: none; }
-    .hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .hoja-cab b { font-size: 17px; }
-    #hoja-capas .asa { width: 40px; height: 5px; border-radius: 3px; background: #cbd5db; margin: 2px auto 10px; }
-    @media (max-width: 760px) {
-        #barra { padding: 6px 8px 5px; gap: 5px; }
-        .fila input { font-size: 16px; min-height: 36px; }
-        .fila .boton, .fila button { padding: 8px 10px; }
-        /* Celular: la barra se pliega a solo el buscador para dejarle el espacio al mapa */
-        /* Celular: las cuadrillas y capas van en una hoja que sube desde abajo (a mano del pulgar); arriba solo el buscador */
-        #btn-capas { display: inline-flex; align-items: center; gap: 6px; position: fixed; left: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 1001;
-                     padding: 13px 18px; border-radius: 999px; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); max-width: calc(100% - 24px); }
-        body.con-ficha #btn-capas, body.con-sel #btn-capas, body:not(.barra-plegada) #btn-capas { display: none; }
-        #hoja-capas { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: var(--surface); border-radius: 16px 16px 0 0;
-                      box-shadow: 0 -6px 24px rgba(0, 0, 0, .25); padding: 6px 14px calc(16px + env(safe-area-inset-bottom)); max-height: 72vh; overflow-y: auto;
-                      transform: translateY(105%); transition: transform .22s ease; }
-        body:not(.barra-plegada) #hoja-capas { transform: none; }
-        /* Se desliza por la barrita o el título: arriba (72vh), abajo (deja ver el mapa) o, más abajo, se cierra */
-        #hoja-capas.baja { max-height: 34vh; }
-        #hoja-capas.arrastrando { transition: none; }
-        #hoja-capas .asa { width: 48px; height: 6px; margin: 4px auto 12px; box-shadow: 0 0 0 14px transparent; }
-        #hoja-capas .asa, #hoja-capas .hoja-cab { touch-action: none; cursor: grab; }
-        #hoja-capas .chips { display: block; overflow: visible; padding: 0; }
-        #hoja-capas .grupo { display: block; border-top: 1px solid var(--line); }
-        #hoja-capas .grupo:first-child, #hoja-capas .fila-quitar + .grupo { border-top: 0; }
-        /* En el celular «Quitar todo» va en la cabecera, junto a Listo (el de la barra del computador se esconde) */
-        #hoja-capas .fila-quitar { display: none; }
-        #hoja-capas .modo-mapa { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; margin: 0 0 12px; padding: 3px; }
-        #hoja-capas .modo-mapa .chip.modo-m { justify-content: center; min-height: 44px; padding: 8px 4px; font-size: 15px; border-radius: 10px; }
-        .hoja-acc { display: flex; align-items: center; gap: 8px; }
-        #hoja-quitar { padding: 10px 14px; font-size: 14px; min-height: 40px; border-radius: 10px; }
-        #hoja-capas .sec { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 2px; background: none; color: var(--ink); border-radius: 0; font-size: 16px; text-align: left; }
-        #hoja-capas .sec .res { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; font-weight: 500; text-align: right; }
-        #hoja-capas .sec .flecha { flex: none; width: 18px; color: var(--muted); }
-        #hoja-capas .grupo-cuerpo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 12px; }
-        #hoja-capas .grupo.plegado .grupo-cuerpo { display: none; }
-        #hoja-capas .chip { justify-content: center; padding: 13px 4px; font-size: 15px; border-radius: 12px; }
-        #hoja-capas .chip .punto { width: 12px; height: 12px; }
-        #hoja-capas .separador, #hoja-capas .salto, #hoja-capas .et-grupo { display: none; }
-        #hoja-capas [data-todas], #hoja-capas [data-cuad="sin"], #hoja-capas .chip.modo, #hoja-capas .chip.capa, #hoja-capas [data-fjor] { grid-column: span 2; }
-        #btn-completo .txt { display: none; }
-        #btn-completo .ico { display: inline; }
-    }
-    .barrido-punta { font-size: 20px; line-height: 24px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
-    .pin-fijada { font-size: 26px; line-height: 28px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-    /* Pin libre (mantener presionado o 📌): se arrastra para ajustarlo */
-    .pin-libre { font-size: 30px; line-height: 32px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); cursor: grab; }
-    #btn-pin.activo { color: #fff; background: #d92d20; }
-    .ficha-pin .acciones button:disabled { opacity: .6; }
-    /* 🔵 Usted está aquí (tocar el punto azul): un renglón por dato, cada uno con su botón de copiar */
-    .yo-lista { display: grid; gap: 6px; margin: 10px 0; }
-    .yo-fila { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 8px; padding: 6px 6px 6px 10px; min-width: 0; }
-    .yo-fila .yo-txt { flex: 1; min-width: 0; }
-    .yo-fila .yo-txt b { display: block; font-size: 14px; overflow-wrap: anywhere; font-weight: 600; }
-    .yo-fila .yo-txt b.yo-espera { color: var(--muted); font-weight: 400; font-style: italic; }
-    .yo-fila .copiar { flex: none; min-height: 36px; padding: 4px 12px; font-size: 12.5px; }
-    .yo-fila .copiar:disabled { opacity: .45; cursor: default; }
-    /* ⭐ Operaciones especiales de la programación: estrella en un círculo del color de su estado; punteada = aproximada */
-    .esp-pin span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
-    .esp-aprox span { border-style: dashed; }
-    .ficha-esp .esp-estado { margin-top: 8px; padding: 7px 10px; border-left: 4px solid #64748b; border-radius: 8px; background: var(--bg); font-weight: 700; }
-    .esp-lista { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; }
-    .esp-lista li { min-width: 0; }
-    .esp-lista button { box-sizing: border-box; white-space: normal; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-    .esp-lista i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
-    .esp-lista span { flex: 1; min-width: 0; }
-    .esp-lista b { display: block; overflow-wrap: anywhere; }
-    .esp-lista small { display: block; color: var(--muted); font-size: 12px; }
-    .esp-lista .esp-sin { color: #b91c1c; font-weight: 700; }
-    /* 🚶 Elegir tramos: zonas arriba, lista con su propio desplazamiento */
-    .tr-sel-zonas, .tr-sel-acc { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
-    .tr-sel-acc .boton { min-height: 38px; }
-    .tr-sel-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; max-height: 48vh; overflow-y: auto; }
-    .tr-sel-lista li { display: flex; gap: 6px; min-width: 0; }
-    .tr-sel-lista .tr-sel-zona { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px; }
-    .tr-sel-item { box-sizing: border-box; flex: 1; min-width: 0; white-space: normal; display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 7px 10px;
-                   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
-    .tr-sel-item[aria-pressed="true"] { color: var(--ink); border-color: var(--tr-color, #7c3aed); box-shadow: inset 0 0 0 1px var(--tr-color, #7c3aed); }
-    .tr-sel-item i { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 2px solid #b8c6cd; font-style: normal; font-size: 13px; line-height: 15px; text-align: center; color: #fff; }
-    .tr-sel-item[aria-pressed="true"] i { background: var(--tr-color, #7c3aed); border-color: var(--tr-color, #7c3aed); }
-    .tr-sel-item span { flex: 1; min-width: 0; }
-    .tr-sel-item b { display: block; overflow-wrap: anywhere; font-size: 13px; }
-    .tr-sel-item small { display: block; font-size: 12px; overflow-wrap: anywhere; }
-    .tr-sel-item .tr-sel-sin { color: #b91c1c; font-weight: 700; }
-    .tr-sel-solo { flex: none; align-self: stretch; min-width: 52px; padding: 6px 8px; }
-    .ficha-lote .acciones button:disabled[data-esp-gps] { opacity: .5; }
-    .etiqueta-zona { background: rgba(255,255,255,.85); border: 0; box-shadow: none; font-weight: 700; padding: 1px 6px; }
-    .etiqueta-zona::before { display: none; }
-    /* Armar pre-ruta tocando lotes: barra abajo con los elegidos */
-    #sel-barra { position: fixed; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1001; background: var(--surface); border-radius: 14px;
-                 box-shadow: 0 4px 18px rgba(0, 0, 0, .3); padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    #sel-barra .txt { flex: 1 1 160px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
-    #sel-barra .txt b { font-size: 15px; }
-    #sel-barra button:disabled { opacity: .5; cursor: default; }
-    .chip.modo[aria-pressed="true"] { border-color: #7c3aed; background: #f3e8ff; box-shadow: inset 0 0 0 1px #7c3aed; }
-    .ficha-lote .ruta-estado.vencido { color: #b91c1c; background: #fee2e2; }
-    .ficha-lote .ruta-estado.pronto { color: #92400e; background: #fef3c7; }
-    .ficha-lote .ruta-estado.aldia { color: #15803d; background: #dcfce7; }
-    .ficha-lote .ruta-estado.visitado-q { color: #1e3a8a; background: #e0e7ff; }
-    .ficha-lote .ruta-estado.prog { color: #0f766e; background: #ccfbf1; }
-    .ficha-lote .ruta-estado.prog-no { color: #475569; background: #f1f5f9; }
-    .halo-lote { animation: halo-lote 1.4s ease-in-out infinite; }
-    @keyframes halo-lote { 50% { stroke-opacity: .25; } }
-    @media (prefers-reduced-motion: reduce) { .halo-lote { animation: none; } }
-    /* Revisión de predios (catastro de Medellín, js/predios.js): opcional, se prende en Capas › Revisión de predios */
-    .chip.pred[aria-pressed="true"] { border-color: #b45309; background: #fef3c7; box-shadow: inset 0 0 0 1px #b45309; }
-    .ficha-lote .pred-area { margin: 0 0 10px; padding: 7px 10px; border-radius: 8px; background: #f8fafc; border-left: 3px solid #94a3b8; font-size: 13px; }
-    .ficha-lote .pred-area.mal { border-left-color: #d97706; background: #fffbeb; }
-    .ficha-lote .pred-res { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border-left: 3px solid #b45309; }
-    .ficha-lote .pred-res.limpio { border-left-color: #15803d; }
-    .ficha-lote .pred-barra { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; background: #e2e8f0; }
-    .ficha-lote .pred-barra i { display: block; height: 100%; }
-    .ficha-lote .pred-ley { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; }
-    .ficha-lote .pred-ley span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; background: var(--c); }
-    .ficha-lote .pred-nota { font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
-    .ficha-lote .pred-lista { display: grid; gap: 6px; margin-top: 8px; }
-    .ficha-lote .pred-lista .boton { white-space: normal; text-align: left; font-weight: 600; font-size: 13px; padding: 9px 11px; min-height: 40px; }
-    .ficha-lote .pred-lista .sub { display: block; font-weight: 500; color: #6b7c75; font-size: 12px; }
-    .ficha-lote .pred-filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-    .ficha-lote .pred-filtros button { font-size: 12px; padding: 7px 10px; min-height: 34px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; }
-    .ficha-lote .pred-filtros button[aria-pressed="true"] { border-color: #b45309; background: #fef3c7; }
-    .ficha-lote .acciones button:disabled { opacity: .6; cursor: default; }
-    .herramientas a.pred-revisar { font-size: 16px; }
-    </style>
+    <link rel="stylesheet" href="/src/mapa/pagina.css">
 </head>
 <body>
 <div id="barra">
@@ -2348,8 +1977,14 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // Secciones de la hoja de capas (celular): cada una se contrae tocando su título, que dice lo que tiene puesto.
     // En el computador el título no se ve y los botones siguen en la barra (antes: el separador o la etiqueta "antes").
     var plegadas = leer('rapido_secciones', { capas: true });
+    // Computador: panel «🗂 Capas y herramientas» (abierto o cerrado; no se guarda: el mapa abre con él cerrado)
+    var masAbierto = false;
+    function cerrarMas() { if (!masAbierto) return; masAbierto = false; pintarChips(); }
+    document.addEventListener('pointerdown', function (e) { if (masAbierto && !movil.matches && !e.target.closest('#mas-capas, [data-mas-capas]')) cerrarMas(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && masAbierto && !document.querySelector('dialog[open]')) cerrarMas(); });
     function seccion(id, titulo, resumen, antes, botones) {
         if (!MM.veSeccion(modoMapa, id)) return '';   // del otro modo (🌿 Césped / 🧹 Aseo): no sale
+        if (!botones) return '';   // sin botones (p. ej. Herramientas en 🧹 Aseo): no sale
         var cerrada = !!plegadas[id];
         return '<div class="grupo' + (cerrada ? ' plegado' : '') + '">' +
             '<button type="button" class="sec" data-sec="' + id + '" aria-expanded="' + !cerrada + '"><b>' + titulo + '</b><span class="res">' + esc(resumen) + '</span><span class="flecha">' + (cerrada ? '▸' : '▾') + '</span></button>' +
@@ -2363,15 +1998,18 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var ks = Object.keys(IDX.capas || {}).filter(function (k) { return MM.veCapa(modoMapa, k); }), ksRuta = Object.keys(CAPAS_RUTA).filter(function (k) { return ks.indexOf(k) !== -1; }), ksOtras = ks.filter(function (k) { return !CAPAS_RUTA[k]; });
         var puestas = function (lista) { return lista.filter(function (k) { return capasActivas.indexOf(k) !== -1; }).map(function (k) { return NOMBRES_CAPA[k]; }); };
         var modos = [vencidos && '⏰ Vencidos', seleccion && '☑ Pre-ruta', verPrecision && '◎ GPS'].filter(Boolean);
+        var modosAcc = [vencidos && '⏰ Vencidos', seleccion && '☑ Pre-ruta'].filter(Boolean);
+        var modosAj = [verPrecision && '◎ GPS', leer('rapido_defecto', null) && '⭐ guardado', encuadrarAlAbrir && '🔭 Ver todo'].filter(Boolean);
         var filtroTxt = filtroRutas.z.map(function (z) { return 'Z' + z; }).concat(filtroRutas.j.map(textoJornada));
         var hayAlgo = activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn ||
             OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn;
         var TIT_MODO = { todo: 'Todo junto, como siempre', cesped: 'Solo lo del corte de césped: cuadrillas, lotes, predios y especiales',
             aseo: 'Solo lo de aseo: microrrutas de barrido, tramos, puntos críticos y guía de recorridos' };
-        $('chips').innerHTML =
+        var htmlModo =
             '<div class="modo-mapa" role="group" aria-label="Qué trabajo ver en el mapa">' + MM.MODOS.map(function (m) {
                 return '<button type="button" class="chip modo-m" data-modo-mapa="' + m[0] + '" aria-pressed="' + (modoMapa === m[0]) + '" title="' + TIT_MODO[m[0]] + '">' + m[1] + '</button>';
-            }).join('') + '</div>' +
+            }).join('') + '</div>';
+        var htmlCuad =
             '<div class="fila-quitar"><button type="button" class="chip quitar-todo" data-quitar-todo' + (hayAlgo ? '' : ' disabled') +
                 ' title="Apagar de una vez cuadrillas, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
                 '<button type="button" class="chip" data-todas aria-pressed="' + todas + '" title="Cargar todas las cuadrillas">Todas</button>' +
@@ -2379,21 +2017,19 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                     var info = IDX.cuadrillas[c], on = activas.indexOf(c) !== -1, cargando = on && !grupos[c];
                     return '<button type="button" class="chip' + (cargando ? ' cargando' : '') + '" data-cuad="' + esc(c) + '" aria-pressed="' + on + '" title="' + info.n + ' lotes · ' + info.kb + ' KB">' +
                         '<span class="punto" style="background:' + colorCuadrilla(c) + '"></span>' + (c === 'sin' ? 'Sin cuadrilla' : 'C' + esc(c)) + '</button>';
-                }).join('') +
-                // Preferencia de este equipo: al abrir el mapa, alejarlo para que se vea completo lo de las cuadrillas prendidas
-                '<button type="button" class="chip modo" data-encuadrar-abrir aria-pressed="' + encuadrarAlAbrir + '" title="Al abrir el mapa, mostrar completo todo lo de las cuadrillas prendidas (queda en este equipo)">🔭 Ver todo al abrir</button>') +
-            seccion('modos', 'Herramientas', modos.join(', ') || 'ninguna', '<span class="separador"></span>',
+                }).join(''));
+        // ⚙️ Ajustes del mapa: preferencias que se tocan una vez (antes iban entre las herramientas y las cuadrillas)
+        var htmlAjustes = seccion('ajustes', '⚙️ Ajustes del mapa', modosAj.join(', ') || 'ninguno', '<span class="separador"></span>',
+            '<button type="button" class="chip modo" data-defecto aria-pressed="' + !!leer('rapido_defecto', null) + '" title="Lo que el mapa abre prendido: guardar lo de ahora en su cuenta">⭐ Por defecto</button>' +
+            '<button type="button" class="chip modo" data-precision aria-pressed="' + !!verPrecision + '" title="Círculo azul alrededor de su ubicación: el margen de error del GPS">◎ Precisión GPS</button>' +
+            '<button type="button" class="chip modo" data-encuadrar-abrir aria-pressed="' + encuadrarAlAbrir + '" title="Al abrir el mapa, mostrar completo todo lo de las cuadrillas prendidas (queda en este equipo)">🔭 Ver todo al abrir</button>');
+        // En el computador lo que no son cuadrillas va en el panel «🗂 Capas y herramientas» (se abre con su botón); en el
+        // celular .mas-capas no cambia nada: las secciones siguen en la hoja de capas como siempre
+        var htmlMas =
+            seccion('modos', 'Herramientas', modosAcc.join(', ') || 'ninguna', '<span class="separador"></span>',
                 (MM.veHerramienta(modoMapa, 'vencidos') ? '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' : '') +
                 (MM.veHerramienta(modoMapa, 'sel') ? '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' : '') +
-                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return '<button type="button" class="chip modo" data-defecto aria-pressed="' + !!leer('rapido_defecto', null) + '" title="Lo que el mapa abre prendido: guardar lo de ahora en su cuenta">⭐ Por defecto</button>' + (MM.veHerramienta(modoMapa, 'rec') ? '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>' : ''); })(window.MapaRapido) +
-                '<button type="button" class="chip modo" data-precision aria-pressed="' + !!verPrecision + '" title="Círculo azul alrededor de su ubicación: el margen de error del GPS">◎ Precisión GPS</button>') +
-            // Revisión de predios (catastro de Medellín): cada una se prende y se apaga sola; todas arrancan apagadas
-            seccion('predios', '🏛️ Revisión de predios', OPC_PREDIOS.filter(function (o) { return predPref[o[0]]; }).map(function (o) { return o[1]; }).join(', ') || 'apagada', '<span class="separador"></span>',
-                OPC_PREDIOS.map(function (o) {
-                    return '<button type="button" class="chip modo pred" data-pred="' + o[0] + '" aria-pressed="' + !!predPref[o[0]] + '" title="' + esc(o[2]) + '">' + o[1] + '</button>';
-                }).join('') +
-                (predPref.areas ? '<button type="button" class="chip modo" data-pred-lista="areas" title="Abrir la lista de fichas con el área descuadrada">📐 Ver lista</button>' : '') +
-                (predPref.privados ? '<button type="button" class="chip modo" data-pred-lista="privados" title="Revisar los lotes que se ven en el mapa">🔎 Revisar lo que se ve</button>' : '')) +
+                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return (MM.veHerramienta(modoMapa, 'rec') ? '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>' : ''); })(window.MapaRapido)) +
             seccion('capas', 'Capas', puestas(ksOtras).join(', ') || 'ninguna', '<span class="separador"></span>', ksOtras.map(capaChip).join('')) +
             seccion('rutas', 'Microrrutas', puestas(ksRuta).join(', ') || 'ninguna', '<span class="separador"></span>', ksRuta.map(capaChip).join('')) +
             (guias.length ? seccion('guia', '🗓️ Guía de recorridos', guias.filter(function (g) { return guiaPref.on.indexOf(g.id) !== -1; }).map(function (g) { return g.titulo.split(' · ')[0]; })
@@ -2425,7 +2061,21 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                     }).join('') +
                     JORNADAS.map(function (p) {
                         return '<button type="button" class="chip filtro" data-fjor="' + p[0] + '" aria-pressed="' + (filtroRutas.j.indexOf(p[0]) !== -1) + '" title="Solo las rutas de esta jornada">' + p[1] + '</button>';
-                    }).join('')) : '');
+                    }).join('')) : '') +
+            // Revisión de predios (catastro de Medellín): cada una se prende y se apaga sola; todas arrancan apagadas
+            seccion('predios', '🏛️ Revisión de predios', OPC_PREDIOS.filter(function (o) { return predPref[o[0]]; }).map(function (o) { return o[1]; }).join(', ') || 'apagada', '<span class="separador"></span>',
+                OPC_PREDIOS.map(function (o) {
+                    return '<button type="button" class="chip modo pred" data-pred="' + o[0] + '" aria-pressed="' + !!predPref[o[0]] + '" title="' + esc(o[2]) + '">' + o[1] + '</button>';
+                }).join('') +
+                (predPref.areas ? '<button type="button" class="chip modo" data-pred-lista="areas" title="Abrir la lista de fichas con el área descuadrada">📐 Ver lista</button>' : '') +
+                (predPref.privados ? '<button type="button" class="chip modo" data-pred-lista="privados" title="Revisar los lotes que se ven en el mapa">🔎 Revisar lo que se ve</button>' : ''));
+        var nMas = (htmlMas.match(/aria-pressed="true"/g) || []).length;
+        // El botón va junto al modo (primera fila del computador); en el celular no se ve
+        $('chips').classList.toggle('mas-abierto', masAbierto);
+        $('chips').innerHTML = htmlModo +
+            '<button type="button" class="chip mas-capas-btn" data-mas-capas aria-expanded="' + masAbierto + '" aria-controls="mas-capas" title="Capas, microrrutas, herramientas, predios y ajustes del mapa">🗂 Capas y herramientas' +
+                (nMas ? ' <span class="mas-n">' + nMas + '</span>' : '') + ' <span class="flecha">' + (masAbierto ? '▴' : '▾') + '</span></button>' +
+            htmlCuad + '<div class="mas-capas" id="mas-capas">' + htmlMas + htmlAjustes + '</div>';
         $('hoja-quitar').disabled = !hayAlgo;
         var n = 0, kb = 0;
         activas.forEach(function (c) { n += IDX.cuadrillas[c].n; kb += IDX.cuadrillas[c].kb; });
@@ -2435,6 +2085,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             (faltan ? 'Cargando… ' : '') + (activas.length === 1 ? (activas[0] === 'sin' ? 'Sin cuadrilla' : 'Cuadrilla ' + activas[0]) : activas.length + ' cuadrillas') +
             ' · ' + n.toLocaleString('es-CO') + ' lotes · ' + (kb >= 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB');
         pintarPlegar();
+        if (typeof pintarColores === 'function') pintarColores();
     }
     function mostrarCuadrillas(encuadrar) {
         guardar('rapido_cuadrillas', activas);
@@ -2531,6 +2182,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (!b) return;
         if (b.hasAttribute('data-quitar-todo')) return quitarTodo();
         if (b.dataset.modoMapa) return cambiarModo(b.dataset.modoMapa);
+        if (b.hasAttribute('data-mas-capas')) { masAbierto = !masAbierto; return pintarChips(); }
         if (b.dataset.sec) {
             plegadas[b.dataset.sec] = !plegadas[b.dataset.sec];
             guardar('rapido_secciones', plegadas);
@@ -3348,13 +3000,15 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     var Herramientas = L.Control.extend({
         options: { position: 'topleft' },
         onAdd: function () {
-            var div = L.DomUtil.create('div', 'leaflet-bar herramientas');
-            div.innerHTML = '<a href="#" role="button" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua" aria-label="Tomar foto">📸</a>' +
-                '<a href="#" role="button" data-h="ajustes" title="Ajustes de la marca de agua" aria-label="Ajustes de la marca de agua">⚙️</a>' +
-                '<a href="subsanaciones.html?herramienta=hallazgos" data-registrar="hallazgos" title="Posibles hallazgos: mensajes para el grupo (también reportar árbol), con la dirección de donde está" aria-label="Posibles hallazgos">⚠️</a>' +
-                '<a href="subsanaciones.html?herramienta=buenas" data-registrar="buenas" title="Buena operación: mensajes de lo que se ve bien, con la dirección de donde está" aria-label="Buena operación">✅</a>' +
-                '<a href="subsanaciones.html" title="Ir a las subsanaciones y pre-rutas" aria-label="Subsanaciones">📋</a>' +
-                '<a href="pqr.html" title="PQR: leer la queja y armar la respuesta" aria-label="PQR">📝</a>';
+            var div = L.DomUtil.create('div', 'leaflet-bar herramientas con-nombre');
+            // Cada botón con su nombre corto debajo (en el celular no hay «dejar el cursor encima» para leer el title)
+            var hn = function (ico, txt) { return '<span class="h-ico" aria-hidden="true">' + ico + '</span><span class="h-txt" aria-hidden="true">' + txt + '</span>'; };
+            div.innerHTML = '<a href="#" role="button" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua" aria-label="Tomar foto">' + hn('📸', 'Foto') + '</a>' +
+                '<a href="#" role="button" data-h="ajustes" title="Ajustes de la marca de agua" aria-label="Ajustes de la marca de agua">' + hn('⚙️', 'Marca') + '</a>' +
+                '<a href="subsanaciones.html?herramienta=hallazgos" data-registrar="hallazgos" title="Posibles hallazgos: mensajes para el grupo (también reportar árbol), con la dirección de donde está" aria-label="Posibles hallazgos">' + hn('⚠️', 'Hallazgo') + '</a>' +
+                '<a href="subsanaciones.html?herramienta=buenas" data-registrar="buenas" title="Buena operación: mensajes de lo que se ve bien, con la dirección de donde está" aria-label="Buena operación">' + hn('✅', 'Bien') + '</a>' +
+                '<a href="subsanaciones.html" title="Ir a las subsanaciones y pre-rutas" aria-label="Subsanaciones">' + hn('📋', 'Subsanar') + '</a>' +
+                '<a href="pqr.html" title="PQR: leer la queja y armar la respuesta" aria-label="PQR">' + hn('📝', 'PQR') + '</a>';
             L.DomEvent.disableClickPropagation(div);
             div.addEventListener('click', function (ev) {
                 var r = ev.target.closest('a[data-registrar]');
@@ -3716,6 +3370,63 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         }
     });
     map.addControl(new SoloMapa());
+
+    // ---------- 🎨 Colores: qué significa cada color de lo que está prendido (arriba a la derecha) ----------
+    var coloresAbierta = leer('rapido_colores_abierta', false) === true;
+    var Colores = L.Control.extend({
+        options: { position: 'topright' },
+        onAdd: function () {
+            var div = L.DomUtil.create('div', 'leaflet-bar colores-ctl');
+            div.innerHTML = '<a href="#" role="button" class="colores-btn" title="Qué significa cada color" aria-label="Colores del mapa" aria-expanded="false">🎨</a><div class="colores-panel" hidden></div>';
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+            div.querySelector('.colores-btn').addEventListener('click', function (ev) {
+                ev.preventDefault();
+                coloresAbierta = !coloresAbierta;
+                guardar('rapido_colores_abierta', coloresAbierta);
+                pintarColores();
+            });
+            return div;
+        }
+    });
+    map.addControl(new Colores());
+    // Muestra de color: punto, línea, línea punteada o relleno
+    function muestra(tipo, color, borde) {
+        if (tipo === 'punto') return '<i class="cl-m cl-punto" style="background:' + color + (borde ? ';border-color:' + borde : '') + '"></i>';
+        if (tipo === 'linea') return '<i class="cl-m cl-linea" style="background:' + color + '"></i>';
+        if (tipo === 'punteada') return '<i class="cl-m cl-linea cl-punteada" style="color:' + color + '"></i>';
+        return '<i class="cl-m cl-relleno" style="background:' + color + (borde ? ';border:2px dashed ' + borde : '') + '"></i>';
+    }
+    function pintarColores() {
+        var ctl = document.querySelector('.colores-ctl');
+        if (!ctl) return;
+        var btn = ctl.querySelector('.colores-btn'), panel = ctl.querySelector('.colores-panel');
+        btn.setAttribute('aria-expanded', String(coloresAbierta));
+        panel.hidden = !coloresAbierta;
+        if (!coloresAbierta) return;
+        var filas = [], fila = function (m, txt) { filas.push('<div class="cl-fila">' + m + '<span>' + txt + '</span></div>'); };
+        activas.forEach(function (c) { fila(muestra('relleno', colorCuadrilla(c)), c === 'sin' ? 'Lotes sin cuadrilla' : 'Lotes de la cuadrilla ' + esc(c)); });
+        if (activas.length && vencidos) fila('⏰', 'Vencidos: los colores están en la barra de arriba');
+        var LEY = {
+            comunas: ['linea', '#e41a1c', 'Comunas (límite)'], operativos: ['relleno', 'rgb(237,171,21)', 'Operativos'], rutas_sif: ['linea', '#e5f214', 'Rutas SIF'],
+            espartillos: ['relleno', '#00f5d4', 'Espartillos'], zonas: ['relleno', '#94a3b8', 'Zonas EMV: sombra con el color de cada zona'],
+            servicios_adicionales: ['punto', '#d6007e', 'Servicios adicionales'], tentativos: ['relleno', '#fde047', '⏳ Lotes tentativos (sin aceptar)', '#111827'],
+            rutas_lv: ['linea', '#e6194b', 'Rutas LV: cada ruta con su color, línea continua'], rutas_ryt: ['punteada', '#e6194b', 'Rutas RyT: cada ruta con su color, línea punteada']
+        };
+        (capasActivas || []).forEach(function (k) {
+            if (k === 'puntos_criticos') { fila(muestra('punto', '#0288d1', '#fff'), 'Punto crítico del plano'); fila(muestra('punto', '#f97316', '#fff'), 'Punto crítico agregado en campo'); return; }
+            if (/^barrido_/.test(k)) return;
+            if (LEY[k]) fila(muestra(LEY[k][0], LEY[k][1], LEY[k][3]), LEY[k][2]);
+        });
+        var barr = (capasActivas || []).filter(function (k) { return /^barrido_/.test(k); });
+        if (barr.length) fila(muestra('linea', '#e6194b'), 'Barrido (' + barr.map(function (k) { return NOMBRES_CAPA[k]; }).join(', ') + '): cada ruta con su color del plano; borde blanco mañana y domingo, ámbar la tarde, lila la noche');
+        if (espOn) fila('⭐', 'Operaciones especiales de la programación');
+        if (trOn && trFiltro() && trLista) trFiltro().zonas(trLista).forEach(function (z) { fila(muestra('linea', trFiltro().colorZona(z.zona)), '🚶 Tramos de ' + esc(z.zona)); });
+        if (guiaPref && guiaPref.on && guiaPref.on.length) fila('🗓️', 'Guía de recorridos: corredores del cronograma');
+        fila(muestra('punto', '#2563eb', '#fff'), 'Usted (su ubicación)');
+        panel.innerHTML = '<b class="cl-tit">Colores del mapa</b>' + (filas.length > 1 ? '' : '<div class="cl-nada">Prenda cuadrillas o capas para ver sus colores.</div>') + filas.join('');
+    }
+    pintarColores();
     ponerSoloMapa(soloMapa);
     document.addEventListener('keydown', function (ev) {
         if (ev.key !== 'Escape' || !soloMapa) return;
