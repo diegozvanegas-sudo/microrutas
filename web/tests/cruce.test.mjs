@@ -230,3 +230,31 @@ test('cierres: la cuadrilla sin ningún reporte en el mes se marca (puede que fa
     const [c] = cierres(PROG, [], '2026-11-13');
     assert.equal(c.cuadrillas.find((k) => k.cuad === '4').sinReportes, true);
 });
+
+// ---------- Filtro de cuadrillas de la página ----------
+test('soloCuadrillas: deja solo las elegidas y rehace la cuenta', async () => {
+    const { soloCuadrillas } = await import('../src/cruce/cruce.js');
+    const r = cruzar(PROG, REPS, '2026-11-04');
+    assert.equal(soloCuadrillas(r, []), r);   // ninguna elegida = todas
+    const s = soloCuadrillas(r, ['4']);
+    assert.deepEqual(s.cuadrillas.map((c) => c.cuad), ['4']);
+    assert.ok(s.filas.length && s.filas.every((f) => f.cuad === '4'));
+    assert.deepEqual(s.calendario.map((c) => c.cuad), ['4']);
+    assert.equal(s.cuenta.total, s.filas.length);
+    assert.equal(s.cuenta.debian, s.filas.filter((f) => f.plan && f.plan <= '2026-11-04').length);
+    assert.ok(s.cuenta.total < r.cuenta.total);
+    assert.equal(r.cuadrillas.length > 1, true);   // el original no se toca
+});
+
+test('cierresDeCuadrillas: total, hechos y faltan solo de las elegidas', async () => {
+    const { cierres, cierresDeCuadrillas } = await import('../src/cruce/cruce.js');
+    const todos = cierres(PROG, REPS, '2026-11-13');
+    assert.equal(cierresDeCuadrillas(todos, []), todos);
+    const [c] = cierresDeCuadrillas(todos, ['4']);
+    const L = cruzar(PROG, REPS, '2026-11-13').todas.filter((f) => f.q === 1 && f.cuad === '4');
+    assert.equal(c.total, L.length);
+    assert.ok(c.faltan.every((f) => f.cuad === '4'));
+    assert.equal(c.hechos, c.total - c.faltan.length);
+    assert.ok(c.cuadrillas.every((k) => k.cuad === '4'));
+    assert.deepEqual(cierresDeCuadrillas(todos, ['99']), []);   // una cuadrilla sin lotes en la quincena no deja aviso vacío
+});

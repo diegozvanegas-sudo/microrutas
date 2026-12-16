@@ -9,7 +9,7 @@ import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
-import { leerReportes, cruzar, sumarDias, diaCorto, textoDif, textoSituacion, textoCruce, rotulo, esHecho, ESTADOS, claveReporte, cierres, tituloCierre, textoCierre } from './cruce.js';
+import { leerReportes, cruzar, soloCuadrillas, cierresDeCuadrillas, sumarDias, diaCorto, textoDif, textoSituacion, textoCruce, rotulo, esHecho, ESTADOS, claveReporte, cierres, tituloCierre, textoCierre } from './cruce.js';
 import { crearGuardado } from './guardado.js';
 import { iniciarLlenar } from './llenar_ui.js';
 
@@ -17,6 +17,19 @@ var PROG_CACHE = 'programacion_cache';
 var LOTES = window.direccionesLotes || {};
 var progBase = null, progDatos = null, reportes = [], guardado = null, vista = 'dia', filtroEstado = 'revisar', filtroCuad = '', res = null;
 try { progDatos = JSON.parse(localStorage.getItem(PROG_CACHE)) || null; } catch (e) { progDatos = null; }
+// Cuadrillas elegidas en el filtro de arriba (vacío = todas); es una preferencia y queda en el equipo
+var CUAD_PREF = 'cruce_cuadrillas', cuadSel = [];
+try { cuadSel = JSON.parse(localStorage.getItem(CUAD_PREF)) || []; } catch (e) { cuadSel = []; }
+function guardarCuadSel() { try { localStorage.setItem(CUAD_PREF, JSON.stringify(cuadSel)); } catch (e) { /* sin almacenamiento: vale mientras la página esté abierta */ } }
+// Las elegidas que sí tiene la programación (una cuadrilla guardada que ya no está no deja la página vacía)
+function cuadActivas(todas) { return todas.filter(function (c) { return cuadSel.indexOf(c) !== -1; }); }   // en el orden de la programación (C2, C4…)
+function pintarFiltroCuad(todas) {
+    var act = cuadActivas(todas);
+    $('cz-fcuad').innerHTML = '<span class="cz-fcuad-tit">Cuadrillas</span>' +
+        '<button type="button" data-fcuad="" aria-pressed="' + !act.length + '">Todas</button>' +
+        todas.map(function (c) { return '<button type="button" data-fcuad="' + esc(c) + '" aria-pressed="' + (act.indexOf(c) !== -1) + '">C' + esc(c) + '</button>'; }).join('') +
+        (act.length ? '<span class="sub">Viendo ' + act.map(function (c) { return 'C' + c; }).join(', ') + ': el cierre, la cuenta y las vistas son solo de ' + (act.length === 1 ? 'esa cuadrilla' : 'esas cuadrillas') + '.</span>' : '');
+}
 
 function chip(f, extra) {
     var id = rotulo(f), url = 'mapa_rapido.html?' + (id === f.mr ? 'mr=' : 'lote=') + encodeURIComponent(id);
@@ -105,7 +118,7 @@ function pintarAvisos() {
 // ---------- Cierre de la quincena: los 2 últimos días hábiles y hasta 7 días después, con la fecha de hoy ----------
 var listaCierres = [];
 function pintarCierre(prog) {
-    listaCierres = prog ? cierres(prog, reportes, hoy()) : [];
+    listaCierres = prog ? cierresDeCuadrillas(cierres(prog, reportes, hoy()), cuadActivas(todasCuad(prog))) : [];
     $('cz-cierre').hidden = !listaCierres.length;
     $('cz-cierre').innerHTML = listaCierres.map(function (c, i) {
         return '<article class="cz-cierre-q ' + (c.faltan.length ? c.estado : 'completa') + '">' +
@@ -125,6 +138,12 @@ function pintarCierre(prog) {
 function copiar(t, ok) {
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { toast(ok); }, function () { toast('No se pudo copiar.'); });
     else toast('Este navegador no deja copiar: use el computador o Chrome.');
+}
+// Todas las cuadrillas de la programación del mes, en orden
+function todasCuad(prog) {
+    var vistas = {};
+    (prog.q1 || []).concat(prog.q2 || []).forEach(function (x) { var c = String(x.cuad || '').trim(); if (c) vistas[c] = 1; });
+    return Object.keys(vistas).sort(function (a, b) { return (Number(a) || 999) - (Number(b) || 999) || a.localeCompare(b); });
 }
 function pintar() {
     var prog = progDatos && progDatos.prog;
@@ -146,7 +165,10 @@ function pintar() {
         fecha = hoy().slice(0, 7) === prog.mes ? hoy() : delMes.length ? delMes[delMes.length - 1] : prog.mes + '-01';
         $('cz-fecha').value = fecha;
     }
-    res = cruzar(prog, reportes, fecha);
+    var todas = todasCuad(prog), act = cuadActivas(todas);
+    pintarFiltroCuad(todas);
+    res = soloCuadrillas(cruzar(prog, reportes, fecha), act);
+    if (filtroCuad && act.length && act.indexOf(filtroCuad) === -1) filtroCuad = '';
     var c = res.cuenta;
     $('cz-quincena').textContent = 'Quincena ' + res.q + ' · ' + diaCorto(res.rango.desde) + ' al ' + diaCorto(res.rango.hasta) + (fecha.slice(0, 7) !== prog.mes ? ' · ⚠ esa fecha no es del mes de la programación (' + prog.mes + ')' : '');
     $('cz-cuenta').innerHTML = [
@@ -155,7 +177,7 @@ function pintar() {
     ].map(function (x) { return '<div class="cz-dato ' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join('');
     pintarAvisos();
     $('cz-pestanas').querySelectorAll('[data-vista]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.vista === vista); });
-    $('cz-vista').innerHTML = !res.cuadrillas.length ? '<p class="sub cz-vacio">La programación no tiene lotes en la quincena ' + res.q + '.</p>' : vista === 'cal' ? vistaCal() : vista === 'lista' ? vistaLista() : vistaDia();
+    $('cz-vista').innerHTML = !res.cuadrillas.length ? '<p class="sub cz-vacio">' + (act.length ? 'Las cuadrillas elegidas no tienen lotes en la quincena ' + res.q + '. Toque «Todas» arriba.' : 'La programación no tiene lotes en la quincena ' + res.q + '.') + '</p>' : vista === 'cal' ? vistaCal() : vista === 'lista' ? vistaLista() : vistaDia();
 }
 
 async function cargarProg(file) {
@@ -250,6 +272,15 @@ async function arrancar() {
         var b = ev.target.closest('[data-copiar-cierre]'), c = b && listaCierres[+b.dataset.copiarCierre];
         if (c) copiar(textoCierre(c), 'Cierre de la Q' + c.q + ' copiado');
     });
+    $('cz-fcuad').onclick = function (ev) {
+        var b = ev.target.closest('[data-fcuad]');
+        if (!b) return;
+        var c = b.dataset.fcuad, i = cuadSel.indexOf(c);
+        if (!c) cuadSel = [];
+        else if (i === -1) cuadSel.push(c); else cuadSel.splice(i, 1);
+        guardarCuadSel();
+        pintar();
+    };
     $('cz-pestanas').onclick = function (ev) { var b = ev.target.closest('[data-vista]'); if (b) { vista = b.dataset.vista; pintar(); } };
     $('cz-vista').addEventListener('click', function (ev) {
         var d = ev.target.closest('[data-dia]'), c = ev.target.closest('[data-ver-cuad]');

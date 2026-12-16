@@ -153,3 +153,12 @@
     #dlg-llenar .pie button { flex: 1 1 auto; }
     .cz-ll-tabla th, .cz-ll-tabla td { padding: 7px 6px; font-size: 13px; }
 }
+
+/* Filtro de cuadrillas (arriba del cruce): botones que se prenden y apagan; «Todas» quita el filtro */
+.cz-fcuad { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.cz-fcuad-tit { font-weight: 700; font-size: 13px; margin-right: 4px; }
+.cz-fcuad button { min-height: 36px; min-width: 44px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink, #1f2937); font-weight: 600; cursor: pointer; }
+.cz-fcuad button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cz-fcuad button:focus-visible { outline: 3px solid #86efac; outline-offset: 1px; }
+.cz-fcuad .sub { flex-basis: 100%; }
+@media (max-width: 600px) { .cz-fcuad button { min-height: 40px; } }

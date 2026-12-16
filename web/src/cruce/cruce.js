@@ -214,12 +214,39 @@ export function cruzar(prog, reportes, fecha) {
                 reportados: filas.filter(function (f) { return f.real === dia && (f.cuadReporte || f.cuad) === c.cuad; }).length };
         }) };
     });
-    var cuenta = { total: deQ.length, debian: 0, hechos: 0, hechosDeDebian: 0, atrasado: 0, tarde: 0, antes: 0, atiempo: 0, hoy: 0, pendiente: 0, sin: 0, hechosf: 0 };
-    deQ.forEach(function (f) { cuenta[f.estado]++; if (esHecho(f.estado)) cuenta.hechos++; if (f.plan && f.plan <= fecha) { cuenta.debian++; if (esHecho(f.estado)) cuenta.hechosDeDebian++; } });
-    cuenta.cumplimiento = cuenta.debian ? Math.round(100 * cuenta.hechosDeDebian / cuenta.debian) : null;
+    var cuenta = contar(deQ, fecha);
     return { mes: prog.mes, fecha: fecha, q: q, semana: sd.semana, dia: sd.dia, rango: rango, filas: deQ, todas: filas,
         fuera: fuera, repetidos: repetidos, otroMes: otroMes, cuadrillas: cuadrillas, dias: dias, calendario: calendario, cuenta: cuenta,
         choques: deQ.filter(function (f) { return f.choque; }), otraCuad: deQ.filter(function (f) { return f.otraCuad; }) };
+}
+
+function contar(deQ, fecha) {
+    var cuenta = { total: deQ.length, debian: 0, hechos: 0, hechosDeDebian: 0, atrasado: 0, tarde: 0, antes: 0, atiempo: 0, hoy: 0, pendiente: 0, sin: 0, hechosf: 0 };
+    deQ.forEach(function (f) { cuenta[f.estado]++; if (esHecho(f.estado)) cuenta.hechos++; if (f.plan && f.plan <= fecha) { cuenta.debian++; if (esHecho(f.estado)) cuenta.hechosDeDebian++; } });
+    cuenta.cumplimiento = cuenta.debian ? Math.round(100 * cuenta.hechosDeDebian / cuenta.debian) : null;
+    return cuenta;
+}
+// Filtro de cuadrillas de la página: el mismo cruce con solo esas cuadrillas y la cuenta rehecha (cuads vacío = todas).
+// Lo reportado por una cuadrilla elegida en un lote de otra (otraCuad) también se ve
+export function soloCuadrillas(r, cuads) {
+    if (!r || !cuads || !cuads.length) return r;
+    var en = function (c) { return cuads.indexOf(String(c)) !== -1; }, deEllas = function (f) { return en(f.cuad); };
+    var filas = r.filas.filter(deEllas);
+    return Object.assign({}, r, {
+        filas: filas, cuadrillas: r.cuadrillas.filter(deEllas), calendario: r.calendario.filter(deEllas),
+        fuera: r.fuera.filter(deEllas), repetidos: r.repetidos.filter(deEllas), choques: r.choques.filter(deEllas),
+        otraCuad: r.otraCuad.filter(function (f) { return en(f.cuad) || en(f.cuadReporte); }), cuenta: contar(filas, r.fecha)
+    });
+}
+// El mismo filtro para los avisos de cierre: solo las cuadrillas elegidas, con el total y los hechos de ellas
+export function cierresDeCuadrillas(lista, cuads) {
+    if (!cuads || !cuads.length) return lista;
+    var en = function (c) { return cuads.indexOf(String(c)) !== -1; };
+    return lista.map(function (c) {
+        var total = Object.keys(c.totales || {}).filter(en).reduce(function (s, k) { return s + c.totales[k]; }, 0);
+        var faltan = c.faltan.filter(function (f) { return en(f.cuad); });
+        return Object.assign({}, c, { total: total, hechos: total - faltan.length, faltan: faltan, cuadrillas: c.cuadrillas.filter(function (k) { return en(k.cuad); }) });
+    }).filter(function (c) { return c.total; });
 }
 
 // ---------- Cierre de la quincena ----------
@@ -227,7 +254,7 @@ export function cruzar(prog, reportes, fecha) {
 // de la quincena (para alcanzar a reclamar) y durante DIAS_DESPUES_CIERRE días después de cerrada. Lo reportado tarde (en
 // días de la otra quincena) cuenta como hecho.
 //   cierres(prog, reportes, hoy) -> [{ q, rango, estado: 'porcerrar' | 'cerrada', quedan, total, hechos, faltan: [fila],
-//                                      cuadrillas: [{ cuad, total, faltan: [fila], sinReportes }] }]
+//                                      totales: { cuad: lotes }, cuadrillas: [{ cuad, total, faltan: [fila], sinReportes }] }]
 //   sinReportes: la cuadrilla no tiene ningún reporte cargado en el mes (puede que falte pegarlos, no que no haya trabajado)
 export var DIAS_ANTES_CIERRE = 2, DIAS_DESPUES_CIERRE = 7;
 export function cierres(prog, reportes, hoy) {
@@ -247,10 +274,11 @@ export function cierres(prog, reportes, hoy) {
             if (quedan > DIAS_ANTES_CIERRE) return;
             estado = 'porcerrar';
         }
-        var faltan = L.filter(function (f) { return !esHecho(f.estado); }), porCuad = {};
+        var faltan = L.filter(function (f) { return !esHecho(f.estado); }), porCuad = {}, totales = {};
+        L.forEach(function (f) { totales[f.cuad] = (totales[f.cuad] || 0) + 1; });
         faltan.forEach(function (f) { (porCuad[f.cuad] = porCuad[f.cuad] || []).push(f); });
         var porPlan = function (a, b) { return (a.plan === '') - (b.plan === '') || a.plan.localeCompare(b.plan); };
-        out.push({ q: q, rango: rango, estado: estado, quedan: quedan, total: L.length, hechos: L.length - faltan.length, faltan: faltan,
+        out.push({ q: q, rango: rango, estado: estado, quedan: quedan, total: L.length, hechos: L.length - faltan.length, faltan: faltan, totales: totales,
             cuadrillas: Object.keys(porCuad).sort(ordenCuad).map(function (c) {
                 return { cuad: c, total: L.filter(function (f) { return f.cuad === c; }).length, faltan: porCuad[c].sort(porPlan), sinReportes: !conRep[c] };
             }) });
