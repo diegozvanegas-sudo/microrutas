@@ -14,6 +14,7 @@
     "contrato": "node scripts/cargar_contrato.mjs",
     "convenios": "node scripts/cargar_convenios.mjs",
     "guia": "node scripts/cargar_guia.mjs",
+    "descripciones": "node scripts/cargar_descripciones.mjs",
     "asistente": "node scripts/asistente/trabajador.mjs"
   },
   "dependencies": {

@@ -12,7 +12,7 @@
         puntos_criticos: 'aseo', barrido_dom: 'aseo', barrido_manana: 'aseo', barrido_tarde: 'aseo', barrido_noche: 'aseo'
     };
     // Herramientas que solo sirven con lotes (no salen en 🧹 Aseo)
-    var HERR_CESPED = ['vencidos', 'sel', 'rec'];
+    var HERR_CESPED = ['vencidos', 'sel', 'rec', 'revdesc'];
 
     function valido(m) { return m === 'cesped' || m === 'aseo' ? m : 'todo'; }
     function grupoCapa(k) { return CAPAS[k] || 'ambos'; }

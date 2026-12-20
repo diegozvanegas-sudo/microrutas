@@ -19,6 +19,7 @@ test('modos: qué secciones, capas y herramientas salen en cada uno', () => {
     assert.ok(M.veCapa('cesped', 'rutas_lv') && M.veCapa('aseo', 'rutas_ryt') && M.veCapa('aseo', 'comunas'), 'LV, RyT y comunas en los dos');
     assert.ok(!M.veCapa('cesped', 'barrido_tarde') && !M.veCapa('cesped', 'puntos_criticos') && !M.veCapa('aseo', 'espartillos') && !M.veCapa('aseo', 'tentativos'));
     assert.ok(!M.veHerramienta('aseo', 'sel') && M.veHerramienta('cesped', 'vencidos') && M.veHerramienta('aseo', 'gps'));
+    assert.ok(!M.veHerramienta('aseo', 'revdesc') && M.veHerramienta('cesped', 'revdesc') && M.veHerramienta('todo', 'revdesc'), '📝 Revisar descripciones solo con lotes');
 });
 
 test('modos: al pasar a 🧹 Aseo lo de césped se apaga y vuelve igual al regresar', () => {

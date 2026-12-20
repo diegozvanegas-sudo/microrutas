@@ -12,6 +12,7 @@ import { nombreRevision } from '../revision/comun.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
 import { filaNueva, cambioHecho, REABRIR, ordenar, cuentas, pendientesDe, textoMotivo, resumen, plazo } from './recordatorios.js';
 import * as H from './rapido_html.js';
+import { crearRevDesc } from './revdesc_ui.js';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -675,7 +676,12 @@ export function crearRapido(supabase, configurado) {
         nuevo: recNuevo, editar: recEditar, hecho: recHecho, lista: recLista
     };
 
+    // ---------- 7. 📝 Revisión de descripciones (tablas lotes_desc_oficial y lotes_desc_revision, 0040; revdesc_ui.js) ----------
+    var revdesc = crearRevDesc({ supabase: api ? supabase : null, usuario: usuario, abrir: abrir, el: el, boton: boton, estado: estado, trabajando: trabajando,
+        cerrar: function () { if (dlg && dlg.open) dlg.close(); }, abierta: function (cont) { return !!(dlg && dlg.open && el('cont') === cont); },
+        avisar: avisar, sinSesion: sinSesion });
+
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
-        recordatorios: recordatorios,
+        recordatorios: recordatorios, revdesc: revdesc,
         visitaDeHoy: function (mr, lote) { return visitaDeHoy(copia().registros, mr, lote, hoy()); } };
 }

@@ -445,6 +445,13 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             var drc = datoLote(capaFicha), prc = puntoLote(capaFicha);
             return R.recordatorios.nuevo({ id: drc.id, mr: drc.mr, lote: drc.lote, nombre: drc.nombre, lat: prc.lat, lon: prc.lng });
         }
+        // 📝 Revisar la descripción de la microrruta del lote
+        var rd = ev.target.closest && ev.target.closest('.ficha-lote [data-rd-revisar]');
+        if (rd) {
+            ev.preventDefault();
+            if (!R || !R.revdesc) return toast('La revisión de descripciones todavía está cargando. Intente de nuevo en un momento.');
+            return R.revdesc.revisar(rd.dataset.rdRevisar);
+        }
         var sn = ev.target.closest && ev.target.closest('a[data-sin-novedad]');
         if (sn && capaFicha && R) {
             ev.preventDefault();
@@ -1356,6 +1363,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             seccionF('dir', 'Dirección', p.d, p.d ? '<div class="texto-f">' + esc(p.d) + '</div>' : '') +
             (p.x ? seccionF('desc', 'Descripción completa de la microrruta', p.s, p.s ? '<div class="texto-f">' + esc(p.s) + '</div>' : '')
                  : seccionF('desc0', 'Descripción', p.s, p.s ? '<div class="texto-f">' + esc(p.s) + '</div>' : '')) +
+            // 📝 Revisión de la descripción (solo con permiso de contrato y la 0040; src/mapa/revdesc_ui.js)
+            bloqueRevDesc(p) +
             bloquesPredio(capa) +
             // Plegado: últimas visitas, auditoría de fotos del ZIP y el día propuesto por cercanía
             (info ? window.FichaLote.htmlMas(info, !fichaPleg.hist) : '') +
@@ -1574,6 +1583,10 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     window.addEventListener('tramos-cambio', function (e) { sincronizarTramos(e.detail).then(refrescarFichaTramo); });
     // 🔔 Recordatorios de lote (src/mapa/rapido.js → MapaRapido.recordatorios): bloque en la ficha, 🔔 sobre cada lote con
     // pendientes (roja si venció o es para hoy; tocarla abre el lote) y la cuenta en el chip de Herramientas
+    function bloqueRevDesc(p) {
+        var R = window.MapaRapido, h = R && R.revdesc && p.m ? R.revdesc.htmlLote(p.m) : '';
+        return h ? seccionF('revdesc', '📝 Revisión de la descripción', R.revdesc.resumenLote(p.m), h) : '';
+    }
     function bloqueRec(capa) { var R = window.MapaRapido; return R && R.recordatorios ? R.recordatorios.htmlLote(idCapa(capa)) : ''; }
     var capaRec = null;
     function pintarRec() {
@@ -1597,6 +1610,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         });
     }
     window.addEventListener('recordatorios-cambio', function () { pintarRec(); refrescarFicha(); pintarChips(); });
+    window.addEventListener('revdesc-cambio', function () { refrescarFicha(); pintarChips(); });
     function visitaDeCapa(capa) {
         if (capa.rutaVisita) { var v = visitaGuardada(capa.rutaVisita); return v ? v.r : null; }
         var c = copia(), p = capa.lote, lote = p.l && p.l !== 'NA' ? String(p.l) : '', mr = String(p.m || '').toUpperCase();
@@ -2060,7 +2074,9 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             seccion('modos', 'Herramientas', modosAcc.join(', ') || 'ninguna', '<span class="separador"></span>',
                 (MM.veHerramienta(modoMapa, 'vencidos') ? '<button type="button" class="chip modo" data-vencidos aria-pressed="' + !!vencidos + '" title="Colorear los lotes según su última visita y la frecuencia">⏰ Vencidos</button>' : '') +
                 (MM.veHerramienta(modoMapa, 'sel') ? '<button type="button" class="chip modo" data-sel data-seccion="subsanaciones" aria-pressed="' + !!seleccion + '" title="Tocar varios lotes y armar con ellos una pre-ruta">☑ Armar pre-ruta</button>' : '') +
-                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return (MM.veHerramienta(modoMapa, 'rec') ? '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>' : ''); })(window.MapaRapido)) +
+                (function (R) { var n = R && R.recordatorios ? R.recordatorios.cuentas() : null; return (MM.veHerramienta(modoMapa, 'rec') ? '<button type="button" class="chip modo" data-rec-lista aria-pressed="false" title="Los lotes que tiene que volver a visitar (solo los suyos)">🔔 Recordatorios' + (n && n.pendientes ? ' (' + n.pendientes + ')' : '') + '</button>' : ''); })(window.MapaRapido) +
+                // 📝 Revisión de descripciones: solo si la base le devolvió la descripción oficial (permiso de contrato)
+                (function (R) { return MM.veHerramienta(modoMapa, 'revdesc') && R && R.revdesc && R.revdesc.disponible() ? '<button type="button" class="chip modo" data-rd-lista aria-pressed="false" title="Revisar las descripciones de los lotes contra la descripción oficial, por cuadrilla">📝 Revisar descripciones</button>' : ''; })(window.MapaRapido)) +
             seccion('capas', 'Capas', puestas(ksOtras).join(', ') || 'ninguna', '<span class="separador"></span>', ksOtras.map(capaChip).join('')) +
             seccion('rutas', 'Microrrutas', puestas(ksRuta).join(', ') || 'ninguna', '<span class="separador"></span>', ksRuta.map(capaChip).join('')) +
             (guias.length ? seccion('guia', '🗓️ Guía de recorridos', guias.filter(function (g) { return guiaPref.on.indexOf(g.id) !== -1; }).map(function (g) { return g.titulo.split(' · ')[0]; })
@@ -2279,6 +2295,12 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             if (!window.MapaDefecto) return toast('Un momento: la página aún está cargando.');
             window.MapaDefecto.abrir({ capa: function (k) { return NOMBRES_CAPA[k] || k; }, predio: function (k) { var o = OPC_PREDIOS.find(function (x) { return x[0] === k; }); return o ? o[1] : k; } });
             return;
+        }
+        if (b.hasAttribute('data-rd-lista')) {
+            var Rd = window.MapaRapido;
+            if (!Rd || !Rd.revdesc) return toast('La revisión de descripciones todavía está cargando. Intente de nuevo en un momento.');
+            if (movil.matches) plegarBarra(true);
+            return Rd.revdesc.lista(function (mr) { ir([mr], true, mr); });
         }
         if (b.hasAttribute('data-rec-lista')) {
             var R = window.MapaRapido;
