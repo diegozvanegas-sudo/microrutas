@@ -21,6 +21,16 @@
     function veCapa(modo, k) { return ve(modo, grupoCapa(k)); }
     function veHerramienta(modo, id) { return HERR_CESPED.indexOf(id) === -1 || ve(modo, 'cesped'); }
 
+    // Lo que en el enlace es la pre-ruta de césped. Al quitarla (🧹 Aseo o ✕ Quitar todo) sale de la dirección,
+    // si no al recargar vuelve y además saca al mapa de 🧹 Aseo.
+    var RUTA_CESPED = ['lote', 'mr', 'c', 'hechos', 'cerrados', 'curso', 'vencidos', 'subsanar', 'visitas', 'abrir'];
+    function paramsDe(busqueda) { return new URLSearchParams(String(busqueda || '').replace(/^\?/, '')); }
+    function tieneRutaCesped(busqueda) { var q = paramsDe(busqueda); return RUTA_CESPED.some(function (k) { return q.has(k); }); }
+    function sinRutaCesped(busqueda) {
+        var q = paramsDe(busqueda);
+        RUTA_CESPED.forEach(function (k) { q.delete(k); });
+        return q.toString();
+    }
     // El modo con que abre un enlace: ?modo= manda; un enlace de lotes (?lote=, ?mr=, ?c=, la pre-ruta) no abre en 🧹 Aseo
     // y uno de aseo (?tramo=, ?critico=, ?guia=) no abre en 🌿 Césped. get(k) -> valor del parámetro o null.
     function deEnlace(get, actual) {
@@ -94,5 +104,5 @@
         return { estado: e, guardado: g };
     }
 
-    raiz.MapaModos = { MODOS: MODOS, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, cambiar: cambiar };
+    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, cambiar: cambiar };
 })(typeof window !== 'undefined' ? window : this);

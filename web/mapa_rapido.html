@@ -35,7 +35,7 @@
     <button type="button" class="primario" id="sel-crear">Crear pre-ruta</button></div>
 <button type="button" class="primario" id="btn-capas" aria-controls="hoja-capas">🗂 Capas</button>
 <div id="hoja-capas" role="dialog" aria-label="Capas del mapa"><div class="asa"></div>
-    <div class="hoja-cab"><b>Capas del mapa</b><span class="hoja-acc"><button type="button" class="chip quitar-todo" id="hoja-quitar" title="Apagar de una vez cuadrillas, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button><button type="button" class="primario" id="hoja-listo">Listo</button></span></div>
+    <div class="hoja-cab"><b>Capas del mapa</b><span class="hoja-acc"><button type="button" class="chip quitar-todo" id="hoja-quitar" title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button><button type="button" class="primario" id="hoja-listo">Listo</button></span></div>
     <div id="hoja-cuerpo"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -308,6 +308,19 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         }
     });
     map.addControl(new Girar());
+    // ✕ Quitar todo, debajo de la brújula: lo mismo que el de la barra (cuadrillas, capas y la pre-ruta de césped)
+    var QuitarMapa = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd: function () {
+            var div = L.DomUtil.create('div', 'leaflet-bar quitar-mapa');
+            div.innerHTML = '<a href="#" role="button" title="Quitar todo del mapa: cuadrillas, pre-ruta de césped, capas y microrrutas" aria-label="Quitar todo">' +
+                '<span class="h-ico" aria-hidden="true">✕</span><span class="h-txt" aria-hidden="true">Quitar</span></a>';
+            L.DomEvent.disableClickPropagation(div);
+            div.firstChild.onclick = function (ev) { ev.preventDefault(); quitarTodo(); };
+            return div;
+        }
+    });
+    map.addControl(new QuitarMapa());
     // «🔵 Dónde estoy»: botón grande abajo a la derecha (el punto azul es pequeño para atinarle con el dedo).
     // Lleva el mapa hasta usted y abre «Usted está aquí» (dirección, lote, coordenadas para copiar)
     var DondeEstoy = L.Control.extend({
@@ -2020,7 +2033,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var modosAj = [verPrecision && '◎ GPS', leer('rapido_defecto', null) && '⭐ guardado', encuadrarAlAbrir && '🔭 Ver todo'].filter(Boolean);
         var filtroTxt = filtroRutas.z.map(function (z) { return 'Z' + z; }).concat(filtroRutas.j.map(textoJornada));
         var hayAlgo = activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn ||
-            OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn;
+            OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn || rutaVista.length || !!estadoRuta;
         var TIT_MODO = { todo: 'Todo junto, como siempre', cesped: 'Solo lo del corte de césped: cuadrillas, lotes, predios y especiales',
             aseo: 'Solo lo de aseo: microrrutas de barrido, tramos, puntos críticos y guía de recorridos' };
         var htmlModo =
@@ -2029,7 +2042,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             }).join('') + '</div>';
         var htmlCuad =
             '<div class="fila-quitar"><button type="button" class="chip quitar-todo" data-quitar-todo' + (hayAlgo ? '' : ' disabled') +
-                ' title="Apagar de una vez cuadrillas, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
+                ' title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
                 '<button type="button" class="chip" data-todas aria-pressed="' + todas + '" title="Cargar todas las cuadrillas">Todas</button>' +
                 ordenCuad.map(function (c) {
                     var info = IDX.cuadrillas[c], on = activas.indexOf(c) !== -1, cargando = on && !grupos[c];
@@ -2161,6 +2174,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         if (guias.length) pintarGuia(false);
         if (trAhora !== trOn) alternarTramos(trAhora);
         mostrarCuadrillas(false);
+        // 🧹 Aseo no muestra lotes: la pre-ruta de césped (leyenda de arriba) se quita, también del enlace
+        if (!inicio && nuevo === 'aseo') quitarPreRuta();
     }
     function cambiarModo(m) {
         m = MM.valido(m);
@@ -2169,10 +2184,36 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         toast({ todo: '🔀 Todo: se ve todo junto, como siempre.', cesped: '🌿 Césped: cuadrillas, lotes, predios y especiales. Lo de aseo queda guardado.',
             aseo: '🧹 Aseo: barrido, tramos, puntos críticos y guía. Lo de césped queda guardado.' }[m]);
     }
-    // «✕ Quitar todo»: deja el mapa limpio de una vez (cuadrillas, herramientas, predios, capas, microrrutas, guía y filtro)
+    // La pre-ruta de césped (leyenda de colores, números y el enlace ?lote=). No toca el barrido ni la ficha de una microrruta.
+    function quitarPreRuta() {
+        rutaGen++;
+        var habia = !!(rutaVista.length || estadoRuta);
+        var textoRuta = rutaVista.filter(function (v) { return String(v).trim(); }).join(', ');
+        marcadores.clearLayers();
+        espRuta.clearLayers();
+        enRuta.forEach(function (c) { delete c.rutaEstado; delete c.rutaVisita; c.setStyle(estiloBase(c)); });
+        enRuta = [];
+        limpiarResaltado();
+        estadoRuta = null;
+        Object.keys(visitaRuta).forEach(function (k) { delete visitaRuta[k]; });
+        rutaVista = [];
+        puestoQuitado = {};
+        if (habia && $('buscar').value.trim() === textoRuta) $('buscar').value = '';
+        if (MM.tieneRutaCesped(location.search)) {
+            var queda = MM.sinRutaCesped(location.search);
+            history.replaceState(history.state, '', location.pathname + (queda ? '?' + queda : ''));
+            $('btn-completo').href = 'index.html' + (queda ? '?' + queda : '');
+        }
+        var cont = $('ficha-contenido');
+        if (habia && $('ficha').classList.contains('abierta') && cont && !cont.querySelector('.ficha-barrido, .ficha-yo')) { cerrarFicha(); map.closePopup(); }
+        if (!vencidos) $('leyenda').hidden = true;
+        else leyendaVence();
+    }
+    // «✕ Quitar todo»: deja el mapa limpio de una vez (cuadrillas, pre-ruta de césped, herramientas, predios, capas, microrrutas, guía y filtro)
     function quitarTodo() {
         if (seleccion) modoSel(false);
         if (barridoSel.length) { quitarBarridoSel(); cerrarFicha(); }
+        quitarPreRuta();
         if (vencidos) { vencidos = false; guardar('rapido_vencidos', false); repintarLotes(); if (!estadoRuta) $('leyenda').hidden = true; }
         if (verPrecision) { verPrecision = false; guardar('rapido_precision', false); pintarCirculo(); }
         if (OPC_PREDIOS.some(function (o) { return predPref[o[0]]; })) {
@@ -2297,6 +2338,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // abrirId: con varios lotes, el que queda con la ficha abierta (al volver de "Texto a imagen")
     // quieto: solo repinta números y colores (p. ej. al quitar un lote de la pre-ruta), sin mover el mapa ni abrir fichas
     function ir(valores, abrirVentana, abrirId, quieto) {
+        var gen = ++rutaGen;   // si mientras carga se quitó la pre-ruta o se pidió otra, este pintado no sigue
         rutaVista = valores.slice();
         // n: número de parada según el orden recibido, aunque algún lote no se encuentre
         var claves = valores.map(clave).map(function (v, i) {
@@ -2318,6 +2360,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var pendientes = claves.length;
         claves.forEach(function (k) { (k.esEsp ? asegurarEspartillos : function (c, fn) { asegurarCuadrilla(c, fn); })(k.cuad, function () { if (--pendientes === 0) listo(); }); });
         function listo() {
+            if (gen !== rutaGen) return;
             var capas = [], cuenta = { pendiente: 0, vencido: 0, hecho: 0, subsanar: 0, cerrado: 0, curso: 0 }, porCuad = {}, presentes = cuadsDeRuta(claves), nVisible = 0;
             marcadores.clearLayers(); espRuta.clearLayers();
             limpiarResaltado();
@@ -2382,7 +2425,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     }
     // ✕ Quitar de la pre-ruta (src/mapa/rapido.js, evento «preruta-quitado»): el lote sale también de la ruta que se está
     // viendo y del enlace (al recargar no vuelve); con ↶ Deshacer (detail.volver) regresa a su puesto
-    var puestoQuitado = {}, rutaVista = [];
+    var puestoQuitado = {}, rutaVista = [], rutaGen = 0;
     window.addEventListener('preruta-quitado', function (e) {
         var d = e.detail || {}, id = clave(d.id), q = new URLSearchParams(location.search), param = q.get('lote') ? 'lote' : q.get('mr') ? 'mr' : '';
         if (!id || !rutaVista.length && !d.volver) return;

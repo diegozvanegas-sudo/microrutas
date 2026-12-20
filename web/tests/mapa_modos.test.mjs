@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const ctx = { window: {} };
+const ctx = { window: {}, URLSearchParams };
 vm.runInNewContext(await readFile(new URL('../public/js/mapa_modos.js', import.meta.url), 'utf8'), ctx);
 const M = ctx.window.MapaModos;
 const plano = (v) => JSON.parse(JSON.stringify(v));
@@ -50,6 +50,17 @@ test('modos: tramos y guía se guardan al pasar a 🌿 Césped; sin nada prendid
     assert.deepEqual(plano(b.guardado), plano(a.guardado), 'repetir el mismo modo no pierde nada');
     const c = M.cambiar(M.cambiar(a.estado, a.guardado, 'aseo').estado, {}, 'cesped');
     assert.equal(c.estado.tramos, false);
+});
+
+test('modos: quitar la pre-ruta de césped la saca del enlace y deja lo de aseo', () => {
+    const q = new URLSearchParams(M.sinRutaCesped('lote=1,2&mr=Z1&c=2&hechos=1&cerrados=3&curso=4&vencidos=5&subsanar=2&visitas=1:SUB&abrir=1&tramo=rz:1&modo=aseo&guia=llantas&critico=c:1'));
+    for (const k of M.RUTA_CESPED) assert.equal(q.get(k), null, k);
+    assert.equal(q.get('tramo'), 'rz:1');
+    assert.equal(q.get('modo'), 'aseo');
+    assert.equal(q.get('guia'), 'llantas');
+    assert.equal(q.get('critico'), 'c:1');
+    assert.equal(M.tieneRutaCesped('?lote=5'), true);
+    assert.equal(M.tieneRutaCesped('?tramo=rz:1&modo=aseo'), false);
 });
 
 test('modos: el enlace decide con qué modo abre', () => {
