@@ -124,9 +124,11 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 2000; display: none; max-width: calc(100% - 32px); }
 /* Ficha del lote: ventana en computador, panel desde abajo en el celular */
 .ficha-lote { font-size: 14px; line-height: 1.35; color: var(--ink); }
-.ficha-lote .cab { display: flex; align-items: center; gap: 8px; padding-right: 26px; }
-.ficha-lote .titulo { font-size: 22px; font-weight: 800; }
-.ficha-lote .nota-lote { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #edf8f3; text-decoration: none; font-size: 18px; flex: none; }
+.ficha-lote .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-right: 26px; }
+.ficha-lote .titulo { font-size: 22px; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+/* 🖊️ y ✅ (sin novedad, .sn-cab) junto al número: redondos de 40 px, siempre juntos (si no cabe, baja la cuadrilla) */
+.ficha-lote .cab-btns { display: flex; gap: 8px; flex: none; }
+.ficha-lote .nota-lote { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #edf8f3; text-decoration: none; font-size: 18px; flex: none; }
 .ficha-lote .cuad { color: #fff; font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .ficha-lote .mr { color: var(--muted); font-size: 13px; margin-top: 2px; }
 .ficha-tent { max-width: 300px; font-size: 13px; line-height: 1.45; }

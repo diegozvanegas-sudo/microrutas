@@ -460,10 +460,11 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             var yaHoy = R.visitaDeHoy(dl.mr, dl.lote);
             if (yaHoy && sn.dataset.otraVez !== yaHoy) {
                 sn.dataset.otraVez = yaHoy;
-                toast('Este lote ya tiene una visita de hoy (' + yaHoy + '). Si quiere registrar otra, toque de nuevo «Revisado sin novedad».');
+                toast('Este lote ya tiene una visita de hoy (' + yaHoy + '). Si quiere registrar otra, toque de nuevo ✅ sin novedad.');
                 return;
             }
-            enProceso(sn, '⏳ Guardando…');
+            // Es el redondo junto al 🖊️ (solo ícono): ahí no cabe «Guardando…»
+            enProceso(sn, '⏳');
             R.sinNovedad(dl).then(function (res) {
                 if (res.abrir) { toast('Se abre Subsanaciones para completar la visita (inicie sesión si se lo pide).'); setTimeout(function () { location.href = sn.href; }, 900); return; }
                 if (res.cancelado) finProceso(sn);
@@ -1343,10 +1344,17 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         var estadoHtml = bloqueEstado(capa, info);
         var resumenDatos = [p.a ? (area ? area.toLocaleString('es-CO') : p.a) + ' m²' : '', cambiosArea, p.f].filter(Boolean).join(' · ');
         var fijo = !!(fijada && fijada.id === idCapa(capa));
+        // ✅ Sin novedad: botón redondo junto al 🖊️ (solo si no hay pendiente). La visita abre con todos los ítems en SI
+        // (y la fecha y cuadrilla del último reporte de ejecución, si se sabe): solo queda revisar y tocar Guardar
+        var hrefSN = 'subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&sinnovedad=1' +
+            (info && info.reporte && info.reporte.fecha ? '&ejec=' + encodeURIComponent(info.reporte.fecha) + (info.reporte.cuad ? '&cuad=' + encodeURIComponent(info.reporte.cuad) : '') : '') +
+            '&volver=' + encodeURIComponent(urlVolver(idCapa(capa)));
+        var conPendiente = !!(u && u.ESTADO === 'PENDIENTE');
         return '<div class="ficha-lote" data-ficha-lote="' + esc(idCapa(capa)) + '">' +
             // 🖊️ junto al número: lo copia y abre "Texto a imagen" con él puesto
             '<div class="cab"><span class="titulo">' + (lote ? 'Lote ' + esc(lote) : esc(p.m || 'Lote')) + '</span>' +
-                '<a class="nota-lote" data-nota="' + esc(idCapa(capa)) + '" href="subsanaciones.html?nota=' + encodeURIComponent(idCapa(capa)) + '" title="Copiar el número y hacer la imagen" aria-label="Copiar el número y hacer la imagen">🖊️</a>' +
+                '<span class="cab-btns"><a class="nota-lote" data-nota="' + esc(idCapa(capa)) + '" href="subsanaciones.html?nota=' + encodeURIComponent(idCapa(capa)) + '" title="Copiar el número y hacer la imagen" aria-label="Copiar el número y hacer la imagen">🖊️</a>' +
+                (conPendiente ? '' : '<a class="nota-lote sn-cab" data-sin-novedad href="' + esc(hrefSN) + '" title="Subsanar sin novedad" aria-label="Subsanar sin novedad">✅</a>') + '</span>' +
                 (p.c ? '<span class="cuad" style="background:' + colorCuadrilla(p.c) + '">Cuadrilla ' + esc(p.c) + '</span>' : '') + '</div>' +
             '<div class="mr">' + [lote ? p.m : '', zona ? 'Zona ' + zona : '', p.k].filter(Boolean).map(esc).join(' · ') + '</div>' +
             (p.u ? '<div class="aviso-aprox">⚠ <b>Sin polígono oficial.</b> ' + esc(p.u.replace(/\s*No es el polígono oficial\.?$/, '')) + ' La forma y el sitio exacto hay que confirmarlos en campo.</div>' : '') +
@@ -1370,12 +1378,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             (info ? window.FichaLote.htmlMas(info, !fichaPleg.hist) : '') +
             '<div class="acciones">' +
                 // &volver=: al guardar, Subsanaciones regresa a este mapa con la ficha del lote abierta
-                (u && u.ESTADO === 'PENDIENTE' ? '<a class="boton subsanar-btn subs" data-subsanar="' + esc(u.ID) + '" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✓ Marcar subsanado</a>'
-                    // Sin pendientes: la visita sin novedad abre ya con todos los ítems en SI (y la fecha y cuadrilla del último
-                    // reporte de ejecución, si se sabe): solo queda revisar y tocar Guardar
-                    : '<a class="boton subsanar-btn subs" data-sin-novedad href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&sinnovedad=1' +
-                        (info && info.reporte && info.reporte.fecha ? '&ejec=' + encodeURIComponent(info.reporte.fecha) + (info.reporte.cuad ? '&cuad=' + encodeURIComponent(info.reporte.cuad) : '') : '') +
-                        '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✅ Revisado sin novedad</a>') +
+                // Sin pendientes, la visita sin novedad es el ✅ redondo junto al 🖊️ (arriba); aquí solo «Marcar subsanado»
+                (conPendiente ? '<a class="boton subsanar-btn subs" data-subsanar="' + esc(u.ID) + '" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '">✓ Marcar subsanado</a>' : '') +
                 // Las demás acciones: ícono grande con su nombre corto, 4 por renglón (title: el nombre completo)
                 '<div class="acc-ico">' +
                     '<a class="boton primario ico" data-ir href="' + esc(urlComoLlegar(puntoCercano(capa))) + '" target="_blank" rel="noopener"' + ico('🧭', 'Llegar', 'Cómo llegar (Google Maps, desde su ubicación)') + '</a>' +
