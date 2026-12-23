@@ -28,6 +28,7 @@ el mismo comando: los lotes ya completados se reutilizan desde la caché local.
 """
 import argparse
 import base64
+import calendar
 import csv
 import getpass
 import hashlib
@@ -1062,6 +1063,39 @@ def _iniciar_sesion_y_esperar(claude_exe, espera_min=20):
     return False
 
 
+_USO = {"fotos": 0, "entrada": 0, "salida": 0, "cache": 0}
+
+
+def _sumar_uso(datos, nfotos):
+    """Suma el uso que Claude ya devuelve y lo deja en una línea acumulada. No cambia la lectura."""
+    uso = datos.get("usage") if isinstance(datos, dict) else None
+    if not isinstance(uso, dict):
+        uso = {}
+    entrada = uso.get("input_tokens")
+    salida = uso.get("output_tokens")
+    cache = (uso.get("cache_read_input_tokens") or 0) + (uso.get("cache_creation_input_tokens") or 0)
+    if entrada is None and salida is None:
+        modelo = datos.get("modelUsage") if isinstance(datos, dict) else None
+        if not isinstance(modelo, dict):
+            return
+        entrada = salida = cache = 0
+        for parte in modelo.values():
+            if not isinstance(parte, dict):
+                continue
+            entrada += parte.get("inputTokens") or parte.get("input_tokens") or 0
+            salida += parte.get("outputTokens") or parte.get("output_tokens") or 0
+            cache += parte.get("cacheReadInputTokens") or parte.get("cache_read_input_tokens") or 0
+            cache += parte.get("cacheCreationInputTokens") or parte.get("cache_creation_input_tokens") or 0
+    if not entrada and not salida:
+        return
+    _USO["fotos"] += int(nfotos or 0)
+    _USO["entrada"] += int(entrada or 0)
+    _USO["salida"] += int(salida or 0)
+    _USO["cache"] += int(cache or 0)
+    print(f"USO fotos={_USO['fotos']} entrada={_USO['entrada']} salida={_USO['salida']} cache={_USO['cache']}",
+          flush=True)
+
+
 def _ejecutar_claude_plan(claude_exe, modelo, prompt, esquema, archivo_sistema, carpeta):
     """Corre Claude Code (plan Pro/Max) en 'carpeta' con permiso solo de leer imágenes y devuelve
     el JSON que cumple 'esquema'. Lanza LimiteAlcanzado si se acabó el uso o no hay sesión.
@@ -1106,6 +1140,7 @@ def _ejecutar_claude_plan(claude_exe, modelo, prompt, esquema, archivo_sistema, 
                                   "otra vez'); luego vuelve a correr el mismo comando y continuará.\n"
                                   "   Mensaje de Claude Code: " + " ".join(texto.split())[:300])
         raise RuntimeError(f"Claude Code falló (código {proc.returncode}): {texto[:300]}")
+    _sumar_uso(datos, len(re.findall(r"^FOTO #\d+ ", prompt, re.M)))
     return datos.get("structured_output") or extraer_json(texto)
 
 
@@ -1177,6 +1212,14 @@ def analizar_api(cliente, modelo, lote):
             _SALIDA_ESTRUCTURADA["activa"] = False
             continue
         texto = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        uso = getattr(resp, "usage", None)
+        if uso is not None:
+            _sumar_uso({"usage": {
+                "input_tokens": getattr(uso, "input_tokens", 0) or 0,
+                "output_tokens": getattr(uso, "output_tokens", 0) or 0,
+                "cache_read_input_tokens": getattr(uso, "cache_read_input_tokens", 0) or 0,
+                "cache_creation_input_tokens": getattr(uso, "cache_creation_input_tokens", 0) or 0,
+            }}, len(lote))
         try:
             return extraer_json(texto)
         except (ValueError, json.JSONDecodeError) as e:
@@ -1704,7 +1747,23 @@ def leer_cache(ruta):
 def leer_informe(ruta, cuadrilla=None):
     """Lee el informe LOTES EJECUTADOS (xlsx): título, período y una fila por microrruta.
     Con 'cuadrilla' (un número o varios) deja solo las microrrutas de esas cuadrillas."""
-    ws = load_workbook(ruta, data_only=True, read_only=True).active
+    libro = load_workbook(ruta, data_only=True, read_only=True)
+    try:
+        return _leer_hoja_informe(libro, cuadrilla)
+    finally:
+        libro.close()
+
+
+def _leer_hoja_informe(libro, cuadrilla):
+    def _microrrutas(hoja):
+        return sum(1 for r in hoja.iter_rows(values_only=True, max_col=1)
+                   if r and re.fullmatch(r"Z\d+CC\d+", _limpio(r[0]), re.IGNORECASE))
+
+    # La hoja activa no siempre es la del reporte (el informe Q2 oct-2026 abre en NOVEDADES y las
+    # microrrutas están en CLUS): se usa la hoja que más microrrutas trae.
+    ws = libro.active
+    if not _microrrutas(ws):
+        ws = max(libro.worksheets, key=_microrrutas)
     titulo, periodo, filas = "", "", []
     for r in ws.iter_rows(values_only=True):
         r = list(r) + [None] * 10
@@ -1796,9 +1855,10 @@ def _fila_sin_carpeta(prog, periodo):
     }
 
 
-def ordenar_con_informe(resultado, informe):
+def ordenar_con_informe(resultado, informe, adelanto=False, programacion=None):
     """Una fila por microrruta del informe, en su mismo orden; al final, las carpetas del ZIP
-    que no están en el informe."""
+    que no están en el informe. Con la casilla de adelanto, las de la programación no se marcan
+    como ausentes del informe."""
     por_codigo = {}
     for fila in resultado:
         por_codigo.setdefault(str(fila["microruta"]).upper(), []).append(fila)
@@ -1809,6 +1869,14 @@ def ordenar_con_informe(resultado, informe):
     por_lote = {_clave_lote(p["lote"]): p for p in informe["filas"] if _clave_lote(p["lote"]) not in ("", "NA")}
     for filas in por_codigo.values():
         for fila in filas:
+            en_programa = bool(adelanto and programacion and str(fila["microruta"]).upper() in programacion)
+            if en_programa:
+                otra = por_lote.get(_clave_lote(fila["lote"]))
+                if otra:
+                    fila["observaciones"] += (f" REVISAR: el lote {fila['lote']} está en el informe con la "
+                                              f"microrruta {otra['microruta']}.")
+                ordenado.append(fila)
+                continue
             novedades = [n for n in fila["novedad"].split("; ") if n and n != "SN"]
             fila["novedad"] = "; ".join([OFICIAL_NO_EN_INFORME] + novedades)
             otra = por_lote.get(_clave_lote(fila["lote"]))
@@ -1938,7 +2006,8 @@ class IndiceFotos:
                 pass
 
 
-def armar_reporte(fotos, cache, inventario, origen, informe=None, progreso=None):
+def armar_reporte(fotos, cache, inventario, origen, informe=None, progreso=None,
+                  adelanto=False, programacion=None):
     """Arma el reporte con lo que ya está en caché, sin llamar a Claude. Lo usan --avance y el
     panel (panel_novedades.py). Devuelve un dict con filas por foto, reporte y conteos."""
     indice = IndiceFotos(origen)
@@ -1970,7 +2039,8 @@ def armar_reporte(fotos, cache, inventario, origen, informe=None, progreso=None)
     completos = {g for g in grupos if not pendientes_por_grupo.get(g)}
     filas_completas = [f for f in filas if f["grupo"] in completos]
     reporte = consolidar_carpetas(
-        filas_completas, {k: v for k, v in inventario.items() if k in completos}, origen, informe)
+        filas_completas, {k: v for k, v in inventario.items() if k in completos}, origen, informe,
+        adelanto=adelanto, programacion=programacion)
     # Carpetas con fotos aún sin analizar: no son "sin registro", quedan como pendientes.
     en_proceso = {}
     for g in grupos - completos:
@@ -1987,10 +2057,12 @@ def armar_reporte(fotos, cache, inventario, origen, informe=None, progreso=None)
             "grupos": grupos, "completos": completos}
 
 
-def mostrar_avance(fotos, cache, inventario, origen, salida, informe=None):
+def mostrar_avance(fotos, cache, inventario, origen, salida, informe=None,
+                   adelanto=False, programacion=None):
     """Cuenta las fotos que ya tienen resultado en caché y genera un Excel parcial con las
     carpetas completas. No llama a Claude."""
-    datos = armar_reporte(fotos, cache, inventario, origen, informe)
+    datos = armar_reporte(fotos, cache, inventario, origen, informe,
+                          adelanto=adelanto, programacion=programacion)
     filas, pendientes = datos["filas"], datos["pendientes"]
     porcentaje = 100 * datos["hechas"] / len(filas) if filas else 100
     print("\n  AVANCE DE LA REVISIÓN (sin llamar a Claude)")
@@ -2094,8 +2166,179 @@ def _fechas_fuera_de_quincena(fechas, quincena):
     return fuera
 
 
-def consolidar_carpetas(filas, inventario, origen, informe=None):
+def ancla_y_quincena(informe):
+    """(año, mes) y 'Q1' o 'Q2' del informe. None si no se puede saber.
+    Primero el texto PERIODO N AL N DE MES AÑO. Si no, el mes que más se repite en las fechas."""
+    if not informe:
+        return None, None
+    periodo = _sin_tildes(informe.get("periodo") or "")
+    m = re.search(r"PERIODO\s+(\d+)\s+AL\s+(\d+)\s+DE\s+([A-Z]+)\s+(\d{4})", periodo)
+    if m and m.group(3) in _MESES:
+        return (int(m.group(4)), _MESES.index(m.group(3)) + 1), "Q1" if int(m.group(1)) <= 15 else "Q2"
+    conteo = {}
+    for fila in informe.get("filas") or []:
+        for fecha in fila.get("fechas") or []:
+            try:
+                d = datetime.strptime(fecha, "%d/%m/%Y")
+            except ValueError:
+                continue
+            conteo[(d.year, d.month)] = conteo.get((d.year, d.month), 0) + 1
+    if not conteo:
+        return None, None
+    ancla = max(conteo, key=conteo.get)
+    dias = []
+    for fila in informe.get("filas") or []:
+        for fecha in fila.get("fechas") or []:
+            try:
+                d = datetime.strptime(fecha, "%d/%m/%Y")
+            except ValueError:
+                continue
+            if (d.year, d.month) == ancla:
+                dias.append(d.day)
+    if not dias:
+        return ancla, None
+    return ancla, "Q1" if min(dias) <= 15 else "Q2"
+
+
+def _en_anterior(fecha, quincena, ancla):
+    """True si la fecha cae en la quincena justo anterior a la del informe.
+    Q1 de diciembre → del 16 al último día de noviembre. Q1 de enero → diciembre del año anterior.
+    Q2 → días 1 a 15 del mismo mes."""
+    if quincena not in ("Q1", "Q2") or not ancla:
+        return False
+    try:
+        d = datetime.strptime(fecha, "%d/%m/%Y")
+    except ValueError:
+        return False
+    anio, mes = ancla
+    if quincena == "Q1":
+        prev_anio, prev_mes = (anio - 1, 12) if mes == 1 else (anio, mes - 1)
+        ultimo = calendar.monthrange(prev_anio, prev_mes)[1]
+        return d.year == prev_anio and d.month == prev_mes and 16 <= d.day <= ultimo
+    return d.year == anio and d.month == mes and 1 <= d.day <= 15
+
+
+def _en_quincena_real(fecha, quincena, ancla):
+    """La quincena del informe con año y mes, no solo el número del día.
+    Así octubre no cuenta como Q1 de diciembre aunque el día sea 1 a 15."""
+    if quincena not in ("Q1", "Q2") or not ancla:
+        return False
+    try:
+        d = datetime.strptime(fecha, "%d/%m/%Y")
+    except ValueError:
+        return False
+    anio, mes = ancla
+    if d.year != anio or d.month != mes:
+        return False
+    if quincena == "Q1":
+        return 1 <= d.day <= 15
+    return 16 <= d.day <= calendar.monthrange(anio, mes)[1]
+
+
+def _columna(encabezado, nombre):
+    for i, h in enumerate(encabezado):
+        if h == nombre:
+            return i
+    for i, h in enumerate(encabezado):
+        if nombre in h.split():
+            return i
+    for i, h in enumerate(encabezado):
+        if nombre in h:
+            return i
+    return None
+
+
+def leer_programacion(ruta, hoja="Q2"):
+    """Hoja de programación por nombre de columna. {MICRORRUTA: fila}.
+    Si la hoja no está, avisa y devuelve {}. Si el código se repite, se queda la fila con fecha."""
+    try:
+        wb = load_workbook(ruta, data_only=True, read_only=True)
+    except OSError as exc:
+        print(f"AVISO: no se pudo abrir la programación ({exc}).", flush=True)
+        return {}
+    try:
+        if hoja not in wb.sheetnames:
+            print(f"AVISO: la programación no tiene la hoja {hoja}.", flush=True)
+            return {}
+        ws = wb[hoja]
+        encabezado = None
+        crudas = []
+        for i, r in enumerate(ws.iter_rows(values_only=True)):
+            if encabezado is None and i > 40:
+                break
+            celdas = [_sin_tildes(_limpio(c)) for c in r]
+            if encabezado is None and "MICRORRUTA" in celdas:
+                encabezado = celdas
+                continue
+            if encabezado is not None:
+                crudas.append(list(r))
+    finally:
+        wb.close()
+    if not encabezado:
+        print(f"AVISO: la hoja {hoja} no tiene columna MICRORRUTA.", flush=True)
+        return {}
+    i_micro = _columna(encabezado, "MICRORRUTA")
+    i_lote = _columna(encabezado, "LOTE")
+    i_nombre = _columna(encabezado, "DESCRIPCION")
+    i_dir = _columna(encabezado, "DIRECCION")
+    i_cuad = _columna(encabezado, "CUADRILLA")
+    i_area = _columna(encabezado, "AREA")
+    i_fecha = _columna(encabezado, "FECHA")
+    out = {}
+    for r in crudas:
+        r = list(r) + [None] * 8
+        codigo = _limpio(r[i_micro]).upper() if i_micro is not None else ""
+        if not re.fullmatch(r"Z\d+CC\d+", codigo, re.IGNORECASE):
+            continue
+        fecha, fechas = _fechas_texto(r[i_fecha]) if i_fecha is not None else ("", set())
+        fila = {
+            "microruta": codigo,
+            "lote": _numero(r[i_lote]) if i_lote is not None else "",
+            "nombre": _limpio(r[i_nombre]) if i_nombre is not None else "",
+            "direccion": _limpio(r[i_dir]) if i_dir is not None else "",
+            "fecha": fecha, "fechas": fechas,
+            "cuadrilla": _numero(r[i_cuad]) if i_cuad is not None else "",
+            "area": _numero(r[i_area]) if i_area is not None else "",
+            "observacion": "", "novedad": "", "ac": "",
+        }
+        previa = out.get(codigo)
+        if previa is None or (not previa["fecha"] and fila["fecha"]):
+            out[codigo] = fila
+    return out
+
+
+def programacion_si_aplica(ruta, informe, adelanto, avisar=True):
+    """Solo con la casilla. Si el informe es Q1, lee la hoja Q2. Si no, no usa la hoja siguiente.
+    Sin casilla devuelve None aunque haya ruta. Si el archivo no está, lanza ValueError."""
+    ruta = (ruta or "").strip()
+
+    def aviso(texto):
+        if avisar:
+            print(texto, flush=True)
+
+    if not adelanto:
+        if ruta:
+            aviso("AVISO: la programación se ignora sin la casilla de adelanto. La revisión queda como siempre.")
+        return None
+    if not ruta:
+        aviso("Adelanto: sin programación. Se cuadran las fechas del durante; "
+              "lo que no está en el informe sigue como siempre.")
+        return None
+    if not os.path.isfile(ruta):
+        raise ValueError(f"No se encontró la programación: {ruta}")
+    _, q = ancla_y_quincena(informe)
+    if q != "Q1":
+        aviso("AVISO: el informe no es Q1; no se usa la hoja de la quincena siguiente. "
+              "Solo se cuadran las fechas del durante de la quincena anterior.")
+        return None
+    datos = leer_programacion(ruta, "Q2")
+    aviso(f"Programación Q2: {len(datos)} microrrutas.")
+    return datos
+
+
+def consolidar_carpetas(filas, inventario, origen, informe=None, adelanto=False, programacion=None):
     programadas = {f["microruta"]: f for f in informe["filas"]} if informe else {}
+    ancla, q_informe = ancla_y_quincena(informe) if adelanto else (None, None)
     grupos = {k: dict(v) for k, v in inventario.items()}
     for f in filas:
         k = f.get("grupo", "")
@@ -2133,6 +2376,10 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
         # Las fotos de posoperación se toman después: no cuentan para fechas de ejecución.
         fotos_ejec = [f for f in fotos if f.get("subcarpeta") != "POSOPERACION"]
         prog = programadas.get(str(microruta).upper())
+        desde_programa = False
+        if prog is None and adelanto and programacion:
+            prog = programacion.get(str(microruta).upper())
+            desde_programa = prog is not None
         observaciones = [
             f"Carpeta: {nombre}; fotografías encontradas: {len(fotos)}.",
             "Subcarpetas " + "; ".join(
@@ -2141,10 +2388,13 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
             + f"; AC: {len(fotos_ac)} fotos" + (f"; POSOPERACIÓN: {len(fotos_posop)} fotos" if fotos_posop else "")
             + ".",
         ]
-        if prog and prog["observacion"].strip(" -"):
+        if desde_programa:
+            observaciones.insert(0, "Programada en la quincena siguiente: se toma como adelanto.")
+        elif prog and prog["observacion"].strip(" -"):
             observaciones.insert(0, f"Informe Emvarias: {prog['observacion'].strip(' -')}.")
         no_verificable = False
         incumplimiento = False
+        es_adelanto = desde_programa
 
         if pegado:
             avisos.append(f"Nombre de carpeta mal escrito ({nombre}): se tomó como {microruta}.")
@@ -2188,7 +2438,8 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
                 agregar_novedad(OFICIAL_SIN_AC)
                 no_verificable = True
         if prog and _clave_lote(prog["lote"]) != _clave_lote(lote):
-            avisos.append(f"El lote de la carpeta ({lote}) no coincide con el del informe ({prog['lote']}).")
+            de_donde = "de la programación" if desde_programa else "del informe"
+            avisos.append(f"El lote de la carpeta ({lote}) no coincide con el {de_donde} ({prog['lote']}).")
             no_verificable = True
 
         for sub in SUBCARPETAS:
@@ -2233,14 +2484,18 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
         if fechas_faltantes:
             avisos.append(f"Fecha visible ausente o no legible en {len(fechas_faltantes)} fotografía(s).")
             no_verificable = True
-        if prog and prog["fechas"]:
+        if prog and prog["fechas"] and not desde_programa:
             fechas_durante = {str(f.get("fecha", "")).strip() for f in por_momento["DURANTE"] if f.get("fecha")}
             fuera_informe = sorted(fechas_durante - prog["fechas"] - {"NO VERIFICABLE"})
             if fuera_informe:
-                agregar_novedad(OFICIAL_FECHA_DURANTE_INFORME)
-                observaciones.append(f"DURANTE: fechas {', '.join(fuera_informe)}; el informe dice "
-                                     f"{prog['fecha']}.")
-                no_verificable = True
+                if (adelanto and ancla and q_informe
+                        and all(_en_anterior(d, q_informe, ancla) for d in fuera_informe)):
+                    es_adelanto = True
+                else:
+                    agregar_novedad(OFICIAL_FECHA_DURANTE_INFORME)
+                    observaciones.append(f"DURANTE: fechas {', '.join(fuera_informe)}; el informe dice "
+                                         f"{prog['fecha']}.")
+                    no_verificable = True
         # El DESPUÉS puede tomarse hasta DIAS_GRACIA_DESPUES días después de terminar la quincena
         # sin novedad (usuario, 21-oct-2026). Los demás momentos y el AC no tienen gracia.
         def fechas_de(lista):
@@ -2252,13 +2507,37 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
         en_gracia = sorted(d for d in fuera_despues if _en_gracia(d, quincena) and d not in fechas_resto)
         distintas = [d for d in fechas if d not in en_gracia]
         if len(distintas) > 1:
-            avisos.append(f"Se encontraron fechas visibles diferentes: {', '.join(distintas)}.")
+            base_fechas = prog["fechas"] if prog and not desde_programa else set()
+            if desde_programa and ancla and q_informe:
+                fechas_ok = all(_en_anterior(d, q_informe, ancla) or _en_quincena_real(d, q_informe, ancla)
+                                for d in distintas)
+            else:
+                fechas_ok = bool(adelanto and ancla and q_informe and all(
+                    d in base_fechas or _en_anterior(d, q_informe, ancla) for d in distintas))
+            if not fechas_ok:
+                avisos.append(f"Se encontraron fechas visibles diferentes: {', '.join(distintas)}.")
         if en_gracia:
             observaciones.append(f"DESPUÉS con fecha {', '.join(en_gracia)}: dentro de los {DIAS_GRACIA_DESPUES} "
                                  "días de gracia después de la quincena, no es novedad.")
         fuera_quincena = sorted(set(_fechas_fuera_de_quincena(sorted(fechas_resto), quincena))
                                 | (set(fuera_despues) - set(en_gracia)), key=lambda d: d[6:] + d[3:5] + d[:2])
-        if fuera_quincena:
+        if adelanto and ancla and q_informe:
+            candidatas = sorted(set(fechas_resto) | (set(fechas_despues) - set(en_gracia)),
+                                key=lambda d: d[6:] + d[3:5] + d[:2])
+            viejas = [d for d in candidatas
+                      if not _en_quincena_real(d, q_informe, ancla) and not _en_anterior(d, q_informe, ancla)]
+            de_antes = [d for d in candidatas if _en_anterior(d, q_informe, ancla)]
+            if viejas:
+                agregar_novedad(OFICIAL_FECHA_PERIODO)
+                observaciones.append(
+                    f"Fechas fuera de la quincena {q_informe} ({', '.join(viejas)}): no son de la quincena "
+                    "anterior. Siguen como defecto.")
+                no_verificable = True
+            elif de_antes:
+                es_adelanto = True
+                observaciones.append(
+                    f"Fechas de la quincena anterior ({', '.join(de_antes)}): adelanto de ejecución.")
+        elif fuera_quincena:
             agregar_novedad(OFICIAL_FECHA_PERIODO)
             observaciones.append(
                 f"Fechas fuera de la quincena {quincena} ({', '.join(fuera_quincena)}): posible adelanto "
@@ -2409,8 +2688,8 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
             cuadrilla, area = prog["cuadrilla"], prog["area"]
             en_fotos = valores_campo("cuadrilla")
             if en_fotos and any(re.sub(r"\D", "", v) != _clave_lote(cuadrilla) for v in en_fotos):
-                avisos.append(f"Cuadrilla en las fotos ({', '.join(en_fotos)}) distinta a la del "
-                              f"informe ({cuadrilla}).")
+                avisos.append(f"Cuadrilla en las fotos ({', '.join(en_fotos)}) distinta a la "
+                              f"{'de la programación' if desde_programa else 'del informe'} ({cuadrilla}).")
                 no_verificable = True
         else:
             cuadrilla = valor_unico_o_no_verificable("cuadrilla", "CUADRILLA")
@@ -2425,10 +2704,15 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
             if d and d != "SIN DIRECCION EN LA MARCA":
                 conteo_dir[d] = conteo_dir.get(d, 0) + 1
         direccion = prog["direccion"] if prog else max(conteo_dir, key=conteo_dir.get) if conteo_dir else ""
-        if prog:
+        if prog and not desde_programa:
             if fechas and set(fechas) != prog["fechas"]:
                 observaciones.append(f"Fechas en las fotos: {', '.join(fechas)}.")
             fecha = prog["fecha"]
+        elif desde_programa:
+            if fechas:
+                observaciones.append(f"Fechas en las fotos: {', '.join(fechas)}.")
+            if prog.get("fecha"):
+                fecha = prog["fecha"]
         elif fechas:
             fecha = " ".join(fechas)
 
@@ -2440,6 +2724,10 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
         else:
             ac = "NO" if incumplimiento else "NO VERIFICABLE" if no_verificable or novedades or avisos else "SI"
         novedad = "; ".join(novedades) if novedades else "SN"
+        if es_adelanto and novedad == "SN" and ac == "SI":
+            novedad = OFICIAL_ADELANTO
+        elif es_adelanto:
+            observaciones.append("Adelanto de ejecución: hay otras novedades y se mantienen.")
         if avisos:
             observaciones.append("REVISAR: " + " ".join(avisos))
         observaciones.extend(pendientes)
@@ -2450,7 +2738,7 @@ def consolidar_carpetas(filas, inventario, origen, informe=None):
             "observaciones": " ".join(observaciones), "novedad": novedad, "ac": ac,
             "observacion_informe": prog["observacion"].strip(" -") if prog else "",
         })
-    return ordenar_con_informe(resultado, informe) if informe else resultado
+    return ordenar_con_informe(resultado, informe, adelanto, programacion) if informe else resultado
 
 
 def generar_excel(salida, filas, revision_manual=(), informe=None):
@@ -2623,12 +2911,13 @@ def main():
     ap.add_argument("--claude-auth", choices=("plan", "api"), default="plan",
                     help="Autenticación de Claude Code con plan o API de Anthropic")
     ap.add_argument("--modelo",
-                    help="Modelo de Claude (por defecto: sonnet para plan y claude-sonnet-4-5 para API)")
-    ap.add_argument("--lote", type=int, default=8,
-                    help="Cantidad de fotos por solicitud a Claude (por defecto: 8)")
-    ap.add_argument("--paralelo", type=int, default=3,
-                    help="Lotes enviados a Claude al mismo tiempo (por defecto: 3; usa 1 si "
-                         "tu plan alcanza el límite de uso muy rápido)")
+                    help="Modelo de Claude (por defecto: claude-haiku-5-5 con plan y claude-sonnet-4-5 con API)")
+    ap.add_argument("--lote", type=int, default=10,
+                    help="Cantidad de fotos por solicitud a Claude (por defecto: 10)")
+    ap.add_argument("--paralelo", type=int, default=10,
+                    help="Lotes enviados a Claude al mismo tiempo (por defecto: 10; el tope del portal es 12)")
+    ap.add_argument("--lado-max", type=int, default=1280,
+                    help="Lado máximo de la foto que se envía (por defecto: 1280). El recorte de la marca no cambia.")
     ap.add_argument("--batch", action="store_true",
                     help="Solo con --claude-auth api: usar la Batch API (50 %% más barata, "
                          "resultados normalmente en menos de 1 h, máximo 24 h)")
@@ -2650,8 +2939,16 @@ def main():
                     help="Borrar la caché y el punto de reanudación de esta autenticación/modelo")
     ap.add_argument("--sin-enderezar", action="store_true",
                     help="No girar las fotos según su marca de agua (solo se usa la orientación EXIF)")
+    ap.add_argument("--adelanto", action="store_true",
+                    help="Solo esta revisión: cuadrar adelanto de programación. Sin esta opción el Excel sale igual")
+    ap.add_argument("--programacion",
+                    help="Excel de programación. Con --adelanto y un informe de Q1 se usa la hoja Q2")
     args = ap.parse_args()
     ENDEREZAR["activo"] = not args.sin_enderezar
+    global LADO_MAX
+    if args.lado_max < 320:
+        ap.error("--lado-max debe ser al menos 320")
+    LADO_MAX = args.lado_max
     if args.lote < 1:
         ap.error("--lote debe ser mayor que cero")
     if args.paralelo < 1:
@@ -2666,7 +2963,7 @@ def main():
     base = os.path.splitext(args.zip.rstrip("\\/"))[0]
     salida = args.salida or os.path.join(CARPETA_SALIDAS, f"{os.path.basename(base)}_zonas_verdes.xlsx")
     os.makedirs(os.path.dirname(os.path.abspath(salida)), exist_ok=True)
-    modelo = args.modelo or ("sonnet" if args.claude_auth == "plan" else "claude-sonnet-4-5")
+    modelo = args.modelo or ("claude-haiku-5-5" if args.claude_auth == "plan" else "claude-sonnet-4-5")
     sufijo_modelo = re.sub(r"[^A-Za-z0-9_.-]+", "_", modelo)
     prefijo = f"{base}_claude_{args.claude_auth}_{sufijo_modelo}"
     progreso = f"{prefijo}_cache.jsonl"
@@ -2677,12 +2974,17 @@ def main():
     fotos = listar_fotos(args.zip)
     inventario = carpetas_de_entrada(args.zip)
     informe = None
+    programacion = None
     if args.informe:
         cuadrilla = args.cuadrilla if args.cuadrilla is not None else cuadrillas_de_entrada(base, inventario)
         informe = leer_informe(args.informe, cuadrilla)
         print(f"Informe: {len(informe['filas'])} microrrutas programadas"
               + (f" para la(s) cuadrilla(s) {cuadrilla}" if cuadrilla is not None else "")
               + f" (de {informe['total']} en el archivo).", flush=True)
+    try:
+        programacion = programacion_si_aplica(args.programacion, informe, args.adelanto)
+    except ValueError as exc:
+        sys.exit(str(exc))
     if not fotos and not inventario:
         sys.exit("No se encontraron carpetas de microruta ni fotografías.")
     if args.prueba is not None:
@@ -2788,7 +3090,8 @@ def main():
         return
     cargar_cache_metro(base, cache)
     if args.avance:
-        mostrar_avance(fotos, cache, inventario, args.zip, salida, informe)
+        mostrar_avance(fotos, cache, inventario, args.zip, salida, informe,
+                       adelanto=args.adelanto, programacion=programacion)
         return
     cache_inicial = len(cache)
 
@@ -3055,7 +3358,8 @@ def main():
         elif not fila.get("error"):
             originales[digest] = fila
 
-    reporte = consolidar_carpetas(filas, inventario, args.zip, informe)
+    reporte = consolidar_carpetas(filas, inventario, args.zip, informe,
+                                  adelanto=args.adelanto, programacion=programacion)
     salida = generar_excel(salida, reporte, revisiones, informe)
     print(f"\nListo: {salida}")
     imprimir_resumen(filas, reporte, revisiones, inicio)

@@ -32,7 +32,7 @@ python <ruta a microrutas>\zonas_verdes\auditoria_zonasverdes.py "entradas\fotos
 Completo, con el informe de la quincena:
 
 ```powershell
-python <ruta a microrutas>\zonas_verdes\auditoria_zonasverdes.py "entradas\fotos\C2.zip" --claude-auth plan --modelo claude-haiku-5-5 --paralelo 6 --informe "entradas\informes\LOTES_EJECUTADOS_CW394406_Q1_OCT_2026.xlsx"
+python <ruta a microrutas>\zonas_verdes\auditoria_zonasverdes.py "entradas\fotos\C2.zip" --claude-auth plan --modelo claude-haiku-5-5 --paralelo 10 --lote 10 --informe "entradas\informes\LOTES_EJECUTADOS_CW394406_Q1_OCT_2026.xlsx"
 ```
 
 Otras opciones: `--avance` (Excel parcial desde la caché, sin gastar), `--metro claude-sonnet-5-5`

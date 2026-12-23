@@ -31,6 +31,16 @@ test('auditar ZIP: la revisión de la operación va aparte, con su modelo y su m
     assert.deepEqual(opcionesDe('lectura', true, o), { tipo: 'lectura', modelo: 'claude-haiku-5-5', paralelo: 4, lote: 8, cuadrilla: 4, sin_enderezar: false, prueba: 20 });
     assert.equal(opcionesDe('metro', false, o).maximo, 50);
     assert.equal(opcionesDe('metro', false, o).modelo_operacion, undefined);
+    assert.equal(opcionesDe('lectura', false, o).adelanto, undefined);
+    const con = Object.assign({}, o, { adelanto: true, programacion: 'C:\\Programacion\\2026_12_Diciembre_Programacion_CW394406_lleno.xlsx' });
+    assert.equal(opcionesDe('lectura', false, con).adelanto, true);
+    assert.equal(opcionesDe('lectura', false, con).programacion, con.programacion);
+    assert.equal(opcionesDe('avance', false, con).adelanto, true);
+    assert.equal(opcionesDe('metro', false, con).adelanto, undefined);
+    assert.equal(opcionesDe('operacion', false, con).adelanto, undefined);
+    const sinArchivo = Object.assign({}, o, { adelanto: true, programacion: '' });
+    assert.equal(opcionesDe('lectura', false, sinArchivo).adelanto, true);
+    assert.equal(opcionesDe('lectura', false, sinArchivo).programacion, undefined);
 });
 
 test('auditar ZIP: la ruta pegada se limpia (comillas de «Copiar como ruta», espacios, file:///)', () => {

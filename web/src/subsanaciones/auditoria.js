@@ -184,7 +184,7 @@ async function conectar() {
 // Franja verde del motor conectado: arranque con Windows y apagar
 function pintarMotor() {
     var a = motor && motor.arranque;
-    $('aud-motor').innerHTML = '<div>✓ <b>Motor de auditoría conectado.</b> Lee las fotos con el plan de Claude Code: no se paga la API.' +
+    $('aud-motor').innerHTML = '<div>✓ <b>Motor de auditoría conectado.</b> Lee las fotos con el plan de Claude Code: no se paga la API. Puede leer otra cuadrilla mientras una ya está leyendo.' +
         ' <a href="' + esc((base || '') + '/zonas-verdes') + '" target="_blank" rel="noopener">Revisar a fondo en el portal ↗</a></div>' +
         (!motor ? '<div class="sub">⚠ Este motor es de antes: ciérrelo y vuelva a abrir <b>«Motor de auditoría»</b> del escritorio para tener el arranque automático, la consola y todas las opciones.</div>'
             : '<div class="aud-motor-fila">' +
@@ -209,10 +209,12 @@ async function apagarMotor() {
 }
 
 // ---------- Opciones del motor (se recuerdan en el equipo; la cuadrilla no, es de cada ZIP) ----------
+// De siempre: lo que ya corre C2. No se toman el 6 y el 8 que responde el motor prendido: esos quedan en su memoria hasta reiniciarlo.
+var DEF_PARALELO = 10, DEF_LOTE = 10;
 var OPCIONES = 'auditoria_opciones';
 function opcionesGuardadas() { try { return JSON.parse(localStorage.getItem(OPCIONES)) || {}; } catch (e) { return {}; } }
 function pintarOpciones() {
-    var m = motor || { modelos: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], modelo_lectura: 'claude-haiku-5-5', modelo_metro: 'claude-sonnet-5-5', paralelo: 6, lote: 8 };
+    var m = motor || { modelos: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'], modelo_lectura: 'claude-haiku-5-5', modelo_metro: 'claude-sonnet-5-5', paralelo: DEF_PARALELO, lote: DEF_LOTE };
     m.modelo_operacion = m.modelo_operacion || m.modelo_metro || 'claude-sonnet-5-5';
     var g = opcionesGuardadas();
     var lista = function (actual, defecto) {
@@ -224,10 +226,13 @@ function pintarOpciones() {
     $('aud-op-operacion').innerHTML = lista(g.modelo_operacion, m.modelo_operacion);
     $('aud-op-op-maximo').value = g.maximo_operacion || '';
     $('aud-op-prueba').value = g.prueba || 20;
-    $('aud-op-paralelo').value = g.paralelo || m.paralelo;
-    $('aud-op-lote').value = g.lote || m.lote;
+    $('aud-op-paralelo').value = g.paralelo || DEF_PARALELO;
+    $('aud-op-lote').value = g.lote || DEF_LOTE;
     $('aud-op-maximo').value = g.maximo || '';
     $('aud-op-enderezar').checked = !!g.sin_enderezar;
+    $('aud-op-adelanto').checked = false;
+    $('aud-op-programacion').value = g.programacion || '';
+    sincronizarAdelanto();
     $('aud-op-viejo').hidden = !conectado || !!motor;
     resumenOpciones();
 }
@@ -235,13 +240,15 @@ function leerOpciones() {
     var n = function (id) { var v = parseInt($(id).value, 10); return isNaN(v) ? null : v; };
     return { prueba: n('aud-op-prueba') || 20, modelo: $('aud-op-modelo').value, paralelo: n('aud-op-paralelo'), lote: n('aud-op-lote'),
         cuadrilla: n('aud-op-cuadrilla'), sin_enderezar: $('aud-op-enderezar').checked, modelo_metro: $('aud-op-metro').value, maximo: n('aud-op-maximo'),
-        modelo_operacion: $('aud-op-operacion').value, maximo_operacion: n('aud-op-op-maximo') };
+        modelo_operacion: $('aud-op-operacion').value, maximo_operacion: n('aud-op-op-maximo'),
+        adelanto: $('aud-op-adelanto').checked, programacion: ($('aud-op-programacion').value || '').trim() };
 }
 function guardarOpciones() {
     var o = leerOpciones(), m = motor || {};
-    var g = { prueba: o.prueba !== 20 ? o.prueba : null, modelo: o.modelo !== m.modelo_lectura ? o.modelo : null, paralelo: o.paralelo !== m.paralelo ? o.paralelo : null,
-        lote: o.lote !== m.lote ? o.lote : null, sin_enderezar: o.sin_enderezar || null, modelo_metro: o.modelo_metro !== m.modelo_metro ? o.modelo_metro : null, maximo: o.maximo,
-        modelo_operacion: o.modelo_operacion !== (m.modelo_operacion || m.modelo_metro) ? o.modelo_operacion : null, maximo_operacion: o.maximo_operacion };
+    var g = { prueba: o.prueba !== 20 ? o.prueba : null, modelo: o.modelo !== m.modelo_lectura ? o.modelo : null, paralelo: o.paralelo !== DEF_PARALELO ? o.paralelo : null,
+        lote: o.lote !== DEF_LOTE ? o.lote : null, sin_enderezar: o.sin_enderezar || null, modelo_metro: o.modelo_metro !== m.modelo_metro ? o.modelo_metro : null, maximo: o.maximo,
+        modelo_operacion: o.modelo_operacion !== (m.modelo_operacion || m.modelo_metro) ? o.modelo_operacion : null, maximo_operacion: o.maximo_operacion,
+        programacion: o.programacion || null };
     Object.keys(g).forEach(function (k) { if (g[k] == null) delete g[k]; });
     try { localStorage.setItem(OPCIONES, JSON.stringify(g)); } catch (e) {}
     resumenOpciones();
@@ -251,11 +258,16 @@ function guardarOpciones() {
 function resumenOpciones() {
     var o = leerOpciones(), m = motor || {}, d = [];
     if (o.modelo && m.modelo_lectura && o.modelo !== m.modelo_lectura) d.push(o.modelo.replace(/^claude-/, ''));
-    if (o.paralelo && m.paralelo && o.paralelo !== m.paralelo) d.push(o.paralelo + ' al tiempo');
-    if (o.lote && m.lote && o.lote !== m.lote) d.push(o.lote + ' por lote');
+    if (o.paralelo && o.paralelo !== DEF_PARALELO) d.push(o.paralelo + ' al tiempo');
+    if (o.lote && o.lote !== DEF_LOTE) d.push(o.lote + ' por lote');
     if (o.cuadrilla) d.push('cuadrilla ' + o.cuadrilla);
     if (o.sin_enderezar) d.push('sin enderezar');
+    if (o.adelanto) d.push('adelanto');
     $('aud-op-resumen').textContent = d.length ? '· ' + d.join(' · ') : '· las de siempre';
+}
+function sincronizarAdelanto() {
+    var caja = $('aud-op-adelanto-ruta');
+    if (caja) caja.hidden = !$('aud-op-adelanto').checked;
 }
 // Lo que se le manda al motor según el botón
 function opcionesPara(tipo, prueba) { return opcionesDe(tipo, prueba, leerOpciones()); }
@@ -269,7 +281,18 @@ export function opcionesDe(tipo, prueba, o) {
         r = { tipo: tipo, modelo_operacion: o.modelo_operacion, paralelo: o.paralelo, sin_enderezar: o.sin_enderezar, maximo: o.maximo_operacion };
         if (prueba) { r.prueba = o.prueba; r.maximo = null; }
     }
+    if (o.adelanto && tipo !== 'operacion' && tipo !== 'metro') {
+        r.adelanto = true;
+        if (o.programacion) r.programacion = o.programacion;
+    }
     return r;
+}
+function consultaAdelanto() {
+    var o = leerOpciones();
+    if (!o.adelanto) return '';
+    var q = '?adelanto=true';
+    if (o.programacion) q += '&programacion=' + encodeURIComponent(o.programacion);
+    return q;
 }
 
 // ---------- 1. Quincena ----------
@@ -515,7 +538,9 @@ async function crearQuincena() {
 }
 
 // ---------- 2. ZIP de fotos ----------
-// ZIP abierto (uno a la vez) y fila de lectura, por quincena; se recuerdan en el equipo
+// ZIP abierto (el del detalle) y una fila vieja, por quincena; se recuerdan en el equipo.
+// Varias cuadrillas pueden leer a la vez: el portal lanza un proceso por ZIP. La fila solo sigue
+// si ya había algo encolado y no queda ninguna leyendo.
 var ABIERTO = 'auditoria_zip_abierto', COLA = 'auditoria_cola';
 function leerMapa(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
 function guardarMapa(k, m) { try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) { /* solo es la preferencia */ } }
@@ -591,7 +616,8 @@ function pintarQuincena() {
     var leido = q.fuentes.some(function (f) { var x = estados[f.id] || {}; return x.estado === 'TERMINADA' && (x.tipo || 'lectura') === 'lectura' && !/--prueba\b/.test(String(x.comando || '')); });
     $('aud-num-2').textContent = leido ? '✓' : '1'; $('aud-num-2').classList.toggle('hecho', leido);
     // Tabla de fotos (una fila por ZIP o carpeta, con su acción principal y Quitar) y, debajo, el detalle de la elegida
-    var abierto = zipAbierto(q), fila = colaDe(q), alguienLee = q.fuentes.some(function (f) { return (estados[f.id] || {}).estado === 'CORRIENDO'; });
+    var abierto = zipAbierto(q), fila = colaDe(q);
+    var nLee = q.fuentes.filter(function (f) { return (estados[f.id] || {}).estado === 'CORRIENDO'; }).length;
     var etiquetaDe = function (e) {
         var corriendo = e.estado === 'CORRIENDO', cuenta = e.tipo === 'avance' && !corriendo;
         return cuenta && e.estado === 'TERMINADA' ? '📊 Avance listo' : e.tipo === 'metro' && e.estado === 'TERMINADA' ? '✓ Metro leído' : e.tipo === 'operacion' && e.estado === 'TERMINADA' ? '✓ Operación revisada'
@@ -599,12 +625,13 @@ function pintarQuincena() {
     };
     var tabla = q.fuentes.length ? '<div class="aud-crud aud-crud-f"><div class="aud-crud-cab" aria-hidden="true"><span>Fotos</span><span>Leídas</span><span>Estado</span><span></span></div>' +
         q.fuentes.map(function (f) {
-            var e = estados[f.id] || {}, corriendo = e.estado === 'CORRIENDO', turno = fila.indexOf(f.id), paso = pasoSiguiente(e);
+            var e = estados[f.id] || {}, corriendo = e.estado === 'CORRIENDO', turno = fila.indexOf(f.id), accion = botonLectura(e);
             var pct = e.total && e.tipo !== 'avance' ? Math.floor(e.actual / e.total * 100) : null;
-            var principal = corriendo ? '<button type="button" class="peligro-suave pequeno" data-detener>⏸ Detener</button>'
-                : alguienLee && e.estado !== 'TERMINADA' ? (turno === -1 ? '<button type="button" class="secundario pequeno" data-en-fila>＋ Poner en fila</button>' : '<button type="button" class="secundario pequeno" data-fuera-fila>Quitar de la fila</button>')
-                : paso.primero === 'prueba' ? '<button type="button" class="primario pequeno" data-correr="prueba">🧪 Probar con ' + miles(leerOpciones().prueba) + '</button>'
-                : e.estado === 'TERMINADA' && !/Prueba lista/.test(paso.txt) ? '' : '<button type="button" class="primario pequeno" data-correr="lectura">▶ ' + (e.estado === 'DETENIDA' || e.estado === 'LIMITE' ? 'Seguir' : 'Leer todas') + '</button>';
+            var principal = accion === 'detener' ? '<button type="button" class="peligro-suave pequeno" data-detener>⏸ Detener</button>'
+                : accion === 'prueba' ? '<button type="button" class="primario pequeno" data-correr="prueba">🧪 Probar con ' + miles(leerOpciones().prueba) + '</button>'
+                : accion === 'lectura' ? '<button type="button" class="primario pequeno" data-correr="lectura">▶ ' + (e.estado === 'DETENIDA' || e.estado === 'LIMITE' ? 'Seguir' : 'Leer todas') + '</button>'
+                : '';
+            if (!corriendo && turno !== -1) principal += '<button type="button" class="secundario pequeno" data-fuera-fila>Quitar de la fila</button>';
             return '<div class="aud-crud-fila' + (f.id === abierto ? ' sel' : '') + '" data-fuente="' + f.id + '">' +
                 '<span class="aud-crud-nombre"><button type="button" class="aud-crud-link" data-abrir-zip aria-pressed="' + (f.id === abierto) + '">' + icono(f.ruta) + ' <b>' + esc(f.nombre) + '</b></button></span>' +
                 '<span data-et="Leídas">' + (e.total && e.tipo !== 'avance' ? miles(e.actual) + ' / ' + miles(e.total) : '<span class="sub">—</span>') +
@@ -614,7 +641,8 @@ function pintarQuincena() {
                 '<span class="aud-crud-acc">' + principal +
                     (f.id === abierto ? '' : '<button type="button" class="secundario pequeno" data-abrir-zip>Ver detalle</button>') +
                     '<button type="button" class="secundario pequeno" data-quitar' + (corriendo ? ' disabled title="Está leyendo: deténgalo primero"' : '') + '>Quitar</button></span></div>';
-        }).join('') + '</div>' + (fila.length ? '<p class="sub">' + fila.length + ' en fila: cuando termine el que lee, sigue el siguiente (con esta ventana abierta).</p>' : '') : '';
+        }).join('') + '</div>' + (nLee > 1 ? '<p class="sub">' + nLee + ' cuadrillas leyendo a la vez. Cada una se detiene sola, con su botón.</p>' : '') +
+        (fila.length ? '<p class="sub">' + fila.length + ' en fila: empiezan cuando no quede ninguna leyendo (con esta ventana abierta).</p>' : '') : '';
     // Detalle de la elegida: paso siguiente, tiempos, probar/leer, «Más acciones» y la consola (cerrada)
     var detalle = q.fuentes.filter(function (f) { return f.id === abierto; }).map(function (f) {
         var e = estados[f.id] || {}, corriendo = e.estado === 'CORRIENDO';
@@ -652,6 +680,7 @@ function pintarQuincena() {
         var fid = pre.closest('[data-consola]').dataset.consola;
         if (consolaAbajo[fid] !== false) pre.scrollTop = pre.scrollHeight; else if (consolaAbajo['y' + fid] != null) pre.scrollTop = consolaAbajo['y' + fid];
     });
+    pintarDemoras();
 }
 // Tiempo que lleva, fotos por minuto y cuánto falta (aproximado: las fotos de la caché pasan rápido)
 export function tiempos(e, ahora) {
@@ -666,6 +695,146 @@ export function tiempos(e, ahora) {
         if (!e.fin && e.total > e.actual) t.push('faltan ~' + dur((e.total - e.actual) / porMin * 60));
     }
     return '⏱ ' + t.join(' · ');
+}
+// Tope de llamadas a Claude a la vez en UNA lectura (el portal no acepta más). Dos lecturas no
+// comparten el candado del token: si entre las dos pasan de este número, la sesión se puede caer.
+export var TOPE_LLAMADAS = 12;
+export function llamadasDe(e) {
+    if (!e || e.tipo === 'avance') return null;
+    var n = e.opciones && parseInt(e.opciones.paralelo, 10);
+    if (n > 0) return n;
+    var m = /--paralelo\s+(\d+)/.exec(e.comando || '');
+    return m ? +m[1] : null;
+}
+export function loteDe(e) {
+    if (!e) return null;
+    var n = e.opciones && parseInt(e.opciones.lote, 10);
+    if (n > 0) return n;
+    var m = /--lote\s+(\d+)/.exec(e.comando || '');
+    return m ? +m[1] : null;
+}
+export function modeloDe(e) {
+    var o = (e && e.opciones) || {};
+    if (e && e.tipo === 'metro' && o.modelo_metro) return o.modelo_metro;
+    if (e && e.tipo === 'operacion' && o.modelo_operacion) return o.modelo_operacion;
+    if (o.modelo) return o.modelo;
+    var m = /--modelo\s+(\S+)/.exec((e && e.comando) || '');
+    return m ? m[1].replace(/^"|"$/g, '') : '';
+}
+// Qué botón lleva un ZIP. No mira si otra cuadrilla ya lee: cada una arranca sola.
+// → 'detener' | 'prueba' | 'lectura' | '' (ya leída del todo)
+export function botonLectura(e) {
+    e = e || {};
+    var paso = pasoSiguiente(e);
+    if (e.estado === 'CORRIENDO') return 'detener';
+    if (paso.primero === 'prueba') return 'prueba';
+    if (e.estado === 'TERMINADA' && paso.txt.indexOf('Prueba lista') === -1) return '';
+    return 'lectura';
+}
+export function avisoParalelo(pedido, otros) {
+    pedido = pedido || 0;
+    otros = otros || 0;
+    if (!otros || !pedido) return '';
+    var suma = pedido + otros;
+    if (suma > TOPE_LLAMADAS) {
+        return 'La otra ya usa ' + otros + ' llamadas y esta usaría ' + pedido + ' (' + suma + ' a la vez). Hasta ' +
+            TOPE_LLAMADAS + ' el plan va bien; por encima se puede caer la sesión. Si pasa, «Seguir» no vuelve a pagar las fotos ya leídas. Cada foto se mira igual. Para no pasar de ' +
+            TOPE_LLAMADAS + ', cancele y ponga «Lotes al tiempo» en ' + Math.max(1, TOPE_LLAMADAS - otros) + '.';
+    }
+    return 'La otra cuadrilla sigue leyendo. Entre las dos van ' + suma + ' llamadas a Claude a la vez.';
+}
+// Una fila de la tabla de tiempos (y de la base). Sin rutas del PC.
+export function filaTiempo(dato, ahora) {
+    var e = (dato && dato.estado) || {};
+    if (!e.inicio) return null;
+    var ini = Date.parse(e.inicio);
+    if (isNaN(ini)) return null;
+    var finMs = e.fin ? Date.parse(e.fin) : NaN;
+    var corte = !isNaN(finMs) ? finMs : (e.estado === 'CORRIENDO' ? (ahora || Date.now()) : NaN);
+    var seg = isNaN(corte) ? null : Math.max(0, Math.round((corte - ini) / 1000));
+    var leidas = e.actual > 0 ? e.actual : 0;
+    var porMin = seg >= 20 && leidas > 0 ? Math.round(leidas / seg * 60 * 10) / 10 : null;
+    var fila = {
+        usuario: dato.usuario || null,
+        corrida: String(dato.fuenteId) + '|' + e.inicio,
+        quincena: dato.quincena || '',
+        fuente: dato.fuente || '',
+        tipo: e.tipo || 'lectura',
+        prueba: /--prueba\b/.test(String(e.comando || '')),
+        modelo: modeloDe(e),
+        paralelo: llamadasDe(e),
+        lote: loteDe(e),
+        fotos_total: e.total > 0 ? e.total : null,
+        fotos_leidas: leidas,
+        inicio: new Date(ini).toISOString(),
+        fin: isNaN(finMs) ? null : new Date(finMs).toISOString(),
+        segundos: seg,
+        fotos_por_min: porMin,
+        estado: e.estado || '',
+        actualizado: new Date(ahora || Date.now()).toISOString()
+    };
+    var uso = usoDeLineas(e.lineas);
+    if (uso && uso.fotos > 0) {
+        fila.tokens_entrada = uso.entrada;
+        fila.tokens_salida = uso.salida;
+        fila.tokens_cache = uso.cache;
+    }
+    return fila;
+}
+// Lo guardado y lo que está pasando ahora: si es la misma lectura, manda lo de ahora.
+export function juntarTiempos(vivas, guardadas) {
+    var por = {};
+    (guardadas || []).forEach(function (g) { if (g && g.corrida) por[g.corrida] = g; });
+    (vivas || []).forEach(function (v) { if (v && v.corrida) por[v.corrida] = Object.assign({}, por[v.corrida] || {}, v); });
+    return Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) {
+        return String(b.inicio || '').localeCompare(String(a.inicio || ''));
+    });
+}
+// Ritmo medido el 22/12/2026 en C2, con haiku y 10 × 10. Sirve si todavía no hay una lectura en la tabla.
+export var RITMO_DEFECTO = 233;
+// Uso medido el 22/12/2026 en 30 fotos copiadas, haiku, lote 12 y lado 1280.
+// entrada es lo que no venía de caché. cache suma escritura y lectura: la segunda vuelta
+// del mismo texto vuelve a contar. No es un tope de plan.
+export var TOKENS_MUESTRA = { fotos: 30, entrada: 12, salida: 34913, cache: 324983, de: '30 fotos copiadas el 22/12/2026, lote 12' };
+function numeroDeMiles(s) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) return parseInt(s.replace(/\./g, ''), 10);
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    return null;
+}
+// De un pegado de «Propiedades» (75.857 archivos, 5.117 carpetas) o de un número solo.
+export function fotosDeTexto(texto) {
+    var t = String(texto || '').replace(/\u00a0/g, ' ');
+    var m = /([\d][\d.]*)\s*(?:archivos|fotos)/i.exec(t);
+    if (m) return numeroDeMiles(m[1]);
+    return numeroDeMiles(t.trim());
+}
+export function estimarLectura(fotos, porMin) {
+    fotos = Math.round(Number(fotos));
+    porMin = Number(porMin);
+    if (!fotos || fotos < 1 || !(porMin > 0)) return null;
+    var total = Math.round(fotos / porMin);
+    var texto = total < 60 ? total + ' min' : Math.floor(total / 60) + ' h' + (total % 60 ? ' ' + (total % 60) + ' min' : '');
+    return { fotos: fotos, porMin: porMin, minutos: fotos / porMin, texto: texto };
+}
+// La última línea USO del motor es el acumulado de esa lectura. Si no está, null.
+export function usoDeLineas(lineas) {
+    var ultimo = null;
+    (lineas || []).forEach(function (x) {
+        var m = /USO fotos=(\d+) entrada=(\d+) salida=(\d+) cache=(\d+)/.exec(String(x));
+        if (m) ultimo = { fotos: +m[1], entrada: +m[2], salida: +m[3], cache: +m[4] };
+    });
+    return ultimo;
+}
+// Reparte el uso medido (entrada, salida, caché) a otra cantidad de fotos.
+export function estimarTokens(fotos, medido) {
+    fotos = Math.round(Number(fotos));
+    if (!fotos || fotos < 1 || !medido || !(medido.fotos > 0)) return null;
+    var k = fotos / medido.fotos;
+    return {
+        entrada: Math.round((medido.entrada || 0) * k),
+        salida: Math.round((medido.salida || 0) * k),
+        cache: Math.round((medido.cache || 0) * k)
+    };
 }
 // Consola del motor: lo mismo que se ve en la ventana negra (las últimas 300 líneas), con el comando que se corrió
 function consola(fid, e) {
@@ -748,16 +917,30 @@ async function subirInforme(archivo) {
 async function correr(fid, que) {
     var tipo = que === 'prueba' ? 'lectura' : que === 'operacion-prueba' ? 'operacion' : que;
     var o = opcionesPara(tipo, que === 'prueba' || que === 'operacion-prueba');
+    var qa0 = quincena(), otros = 0;
+    if (qa0 && que !== 'avance') {
+        qa0.fuentes.forEach(function (f) {
+            if (f.id === fid) return;
+            var ee = estados[f.id] || {};
+            if (ee.estado === 'CORRIENDO' && ee.tipo !== 'avance') otros += llamadasDe(ee) || 0;
+        });
+    }
+    var pedido = o.paralelo || DEF_PARALELO;
+    var aviso = avisoParalelo(pedido, otros);
+    if (otros && pedido + otros > TOPE_LLAMADAS && !confirm(aviso + '\n\n¿Arrancar igual?')) return false;
     estados[fid] = await pedir('/fuentes/' + fid + '/revision', json('POST', o));
     consolaAbajo[fid] = true;
     // El que empieza a leer pasa a ser el ZIP abierto (y sale de la fila si estaba)
     var qa = quincena();
     if (qa) { var m = leerMapa(ABIERTO); m[qa.id] = fid; guardarMapa(ABIERTO, m); ponerCola(qa, colaDe(qa).filter(function (x) { return x !== fid; })); }
-    toast({ prueba: 'Leyendo ' + o.prueba + ' fotos de prueba…', lectura: 'Leyendo todas las fotos. Puede cerrar esta página: el motor sigue. Si cierra la ventana negra del motor, la lectura se detiene (luego sigue donde iba).',
+    var msg = { prueba: 'Leyendo ' + o.prueba + ' fotos de prueba…', lectura: 'Leyendo todas las fotos. Puede cerrar esta página: el motor sigue. Si cierra la ventana negra del motor, la lectura se detiene (luego sigue donde iba).',
         metro: 'Segunda pasada del metro con ' + o.modelo_metro + '…', avance: 'Contando lo que va, sin llamar a Claude…',
         'operacion-prueba': 'Revisando la operación en ' + o.prueba + ' fotos de DURANTE con ' + o.modelo_operacion + '…',
-        operacion: 'Revisando la operación (fotos de DURANTE) con ' + o.modelo_operacion + '. La lectura de siempre no se toca.' }[que]);
+        operacion: 'Revisando la operación (fotos de DURANTE) con ' + o.modelo_operacion + '. La lectura de siempre no se toca.' }[que];
+    if (aviso && pedido + otros <= TOPE_LLAMADAS) msg += ' ' + aviso;
+    toast(msg);
     pintarQuincena();
+    guardarMetricas(qa0, true);
     seguir();
 }
 async function detener(fid) {
@@ -769,27 +952,31 @@ async function seguir() {
     clearTimeout(sondeo);
     var q = quincena();
     if (!q || vista !== 'detalle' || !$('dlg-auditoria').open || !conectado) return;
-    var antes = Object.assign({}, estados), corriendo = null;
+    var antes = Object.assign({}, estados);
     try {
         await Promise.all(q.fuentes.map(async function (f) { estados[f.id] = await pedir('/fuentes/' + f.id + '/revision', null, 10000); }));
     } catch (e) { return; }
-    q.fuentes.forEach(function (f) { if (estados[f.id].estado === 'CORRIENDO') corriendo = f; });
+    var corren = q.fuentes.filter(function (f) { return (estados[f.id] || {}).estado === 'CORRIENDO'; });
     pintarQuincena();
-    if (corriendo) {
-        var e = estados[corriendo.id];
-        var t = e.total ? tiempos(e).replace(/^⏱ /, ' · ') : '';
-        barra(2, (e.tipo === 'avance' ? 'Contando lo que va de ' : e.tipo === 'metro' ? 'Segunda pasada del metro de ' : e.tipo === 'operacion' ? 'Revisando la operación de ' : 'Leyendo las fotos de ') + corriendo.nombre +
-            (e.tipo === 'avance' ? ' (sin Claude) · ' : ' con Claude · ') + (e.total ? miles(e.actual) + ' de ' + miles(e.total) + t : (e.mensaje || 'preparando las fotos…')),
-            e.total ? e.actual / e.total * 100 : null);
+    q.fuentes.forEach(function (f) { if (antes[f.id] && antes[f.id].estado === 'CORRIENDO' && (estados[f.id] || {}).estado !== 'CORRIENDO') { olvidarArchivos(f); revisarArchivos(f); } });
+    guardarMetricas(q);
+    if (corren.length) {
+        var act = 0, tot = 0, textos = [];
+        corren.forEach(function (f) {
+            var e = estados[f.id] || {};
+            if (e.total && e.tipo !== 'avance') { act += e.actual || 0; tot += e.total; }
+            var t = e.total ? tiempos(e).replace(/^⏱ /, ' · ') : '';
+            var que = e.tipo === 'avance' ? 'Contando lo que va de ' : e.tipo === 'metro' ? 'Segunda pasada del metro de ' : e.tipo === 'operacion' ? 'Revisando la operación de ' : 'Leyendo las fotos de ';
+            textos.push(que + f.nombre + (e.tipo === 'avance' ? ' (sin Claude)' : ' con Claude') + (e.total ? ' · ' + miles(e.actual) + ' de ' + miles(e.total) + t : ' · ' + (e.mensaje || 'preparando las fotos…')));
+        });
+        barra(2, textos.join(' · '), tot ? act / tot * 100 : null);
         sondeo = setTimeout(seguir, 2000);
         return;
     }
-    // Uno acaba de terminar: el reporte se arma solo
+    // Nada sigue leyendo: el reporte de lo que acaba de terminar se arma solo
     var termino = q.fuentes.find(function (f) { return antes[f.id] && antes[f.id].estado === 'CORRIENDO' && estados[f.id].estado === 'TERMINADA' && estados[f.id].tipo !== 'avance' && estados[f.id].tipo !== 'operacion'; });
     var reviso = q.fuentes.find(function (f) { return antes[f.id] && antes[f.id].estado === 'CORRIENDO' && estados[f.id].estado === 'TERMINADA' && estados[f.id].tipo === 'operacion'; });
     var conto = q.fuentes.find(function (f) { return antes[f.id] && antes[f.id].estado === 'CORRIENDO' && estados[f.id].estado === 'TERMINADA' && estados[f.id].tipo === 'avance'; });
-    // Terminó algo: sus Excel pueden haber cambiado, se vuelve a preguntar si existen
-    q.fuentes.forEach(function (f) { if (antes[f.id] && antes[f.id].estado === 'CORRIENDO' && estados[f.id].estado !== 'CORRIENDO') { olvidarArchivos(f); revisarArchivos(f); } });
     if (conto) barra(2, '✓ Avance de ' + conto.nombre + ' listo: el Excel parcial quedó en «📁 Archivos de este ZIP».', 100, 'listo');
     if (reviso) barra(2, '✓ Operación de ' + reviso.nombre + ' revisada: el Excel (por microrruta, con lo que falta) quedó en «📁 Archivos de este ZIP», junto con la carpeta de las fotos con novedades. Cada hallazgo queda POR CONFIRMAR.', 100, 'listo');
     if (termino) cargarNovedades(true);
@@ -805,6 +992,138 @@ async function seguir() {
     }
 }
 
+// ---------- Tiempos de cada lectura (se ven aquí y quedan en la base) ----------
+var metricas = [], metricaGuardada = {}, metricasSinTabla = false, notaDemoras = '';
+function filasVivas(ahora) {
+    var q = quincena();
+    if (!q) return [];
+    return q.fuentes.map(function (f) {
+        return filaTiempo({ fuenteId: f.id, fuente: f.nombre, quincena: q.nombre, usuario: usuario && usuario.id, estado: estados[f.id] || {} }, ahora);
+    }).filter(Boolean);
+}
+function velTxt(n) {
+    var x = Number(n);
+    if (n == null || n === '' || isNaN(x)) return '—';
+    return (x >= 10 ? Math.round(x) : String(Math.round(x * 10) / 10).replace('.', ',')) + '/min';
+}
+function durTxt(seg, corriendo) {
+    if (seg == null || seg === '') return '—';
+    var s = Math.round(Number(seg));
+    if (isNaN(s)) return '—';
+    var d = s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min';
+    return (corriendo ? 'Lleva ' : '') + d;
+}
+function cuandoTxt(iso) {
+    var t = Date.parse(iso);
+    if (isNaN(t)) return '';
+    try { return new Date(t).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+}
+function tokensMedidos() {
+    var lista = juntarTiempos(filasVivas(), metricas).filter(function (f) {
+        return f && f.tokens_entrada > 0 && f.fotos_leidas > 0 && !f.prueba && f.tipo !== 'avance';
+    });
+    return lista[0] || null;
+}
+function ritmoEstimado() {
+    var utiles = juntarTiempos(filasVivas(), metricas).filter(function (f) {
+        return f && f.fotos_por_min > 0 && f.tipo !== 'avance' && !f.prueba && f.paralelo === DEF_PARALELO && f.lote === DEF_LOTE;
+    });
+    if (utiles[0]) return { porMin: utiles[0].fotos_por_min, de: (utiles[0].fuente || 'esta lectura') + (utiles[0].estado === 'CORRIENDO' ? ', ahora' : '') };
+    return { porMin: RITMO_DEFECTO, de: 'C2 el 22/12/2026, a 10 × 10' };
+}
+function pintarEstimacion() {
+    var caja = $('aud-estima-res'), campo = $('aud-estima-texto');
+    if (!caja || !campo) return;
+    var ritmo = ritmoEstimado();
+    var est = estimarLectura(fotosDeTexto(campo.value), ritmo.porMin);
+    var ritmoTxt = String(ritmo.porMin).replace('.', ',') + ' fotos/min, una cuadrilla';
+    var medido = tokensMedidos();
+    var base = medido
+        ? { fotos: medido.fotos_leidas, entrada: medido.tokens_entrada, salida: medido.tokens_salida || 0, cache: medido.tokens_cache || 0, de: 'La última lectura' }
+        : TOKENS_MUESTRA;
+    var tok = est ? estimarTokens(est.fotos, base) : null;
+    var tokTxt = tok ? ' ' + base.de + ': unas ' + miles(tok.entrada) + ' de entrada, ' + miles(tok.salida) + ' de salida y ' + miles(tok.cache) + ' de caché. La caché también cuenta la relectura. No dice qué plan alcanza.' : '';
+    var txt = est
+        ? miles(est.fotos) + ' archivos, si todos son fotos: unas ' + est.texto + '. Ritmo de ' + ritmo.de + ' (' + ritmoTxt + '). El disco no acorta esto.' + tokTxt
+        : 'Pegue las propiedades de la carpeta o escriba el número de archivos. El ritmo de ahora es el de ' + ritmo.de + ' (' + ritmoTxt + ').';
+    if (caja.textContent !== txt) caja.textContent = txt;
+}
+function pintarDemoras() {
+    pintarEstimacion();
+    var caja = $('aud-demoras-tabla');
+    if (!caja) return;
+    var lista = juntarTiempos(filasVivas(), metricas).slice(0, 40);
+    var cuenta = $('aud-demoras-cuenta');
+    if (cuenta) cuenta.textContent = lista.length ? '· ' + lista.length : '';
+    var nota = $('aud-demoras-nota');
+    if (nota) { nota.hidden = !notaDemoras; nota.textContent = notaDemoras; }
+    var html;
+    if (!lista.length) html = '<p class="sub">Todavía no hay tiempos. Al leer un ZIP, aquí queda cuánto duró y cuántas fotos por minuto.</p>';
+    else html = '<table class="aud-tabla"><thead><tr><th>ZIP</th><th>Qué</th><th>Llamadas × fotos</th><th>Fotos</th><th>Duración</th><th>Por minuto</th><th>Tokens</th><th>Estado</th></tr></thead><tbody>' +
+        lista.map(function (f) {
+            var que = f.tipo === 'metro' ? 'Metro' : f.tipo === 'operacion' ? 'Operación' : f.tipo === 'avance' ? 'Conteo' : 'Lectura';
+            var modelo = (f.modelo || '').replace(/^claude-/, '');
+            var aLaVez = f.paralelo ? String(f.paralelo) + (f.lote ? ' × ' + f.lote : '') : '—';
+            var fotos = f.fotos_total ? miles(f.fotos_leidas) + ' / ' + miles(f.fotos_total) : (f.fotos_leidas ? miles(f.fotos_leidas) : '—');
+            return '<tr><td class="aud-t-largo" data-et="ZIP"><b>' + esc(f.fuente || '') + '</b><div class="sub">' + esc(f.quincena || '') + (cuandoTxt(f.inicio) ? ' · ' + esc(cuandoTxt(f.inicio)) : '') + '</div></td>' +
+                '<td data-et="Qué">' + esc(que + (f.prueba ? ' · prueba' : '')) + (modelo ? '<div class="sub">' + esc(modelo) + '</div>' : '') + '</td>' +
+                '<td data-et="Llamadas × fotos">' + esc(aLaVez) + '</td><td data-et="Fotos">' + esc(fotos) + '</td><td data-et="Duración">' + esc(durTxt(f.segundos, f.estado === 'CORRIENDO')) + '</td>' +
+                '<td data-et="Por minuto">' + esc(velTxt(f.fotos_por_min)) + '</td><td data-et="Tokens">' + (f.tokens_entrada > 0 ? esc(miles(f.tokens_entrada)) : '—') + '</td><td data-et="Estado">' + esc(ESTADO[f.estado] || f.estado || '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    if (caja.innerHTML !== html) caja.innerHTML = html;
+}
+function valeGuardar(fila, forzar, ahora) {
+    var prev = metricaGuardada[fila.corrida];
+    if (!prev) return true;
+    if (prev.estado === fila.estado && prev.leidas === fila.fotos_leidas) return false;
+    if (forzar || fila.estado !== 'CORRIENDO') return true;
+    return ahora - prev.t >= 60000;
+}
+function guardarMetricas(q, forzar) {
+    if (!sb || !usuario || metricasSinTabla || !q) { pintarDemoras(); return; }
+    var ahora = Date.now();
+    var pendientes = q.fuentes.map(function (f) {
+        return filaTiempo({ fuenteId: f.id, fuente: f.nombre, quincena: q.nombre, usuario: usuario.id, estado: estados[f.id] || {} }, ahora);
+    }).filter(function (fila) { return fila && valeGuardar(fila, forzar, ahora); });
+    pintarDemoras();
+    if (!pendientes.length) return;
+    pendientes.forEach(function (fila) { metricaGuardada[fila.corrida] = { t: ahora, leidas: fila.fotos_leidas, estado: fila.estado }; });
+    sb.from('auditorias_zv_tiempos').upsert(pendientes, { onConflict: 'usuario,corrida' }).then(function (res) {
+        if (res.error) {
+            if (/auditorias_zv_tiempos|schema cache|does not exist|relation/i.test(res.error.message || '')) {
+                metricasSinTabla = true;
+                notaDemoras = 'Falta crear la tabla en Supabase (migración 0041). Estos tiempos se ven ahora, pero todavía no quedan guardados.';
+            } else {
+                pendientes.forEach(function (fila) { delete metricaGuardada[fila.corrida]; });
+                notaDemoras = 'No se guardó el tiempo: ' + res.error.message;
+            }
+            pintarDemoras();
+            return;
+        }
+        notaDemoras = '';
+        pendientes.forEach(function (fila) {
+            var i = metricas.findIndex(function (g) { return g.corrida === fila.corrida; });
+            if (i === -1) metricas.unshift(fila); else metricas[i] = Object.assign({}, metricas[i], fila);
+        });
+        pintarDemoras();
+    });
+}
+async function cargarMetricas() {
+    if (!sb || !usuario) return;
+    var res = await sb.from('auditorias_zv_tiempos').select('*').order('inicio', { ascending: false }).limit(40);
+    if (res.error) {
+        if (/auditorias_zv_tiempos|schema cache|does not exist|relation/i.test(res.error.message || '')) {
+            metricasSinTabla = true;
+            notaDemoras = 'Falta crear la tabla en Supabase (migración 0041). Estos tiempos se ven ahora, pero todavía no quedan guardados.';
+        } else notaDemoras = 'No se leyeron los tiempos guardados: ' + res.error.message;
+        pintarDemoras();
+        return;
+    }
+    metricas = res.data || [];
+    if (!metricasSinTabla) notaDemoras = '';
+    pintarDemoras();
+}
+
 // ---------- 3. Resultados por microrruta ----------
 async function cargarNovedades(guardar) {
     var q = quincena();
@@ -812,7 +1131,7 @@ async function cargarNovedades(guardar) {
     barra(3, 'Armando el reporte por microrruta con las reglas de la interventoría… (con un ZIP grande tarda un par de minutos)', null);
     $('aud-res-acciones').hidden = true;
     try {
-        novedades = await pedir('/quincenas/' + q.id + '/novedades', null, 600000);
+        novedades = await pedir('/quincenas/' + q.id + '/novedades' + consultaAdelanto(), null, 600000);
     } catch (e) {
         barra(3, 'No se armó el reporte: ' + e.message, 0, 'error');
         return;
@@ -851,7 +1170,7 @@ async function exportar() {
     if (!q) return;
     b.disabled = true; b.textContent = 'Exportando…';
     try {
-        var r = await pedir('/quincenas/' + q.id + '/exportar', { method: 'POST' }, 600000);
+        var r = await pedir('/quincenas/' + q.id + '/exportar' + consultaAdelanto(), { method: 'POST' }, 600000);
         $('aud-archivos').innerHTML = '<b>Excel listos</b> (' + r.novedades + ' novedades' + (r.pendientes ? ', ' + r.pendientes + ' por confirmar en amarillo' : '') + '):' +
             r.archivos.map(function (a) { return '<a class="boton secundario pequeno" href="' + esc(base + API + '/descargar?ruta=' + encodeURIComponent(a)) + '" download>⬇ ' + esc(nombre(a)) + '</a>'; }).join('') +
             '<div class="sub">También quedaron en el PC: ' + esc(r.carpeta) + '</div>';
@@ -906,6 +1225,7 @@ function pintarGuardadas() {
 async function abrir() {
     if (!$('dlg-auditoria').open) $('dlg-auditoria').showModal();
     $('aud-guardadas').hidden = true;
+    if (sb) cargarMetricas();
     await conectar();
     if (!conectado) { if (sb) cargarGuardadas(); return; }
     try {
@@ -922,9 +1242,13 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
     $('aud-cerrar').onclick = function () { $('dlg-auditoria').close(); };
     // Al cerrar: se para de preguntar y se olvida lo de esta vez (consolas abiertas, cuadrilla); las opciones quedan
     $('dlg-auditoria').addEventListener('close', function () {
+        guardarMetricas(quincena(), true);
         clearTimeout(sondeo); clearTimeout(reintento);
         consolaAbierta = {}; consolaAbajo = {};
+        guardarOpciones();
         $('aud-op-cuadrilla').value = '';
+        $('aud-op-adelanto').checked = false;
+        sincronizarAdelanto();
         $('aud-opciones').open = false;
         // Lo escrito o pegado de esta vez (rutas) se borra; lo guardado en el motor (quincena, informe, ZIP) queda
         $('aud-cambio').hidden = true; $('aud-c-ruta').value = ''; $('aud-zip-ruta').value = ''; errorForm('aud-c-error', ''); errorForm('aud-z-error', '');
@@ -959,7 +1283,7 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
     });
     $('aud-motor').addEventListener('change', function (ev) { if (ev.target.id === 'aud-arranque') cambiarArranque(ev.target.checked); });
     $('aud-motor').addEventListener('click', function (ev) { if (ev.target.closest('#aud-apagar')) apagarMotor(); });
-    $('aud-opciones').addEventListener('change', guardarOpciones);
+    $('aud-opciones').addEventListener('change', function () { sincronizarAdelanto(); guardarOpciones(); });
     $('aud-op-restablecer').onclick = function () {
         try { localStorage.removeItem(OPCIONES); } catch (e) {}
         $('aud-op-cuadrilla').value = '';
@@ -985,6 +1309,8 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
     $('aud-nombre').addEventListener('input', function () { nombreAMano = !!this.value.trim(); errorForm('aud-n-error', ''); });
     $('aud-c-informe').addEventListener('change', function () { errorForm('aud-c-error', ''); });
     $('aud-zip-ruta').addEventListener('input', function () { errorForm('aud-z-error', ''); });
+    var campoEstima = $('aud-estima-texto');
+    if (campoEstima) campoEstima.addEventListener('input', pintarEstimacion);
     // «Más acciones» de cada ZIP: abierta o cerrada se recuerda mientras la ventana se repinta (cada 2 s al leer)
     $('aud-fuentes').addEventListener('toggle', function (ev) {
         var d = ev.target.closest && ev.target.closest('[data-mas]');
@@ -1029,7 +1355,10 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
         var caja = ev.target.closest('[data-fuente]'), fid = caja && +caja.dataset.fuente;
         if (!fid) return;
         var l = ev.target.closest('[data-correr]');
-        if (l) { l.disabled = true; correr(fid, l.dataset.correr).catch(function (e) { toast('No arrancó: ' + e.message); l.disabled = false; }); }
+        if (l) {
+            l.disabled = true;
+            correr(fid, l.dataset.correr).then(function (ok) { if (ok === false) l.disabled = false; }, function (e) { toast('No arrancó: ' + e.message); l.disabled = false; });
+        }
         if (ev.target.closest('[data-abrir-zip]')) abrirZip(fid);
         var q0 = quincena();
         if (ev.target.closest('[data-en-fila]')) {

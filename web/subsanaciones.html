@@ -368,12 +368,17 @@
                     <summary>⚙️ Opciones del motor <span class="sub">(avanzado)</span> <span class="sub" id="aud-op-resumen"></span></summary>
                     <p class="sub aud-op-aviso" id="aud-op-viejo" hidden>⚠ El motor abierto es de antes y no recibe estas opciones: ciérrelo (o tóquele «⏻ Apagar») y vuelva a abrir <b>Abrir_aplicaciones.bat</b>.</p>
                     <div class="aud-op-rejilla">
-                        <label>FOTOS DE PRUEBA <input type="number" id="aud-op-prueba" min="1" max="5000" inputmode="numeric" placeholder="20"></label>
+                        <label>FOTOS DE PRUEBA <input type="number" id="aud-op-prueba" min="1" max="5000" inputmode="numeric" placeholder="20"><span class="sub">Solo el botón Probar. No es cuántas van a la vez.</span></label>
                         <label>MODELO DE LECTURA <select id="aud-op-modelo"></select><span class="sub">★ el de siempre.</span></label>
-                        <label>LOTES AL TIEMPO <input type="number" id="aud-op-paralelo" min="1" max="12" inputmode="numeric"><span class="sub">Si el límite del plan se acaba rápido, use 1.</span></label>
-                        <label>FOTOS POR LOTE <input type="number" id="aud-op-lote" min="1" max="20" inputmode="numeric" placeholder="8"></label>
+                        <label>LOTES AL TIEMPO <input type="number" id="aud-op-paralelo" min="1" max="12" inputmode="numeric" placeholder="10"><span class="sub">Llamadas a Claude a la vez. Por defecto 10. El tope es 12. Dos cuadrillas pueden leer juntas.</span></label>
+                        <label>FOTOS POR LOTE <input type="number" id="aud-op-lote" min="1" max="20" inputmode="numeric" placeholder="10"><span class="sub">Fotos que cada llamada mira juntas. Por defecto 10. El tope es 20; no está medido que 20 se lean igual.</span></label>
                         <label>CUADRILLA <input type="number" id="aud-op-cuadrilla" min="1" max="999" inputmode="numeric" placeholder="Del nombre del ZIP"><span class="sub">Solo si el nombre del ZIP no la dice (C10.zip → 10).</span></label>
-                        <label class="aud-check aud-op-ancho"><input type="checkbox" id="aud-op-enderezar"> No enderezar las fotos por la marca de agua (solo el giro que trae la foto)</label>
+                        <label class="aud-check aud-op-ancho"><input type="checkbox" id="aud-op-enderezar"><span>No enderezar las fotos por la marca de agua (solo el giro que trae la foto)</span></label>
+                        <label class="aud-check aud-op-ancho"><input type="checkbox" id="aud-op-adelanto"><span>Cuadrar adelanto de programación, solo esta vez<span class="sub">Apagada, la revisión queda como siempre. No se recuerda.</span></span></label>
+                        <label class="aud-op-ancho aud-op-ruta" id="aud-op-adelanto-ruta" hidden>PROGRAMACIÓN (Excel)
+                            <input type="text" id="aud-op-programacion" placeholder="Pega la ruta. Si el informe es Q1 se usa la hoja Q2." autocomplete="off" spellcheck="false">
+                            <span class="sub">Sin este archivo solo se cuadran las fechas del durante: lo que no está en el informe sigue como hoy. Si el motor ya estaba abierto, ciérrelo y vuelva a abrir Abrir_aplicaciones.bat para que esta casilla llegue.</span>
+                        </label>
                     </div>
                     <h4>📏 Segunda pasada del metro</h4>
                     <p class="sub">Vuelve a leer solo las fotos con metro (ANTES y DESPUÉS) con un modelo más fuerte. Use la caché de la primera lectura.</p>
@@ -389,7 +394,7 @@
                     </div>
                     <div class="aud-fila">
                         <button type="button" class="secundario pequeno" id="aud-op-restablecer">↺ Valores de siempre</button>
-                        <span class="sub">Se recuerdan en este equipo (menos la cuadrilla). No están, a propósito, «borrar la caché» ni la API de Anthropic: cuestan.</span>
+                        <span class="sub">Se recuerdan en este equipo (menos la cuadrilla y la casilla de adelanto). No están, a propósito, «borrar la caché» ni la API de Anthropic: cuestan.</span>
                     </div>
                 </details>
                 <details class="aud-donde" id="aud-donde">
@@ -415,6 +420,17 @@
             </div>
         </div>
         <p class="aud-fila"><button type="button" class="enlace" id="aud-ver-guardadas">☁ Ver auditorías guardadas</button></p>
+        <details class="aud-demoras" id="aud-demoras" open>
+            <summary>⏱ Cuánto se demora <span class="sub" id="aud-demoras-cuenta"></span></summary>
+            <p class="sub">Cada llamada a Claude mira las fotos del lote juntas. «Lotes al tiempo» es cuántas de esas llamadas van a la vez. El 20 de «Probar» es una muestra, no las que van juntas. Cada lectura queda en la base para comparar.</p>
+            <div class="aud-scroll" id="aud-demoras-tabla"></div>
+            <p class="sub" id="aud-demoras-nota" hidden></p>
+            <label class="aud-estima">Cuántas fotos trae la carpeta
+                <textarea id="aud-estima-texto" rows="3" placeholder="Pegue aquí las propiedades (75.857 archivos) o escriba el número"></textarea>
+            </label>
+            <p class="aud-estima-res" id="aud-estima-res">Pegue las propiedades de la carpeta o escriba el número de archivos.</p>
+            <p class="sub">Léalas en el disco donde están. Pasarlas primero al disco del PC suma la copia y Claude tarda lo mismo.</p>
+        </details>
         <section class="aud-seccion" id="aud-guardadas" hidden>
             <h3>☁ Auditorías guardadas</h3>
             <div class="aud-fila">
