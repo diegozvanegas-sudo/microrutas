@@ -144,6 +144,7 @@ html:has(dialog[open]) { overflow: hidden; }
 #rec-lista .enlace { background: none; padding: 2px 0; font-weight: 400; text-align: left; color: var(--ink); }
 #rec-lista .enlace:hover { color: var(--brand); }
 /* Daño durante el corte: pasar el caso a Precoodes */
+#btn-ir-traslado.pqr-dano { background: #6d28d9; color: #fff; }
 .traslado { margin-top: 14px; padding: 12px; border: 1px solid #ddd6fe; background: #faf5ff; border-radius: 12px; }
 .traslado h3 { margin: 0; font-size: 15px; color: #6d28d9; }
 .traslado .campo.ancho { margin-top: 8px; }

@@ -311,6 +311,8 @@ function actualizar() {
     $('btn-llamar').href = 'tel:' + tel;
     $('cobro-auto').textContent = hablaDeCobro($('texto').value) ? '(la queja habla de cobro o factura)' : '';
     pintarTemas();
+    // La queja habla de un daño (piedra, vidrio, carro…): se resalta el botón para pasarla a Precoodes
+    $('btn-ir-traslado').classList.toggle('pqr-dano', temasDeQueja($('texto').value).some(function (t) { return t.id === 'danos'; }));
     armarTraslado();
     leerDesenlace();
     propuestas = armarRespuestas(datos());
@@ -367,7 +369,9 @@ function leerDesenlace() {
 // Dos mensajes para WhatsApp: el caso completo al grupo «PQR corte césped Precoodes» y el aviso al grupo propio.
 // Se rehacen con los datos hasta que se cambien a mano
 function armarTraslado() {
-    var id = $('f-id').value.trim(), barrio = $('f-barrio').value.trim(), visita = $('v-visita').value, obs = $('v-obs').value.trim();
+    var id = $('f-id').value.trim(), barrio = $('f-barrio').value.trim(), obs = $('v-obs').value.trim();
+    // Sin visita no se dice que se verificó la afectación
+    var visita = $('v-contacto').value === 'sinvisita' ? '' : $('v-visita').value;
     var queja = $('texto').value.trim().replace(/\s+/g, ' ');
     var dir = [$('f-direccion').value.trim(), barrio].filter(Boolean).join(', ');
     var textos = {
@@ -376,7 +380,7 @@ function armarTraslado() {
             '*Usuario:* ' + [$('f-nombre').value.trim(), $('f-telefono').value.trim()].filter(Boolean).join(' · '),
             '*Dirección:* ' + [$('f-direccion').value.trim(), barrio].filter(Boolean).join(' · '),
             '*Queja:* ' + (queja.length > 600 ? queja.slice(0, 600) + '…' : queja),
-            visita || obs ? '*Visita' + (visita ? ' del ' + fechaLarga(visita) : '') + ':* ' + (obs || 'se verificó la afectación reportada.') : '',
+            visita || obs ? (visita ? '*Visita del ' + fechaLarga(visita) + ':* ' : '*Observación:* ') + (obs || 'se verificó la afectación reportada.') : '',
             '', 'Quedan a cargo de la gestión con el usuario (verificación, arreglo o pago de los daños). Por favor informen cuando quede resuelto, con el soporte.']
             .filter(function (l, i, a) { return l || a[i - 1]; }).join('\n'),
         'tr-grupo': '📌 *PQR ' + (id || 's/n') + '*' + (barrio ? ' (' + barrio + ')' : '') + ': daño durante el corte. Se trasladó el ' + fechaLarga(hoy()) +
@@ -1044,6 +1048,13 @@ async function arrancar() {
     $('btn-volver').onclick = cerrarPqr;
     $('btn-guardar').onclick = function () { guardar(); };
     $('btn-respondido').onclick = function () { guardar('respondido'); };
+    // Desde la queja: marca «Daño durante el corte» y lleva a los mensajes (no guarda ni envía nada)
+    $('btn-ir-traslado').onclick = function () {
+        marcarResultado('danos'); actualizar();
+        document.querySelector('.traslado[data-si="danos"]').scrollIntoView({ block: 'start' });
+        $('tr-precoodes').focus({ preventScroll: true });
+        toast('Envíe el mensaje al grupo y toque «Guardar como trasladado». Si no hubo visita, elíjalo en «Contacto con el usuario».');
+    };
     $('btn-trasladado').onclick = function () { guardar('trasladado'); };
     $('btn-poda').onclick = function () { guardar('trasladopoda'); };
     // Mensajes del traslado: lo escrito a mano se respeta; Copiar y WhatsApp llevan lo que esté en el cuadro
