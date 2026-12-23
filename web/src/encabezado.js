@@ -1,5 +1,6 @@
 // Menú "Más" del encabezado y desplegables de servicio (LV y RyT): se cierran al elegir una opción, al tocar fuera o con Esc.
 import './encabezado.css';
+import { htmlServicios } from './encabezado_menu.js';
 
 // La lista de un desplegable de servicio va en posición fija, debajo de su botón (la fila de pestañas la recortaría)
 function ubicar(menu) {
@@ -93,7 +94,16 @@ function agregarCrear() {
     });
 }
 
+function agregarServicios() {
+    var nav = document.querySelector('.nav-app');
+    if (!nav || nav.querySelector('.nav-menu')) return;
+    var doc = '';
+    try { doc = new URLSearchParams(location.search).get('doc') || ''; } catch (e) { /* sin dirección */ }
+    nav.insertAdjacentHTML('afterbegin', htmlServicios({ archivo: (location.pathname.split('/').pop() || '').toLowerCase(), doc: doc }));
+}
+
 export function iniciarEncabezado() {
+    agregarServicios();
     agregarAseo();
     agregarCrear();
     agregarHerramientas();

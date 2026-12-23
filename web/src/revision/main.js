@@ -16,8 +16,9 @@ import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
 import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarcadas, marcarVia, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
+import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 
-var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', BORRADOR = 'revision_borrador';
+var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', MARCA_REV = 'revisiones_marca', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
 var revisiones = [], cola = {}, fecha = hoy(), form = null, reporteFinal = false, turnoReporte = '';
 var CAPAS_NOMBRES = { lv: ['rutas_lv', 'barrido_dom', 'barrido_manana', 'barrido_tarde', 'barrido_noche'], ryt: ['rutas_ryt'], plan: [] };
@@ -281,18 +282,37 @@ async function sincronizar() {
     escribir(COLA, cola); escribir(CACHE, revisiones);
     if (enviadas) { toast(enviadas === 1 ? 'Se envió 1 revisión guardada en el celular.' : 'Se enviaron ' + enviadas + ' revisiones guardadas en el celular.'); pintarLista(); }
 }
+function guardarMarcaRev(m) {
+    if (m) { escribir(MARCA_REV, m); return; }
+    delete memoria[MARCA_REV];
+    try { localStorage.removeItem(MARCA_REV); } catch (e) { /* queda el respaldo, que se borra abajo */ }
+    respaldoBorrar(PREFIJO + MARCA_REV).catch(function () {});
+}
 async function cargar() {
     if (!configurado) { $('estado').textContent = 'Falta la conexión con Supabase (.env). Lo que guarde queda en este equipo.'; return pintarLista(); }
-    $('estado').textContent = 'Cargando…';
-    // Supabase entrega hasta 1.000 filas por consulta: se piden todas por partes
-    var filas = [];
-    for (var desde = 0; ; desde += 1000) {
-        var res = await supabase.from('revisiones').select('*').order('creado').range(desde, desde + 999);
-        if (res.error) { $('estado').textContent = 'Sin conexión: se muestra lo guardado en este celular.'; return pintarLista(); }
-        filas = filas.concat(res.data);
-        if (res.data.length < 1000) break;
+    $('estado').textContent = revisiones.length ? '' : 'Cargando…';
+    // La lista ya pintada es la copia. Si es de hoy y de esta cuenta, solo llega lo que cambió; una vez al día, todo.
+    var marca = leer(MARCA_REV, null);
+    var copia = revisiones.slice();
+    var dia = hoy();
+    var p = planDelta(marca, usuarioId || '', dia, copia);
+    var filas;
+    try {
+        filas = await porPartes(async function (a, b) {
+            var q = supabase.from('revisiones').select('*').order('creado').order('id').range(a, b);
+            if (!p.completo) q = q.gte('actualizado', p.desde);
+            var res = await q;
+            if (res.error) throw res.error;
+            return res.data;
+        });
+    } catch (e) {
+        $('estado').textContent = 'Sin conexión: se muestra lo guardado en este celular.';
+        return pintarLista();
     }
-    revisiones = filas; escribir(CACHE, revisiones);
+    var ap = aplicarDelta(copia, filas, p.completo, marca, usuarioId || '', dia, 'id');
+    revisiones = ap.filas;
+    escribir(CACHE, revisiones);
+    guardarMarcaRev(ap.marca);
     $('estado').textContent = '';
     pintarLista();
     leerBase(supabase).then(function (b) { baseInfo = b; pintarReporte(); });
@@ -776,7 +796,13 @@ async function arrancar() {
     salir.hidden = false;
     salir.title = 'Cerrar sesión de ' + usuario.email;
     // La copia del equipo también se borra del respaldo; lo que aún no se ha enviado se queda
-    salir.onclick = async function () { try { localStorage.removeItem(CACHE); await respaldoBorrar(PREFIJO + CACHE); } catch (e) {} cerrarSesion(supabase); };
+    salir.onclick = async function () {
+        try {
+            localStorage.removeItem(CACHE); localStorage.removeItem(MARCA_REV);
+            await respaldoBorrar(PREFIJO + CACHE); await respaldoBorrar(PREFIJO + MARCA_REV);
+        } catch (e) {}
+        cerrarSesion(supabase);
+    };
     // El administrador ve las de todos: quién registró cada una, y puede filtrar por usuario
     aplicarPermisos(supabase, usuario).then(async function (p) {
         if (!p.admin) return;

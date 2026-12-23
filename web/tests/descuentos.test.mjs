@@ -7,7 +7,7 @@ import { TIPOS, tipo, rellenar, faltantes, esAdicion, TIPOS_DESCUENTO, TIPOS_ADI
 import { areaM2, areaFila, areaActualizada, m2, textoLotes, buscarLote, textoSector, comunaDe, textosDeTipo, revisar, totales,
     nombreArchivo, pieFotos, filasHistorial, aFila, deFila, nuevoId, anillosDibujo, nombreFila, coordsDeTexto } from '../src/descuentos/descuentos.js';
 import { aPixel, recuadro, encuadre, cuadros, urlCuadro, posEtiqueta } from '../src/descuentos/imagen.js';
-import { crearGuardado } from '../src/descuentos/guardado.js';
+import { crearGuardado, SIN_TABLA } from '../src/descuentos/guardado.js';
 import { armarPdfDescuento } from '../src/descuentos/pdf.js';
 import { armarDocxDescuento } from '../src/descuentos/word.js';
 import { prepararFormatoDescuento, membreteDeFormato } from '../src/descuentos/formato.js';
@@ -125,6 +125,95 @@ test('descuentos: encuadre y cuadros de la foto satelital', () => {
     assert.deepEqual(posEtiqueta(area, [450, 230], 34, 560), [450, 173]);
     assert.deepEqual(posEtiqueta([[400, 10], [500, 10], [500, 60], [400, 60]], [450, 30], 34, 560), [450, 87]);
     assert.deepEqual(posEtiqueta([], [1, 2], 34, 560), [1, 2]);
+});
+
+function memoria() {
+    var d = {};
+    return {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; },
+        setItem: function (k, v) { d[k] = String(v); },
+        removeItem: function (k) { delete d[k]; }
+    };
+}
+function filaDesc(id, act) {
+    return { id: id, tipo: 'cerramiento', fecha: '2026-11-13', sector: '', campos: {}, textos: {}, filas: [], estado: 'borrador', actualizado: act, creado: act };
+}
+// Base de mentira: select/order/range/gte (por páginas), upsert y delete
+function baseDesc(opciones) {
+    var o = Object.assign({ filas: [], error: null, pedidos: [] }, opciones);
+    function consulta() {
+        var filtro = { desde: null, a: 0, b: 999 };
+        var api = {
+            order: function () { return api; },
+            gte: function (_c, v) { filtro.desde = v; return api; },
+            range: function (a, b) { filtro.a = a; filtro.b = b; return api; },
+            then: function (ok, mal) {
+                if (o.error) return Promise.resolve({ error: o.error, data: null }).then(ok, mal);
+                var filas = o.filas.filter(function (f) { return !filtro.desde || String(f.actualizado || '') >= filtro.desde; });
+                filas.sort(function (a, b) { return String(a.actualizado).localeCompare(String(b.actualizado)) || String(a.id).localeCompare(String(b.id)); });
+                o.pedidos.push({ desde: filtro.desde, a: filtro.a, b: filtro.b });
+                return Promise.resolve({ data: filas.slice(filtro.a, filtro.b + 1), error: null }).then(ok, mal);
+            }
+        };
+        return api;
+    }
+    return {
+        o: o,
+        from: function () {
+            return {
+                select: function () { return consulta(); },
+                upsert: function (rows) {
+                    var lista = Array.isArray(rows) ? rows : [rows];
+                    if (o.error) return Promise.resolve({ error: o.error });
+                    lista.forEach(function (n) { o.filas = o.filas.filter(function (f) { return f.id !== n.id; }).concat([n]); });
+                    return Promise.resolve({ error: null });
+                },
+                delete: function () { return { eq: function () { return Promise.resolve({ error: null }); } }; }
+            };
+        }
+    };
+}
+function ids(lista) { return lista.map(function (d) { return d.id; }).sort(); }
+
+test('descuentos: el mismo día baja solo lo nuevo; al día siguiente se ve lo que borraron', async () => {
+    var a = memoria();
+    var act = '2026-12-20T00:00:00.000Z';
+    var pendiente = filaDesc('p', '2026-12-01T00:00:00.000Z');
+    pendiente.pendiente = true;
+    a.setItem('descuentos_lista', JSON.stringify([filaDesc('a', act), filaDesc('b', act), pendiente]));
+    var b = baseDesc({ filas: [filaDesc('a', act), filaDesc('b', act)] });
+    var g = crearGuardado(b, a);
+    var primero = await g.leer();
+    assert.equal(primero.donde, 'base');
+    assert.deepEqual(ids(primero.lista), ['a', 'b', 'p']);
+    assert.equal(primero.lista.find(function (d) { return d.id === 'p'; }).pendiente, undefined);
+    assert.equal(b.o.pedidos[0].desde, null);
+    assert.deepEqual([b.o.pedidos[0].a, b.o.pedidos[0].b], [0, 999]);
+    assert.equal(b.o.filas.some(function (f) { return f.id === 'p'; }), true);
+    var marca = JSON.parse(a.getItem('descuentos_marca'));
+    assert.equal(marca.usuario, 'todos');
+    assert.match(marca.completo, /^\d{4}-\d{2}-\d{2}$/);
+    b.o.filas = b.o.filas.filter(function (f) { return f.id !== 'b'; });   // otro equipo borró b
+    var mismoDia = await g.leer();
+    assert.equal(b.o.pedidos[1].desde, marca.desde);
+    assert.equal(ids(mismoDia.lista).indexOf('b') >= 0, true);             // el mismo día el borrado no se entera
+    marca.completo = '2000-01-01';
+    a.setItem('descuentos_marca', JSON.stringify(marca));
+    b.o.filas = b.o.filas.filter(function (f) { return f.id === 'a'; });
+    var otroDia = await g.leer();
+    assert.equal(b.o.pedidos[2].desde, null);
+    assert.deepEqual(ids(otroDia.lista), ['a']);
+});
+
+test('descuentos: sin la tabla se queda lo del equipo', async () => {
+    var a = memoria();
+    a.setItem('descuentos_lista', JSON.stringify([filaDesc('a', '2026-12-01T00:00:00.000Z')]));
+    var b = baseDesc({ error: { code: 'PGRST205', message: "Could not find the table 'public.descuentos'" } });
+    var r = await crearGuardado(b, a).leer();
+    assert.equal(r.donde, 'equipo');
+    assert.equal(r.aviso, SIN_TABLA);
+    assert.equal(r.lista.length, 1);
+    assert.equal(a.getItem('descuentos_marca'), null);
 });
 
 test('descuentos: el historial queda en el equipo cuando no hay base', async () => {

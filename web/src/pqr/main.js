@@ -12,8 +12,9 @@ import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.j
 import { revisarRespuesta, huecosDe } from './validar.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
+import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 
-var CACHE = 'pqr_cache';
+var CACHE = 'pqr_cache', MARCA_PQR = 'pqr_cache_marca';
 var $ = function (id) { return document.getElementById(id); };
 var pqrs = [], actual = null, filtro = '', posLista = 0;
 // abierto · respondido · trasladado (daño durante el corte: lo gestiona el grupo de Precoodes) ·
@@ -153,9 +154,9 @@ async function pintarRecorrido() {
     }
     setTimeout(function () { mapa.invalidateSize(); }, 0);
     for (var i = 0; i < vis.length; i++) {
-        var p = vis[i], d = p.direccion && window.leerDireccion && window.leerDireccion(p.direccion), c = null;
+        var p = vis[i], d = p.direccion && window.leerDireccion && window.leerDireccion(p.direccion), c = puntoEscrito(p.direccion);
         $('rec-estado').textContent = 'Ubicando ' + (i + 1) + ' de ' + vis.length + '…';
-        if (d && !d.incompleta) try { c = await window.ubicarDireccion(d, MEDELLIN); } catch (e) {}
+        if (!c && d && !d.incompleta) try { c = await window.ubicarDireccion(d, MEDELLIN); } catch (e) {}
         if (vez !== recVez) return;   // cambiaron el filtro o la búsqueda mientras tanto
         if (c) puntos.push({ p: p, lat: c.lat, lng: c.lng, hoy: esHoy(p) }); else sinUbicar.push(p);
     }
@@ -192,19 +193,46 @@ async function pintarRecorrido() {
     }).join('');
 }
 
+function leerCopiaPqr() {
+    try { var c = JSON.parse(localStorage.getItem(CACHE)); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+}
+function leerMarcaPqr() {
+    try { return JSON.parse(localStorage.getItem(MARCA_PQR)); } catch (e) { return null; }
+}
+function porCreado(a, b) { return String(b.creado || '').localeCompare(String(a.creado || '')) || String(b.id || '').localeCompare(String(a.id || '')); }
 async function cargar() {
-    $('estado').hidden = false;
-    $('estado').textContent = 'Cargando…';
-    var res = await supabase.from('pqrs').select('*').order('creado', { ascending: false });
-    if (res.error) {
-        try { pqrs = JSON.parse(localStorage.getItem(CACHE)) || []; } catch (e) { pqrs = []; }
+    var usuario = usuarioSesion && usuarioSesion.id || '';
+    var copia = pqrs.length ? pqrs.slice() : leerCopiaPqr();
+    if (!pqrs.length && copia.length) { pqrs = copia.slice(); pintarLista(); }
+    else if (!pqrs.length) { $('estado').hidden = false; $('estado').textContent = 'Cargando…'; }
+    var marca = leerMarcaPqr();
+    var dia = hoy();
+    var p = planDelta(marca, usuario, dia, copia);
+    var llegaron;
+    try {
+        llegaron = await porPartes(async function (a, b) {
+            var q = supabase.from('pqrs').select('*').order('creado', { ascending: false }).order('id').range(a, b);
+            if (!p.completo) q = q.gte('actualizado', p.desde);
+            var res = await q;
+            if (res.error) throw res.error;
+            return res.data;
+        });
+    } catch (e) {
+        if (!pqrs.length) pqrs = leerCopiaPqr();
         pintarLista();
-        if (/pqrs/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla de PQR en Supabase (migración 0009_pqr.sql).');
-        else toast('Sin conexión: se muestra la última copia. ' + res.error.message);
+        var msg = e && e.message || String(e);
+        if (/pqrs/.test(msg) && /exist|schema/i.test(msg)) toast('Falta crear la tabla de PQR en Supabase (migración 0009_pqr.sql).');
+        else toast('Sin conexión: se muestra la última copia. ' + msg);
         return;
     }
-    pqrs = res.data;
-    try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
+    var ap = aplicarDelta(copia, llegaron, p.completo, marca, usuario, dia, 'id');
+    pqrs = ap.filas.sort(porCreado);
+    var guardo = true;
+    try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) { guardo = false; }
+    try {
+        if (guardo && ap.marca) localStorage.setItem(MARCA_PQR, JSON.stringify(ap.marca));
+        else if (!guardo) localStorage.removeItem(MARCA_PQR);
+    } catch (e) { /* sin espacio: la próxima vez se baja todo */ }
     pintarLista();
 }
 
@@ -302,7 +330,15 @@ function revisarRepetido() {
 }
 
 var propuestas = [];
+// El cuadro de la queja muestra todo el texto: crece al pegar, al leer la foto o al abrir uno guardado
+function altoQueja() {
+    var t = $('texto');
+    if (!t || $('vista-pqr').hidden) return;
+    t.style.height = 'auto';
+    t.style.height = Math.max(t.scrollHeight + t.offsetHeight - t.clientHeight, 220) + 'px';   // con el borde
+}
 function actualizar() {
+    altoQueja();
     revisarRepetido();
     var dir = $('f-direccion').value.trim(), tel = $('f-telefono').value.replace(/\D/g, '');
     $('btn-mapa').hidden = !dir;
@@ -443,29 +479,54 @@ async function zonasDe(lista, avisar) {
     for (var i = 0; i < faltan.length; i++) {
         var p = faltan[i], d = window.leerDireccion && window.leerDireccion(p.direccion), c = null;
         avisar('Ubicando ' + (i + 1) + ' de ' + faltan.length + ' para la zona…');
+        var escrito = puntoEscrito(p.direccion);
+        if (escrito) { out[p.id] = zonaEn(capa, escrito); continue; }
         if (!d || d.incompleta) continue;
         try { c = await window.ubicarDireccion(d, MEDELLIN); } catch (e) {}
         if (c) out[p.id] = zonaEn(capa, c);
     }
     return out;
 }
+// 6.280011, -75.592423 · 6.2751N 75.5737W · enlace de Google Maps. null si es una dirección de vías.
+function puntoEscrito(dir) {
+    var c = dir && window.leerCoordenadas && window.leerCoordenadas(dir);
+    if (!c || !isFinite(c.lat) || Math.abs(c.lat) > 90 || Math.abs(c.lng) > 180) return null;
+    return c;
+}
+function pintarPunto(dir, c, capa, texto, aprox) {
+    if (ubicada !== dir) return;
+    var z = zonaEn(capa, c);
+    var ll = c.lat.toFixed(6) + ',' + c.lng.toFixed(6);
+    $('ubicacion').innerHTML = '📍 <b>' + esc(z || 'Fuera de las zonas EMV') + '</b> · ' + esc(texto) + ' · <span class="sub">ubicación ' + esc(aprox) + ' (' + ll + ')</span>';
+    $('btn-mapa').href = 'mapa_rapido.html?ll=' + ll;
+    // La zona del formulario se llena sola (solo el número); lo que se escribió a mano se respeta
+    var zona = $('v-zona');
+    if (z && (!zona.value || zona.dataset.auto)) { zona.value = z.replace(/^zona\s*/i, ''); zona.dataset.auto = '1'; }
+}
 function ubicar(dir) {
     ubicada = dir;
-    var caja = $('ubicacion'), d = dir && window.leerDireccion && window.leerDireccion(dir);
-    if (!d || d.incompleta) { caja.hidden = !dir; caja.textContent = dir ? '📍 No se reconoce la dirección: escriba la vía, el cruce y la placa (CR 38 # 91 83).' : ''; return; }
+    var caja = $('ubicacion'), escrito = puntoEscrito(dir);
+    if (escrito) {
+        var ll = escrito.lat.toFixed(6) + ',' + escrito.lng.toFixed(6);
+        $('btn-mapa').href = 'mapa_rapido.html?ll=' + ll;
+        caja.hidden = false;
+        caja.textContent = '📍 Buscando la zona de ' + ll + '…';
+        cargarZonas().then(function (capa) {
+            pintarPunto(dir, escrito, capa, ll, escrito.corregida ? 'por coordenadas, ' + escrito.corregida : 'por coordenadas');
+        }, function () {
+            if (ubicada === dir) caja.textContent = '📍 Coordenadas ' + ll + '. No se pudo saber la zona (sin conexión). «Ver en el mapa» abre el pin.';
+        });
+        return;
+    }
+    var d = dir && window.leerDireccion && window.leerDireccion(dir);
+    if (!d || d.incompleta) { caja.hidden = !dir; caja.textContent = dir ? '📍 No se reconoce la dirección: escriba la vía, el cruce y la placa (CR 38 # 91 83) o las coordenadas (6.2800, -75.5924).' : ''; return; }
     caja.hidden = false;
     caja.textContent = '📍 Buscando ' + d.texto + '…';
     Promise.all([window.ubicarDireccion(d, MEDELLIN, null, function (t) { caja.textContent = '📍 ' + t; }), cargarZonas()]).then(function (r) {
         if (ubicada !== dir) return;   // ya cambiaron la dirección
         var c = r[0];
         if (!c) { caja.textContent = '📍 No se encontró ' + d.texto + ' en el mapa. Revise la vía y el cruce.'; return; }
-        var z = zonaEn(r[1], c);
-        var ll = c.lat.toFixed(6) + ',' + c.lng.toFixed(6);
-        caja.innerHTML = '📍 <b>' + esc(z || 'Fuera de las zonas EMV') + '</b> · ' + esc(d.texto) + ' · <span class="sub">ubicación ' + esc(c.aprox) + ' (' + ll + ')</span>';
-        $('btn-mapa').href = 'mapa_rapido.html?ll=' + ll;
-        // La zona del formulario se llena sola (solo el número); lo que se escribió a mano se respeta
-        var zona = $('v-zona');
-        if (z && (!zona.value || zona.dataset.auto)) { zona.value = z.replace(/^zona\s*/i, ''); zona.dataset.auto = '1'; }
+        pintarPunto(dir, c, r[1], d.texto, c.aprox);
     }, function () {
         if (ubicada === dir) caja.textContent = '📍 No se pudo buscar la dirección (sin conexión). «Ver en el mapa» la busca allá.';
     });
@@ -985,6 +1046,7 @@ async function arrancar() {
         if (b) { marcarResultado(b.dataset.sugerir); actualizar(); toast('Marcado: ' + RESULTADOS[b.dataset.sugerir] + '. Revise el texto del área.'); }
     });
     $('contrato-buscar').addEventListener('input', pintarBusqueda);
+    window.addEventListener('resize', altoQueja);   // al girar el celular el texto ocupa otros renglones
     $('propuestas').onclick = function (ev) {
         var c = ev.target.closest('[data-copiar]'), u = ev.target.closest('[data-usar]');
         if (c && !bloqueaHuecos(propuestas[+c.dataset.copiar].texto)) copiar(propuestas[+c.dataset.copiar].texto);
@@ -1128,7 +1190,7 @@ async function arrancar() {
     salir.hidden = false;
     salir.title = 'Cerrar sesión de ' + usuario.email;
     // Al salir se borra la copia del equipo: trae datos personales
-    salir.onclick = function () { try { localStorage.removeItem(CACHE); localStorage.removeItem(CACHE_CONTRATO); } catch (e) {} cerrarSesion(supabase); };
+    salir.onclick = function () { try { localStorage.removeItem(CACHE); localStorage.removeItem(MARCA_PQR); localStorage.removeItem(CACHE_CONTRATO); } catch (e) {} cerrarSesion(supabase); };
     aplicarPermisos(supabase, usuario).then(cargarContrato);
     cargar();
 }

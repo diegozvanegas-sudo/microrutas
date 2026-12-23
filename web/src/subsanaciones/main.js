@@ -9,7 +9,14 @@ import { iniciarAuditoria } from './auditoria.js';
 
 // Copia de las visitas en el equipo (app.js y el mapa rápido): es de un usuario, cada uno ve solo las suyas
 var CACHE = 'subsanaciones_cache', DUENO = 'subsanaciones_cache_usuario';
-function borrarCopia() { try { localStorage.removeItem(CACHE); localStorage.removeItem(DUENO); } catch (e) {} }
+function borrarCopia() {
+    try {
+        localStorage.removeItem(CACHE);
+        localStorage.removeItem(DUENO);
+        localStorage.removeItem('subsanaciones_visitas_marca');
+        localStorage.removeItem('subsanaciones_rutas_marca');
+    } catch (e) {}
+}
 
 async function arrancar() {
     iniciarEncabezado();

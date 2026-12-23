@@ -491,6 +491,9 @@ test('PQR: sin dirección ni contacto, aviso de seguimiento sin cierre', () => {
     assert.match(completa.texto, /^Buenas tardes\.\n\nSe informa que el ID 442733 no presenta dirección y se ha intentado establecer comunicación con el usuario a través de los medios proporcionados en la solicitud/);
     assert.doesNotMatch(completa.texto, /favor dar cierre|monitoreo permanente/);
     assert.match(armarRespuestas({ id: '442733 y 442734', resultado: 'sindireccion' })[1].texto, /los ID 442733 y 442734 no presentan dirección/);
+    // Unas coordenadas sí ubican el punto: no se dice que la nomenclatura está mal
+    assert.doesNotMatch(armarRespuestas({ id: '447612', resultado: 'noubicada', direccion: '6.280011,-75.592423', hora: 10 })[0].texto, /nomenclatura/);
+    assert.match(armarRespuestas({ id: '447612', resultado: 'noubicada', direccion: 'frente al parque', hora: 10 })[0].texto, /nomenclatura/);
 });
 
 test('PQR: residuos de una poda de árboles se remiten al contratista de poda', () => {

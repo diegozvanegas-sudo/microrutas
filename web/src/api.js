@@ -3,11 +3,15 @@
 // así la página y el mapa rápido (que lee la copia guardada en el celular) funcionan sin cambios.
 //
 //   var api = crearApi(supabase);
-//   api.leer()                       -> { items, itemsOperacion, recordatorios, registros, rutas }
+//   api.leer()                       -> { items, itemsOperacion, recordatorios, registros, rutas, marca, rutasBajadas, versionRutas }
+//   api.leer({ desde })              -> visitas solo con actualizado >= desde (marca: el más nuevo de esas)
+//   api.leer({ rutasVersion })       -> si rutas_version sigue en esa hora, rutas es null (se queda la copia)
 //   api.enviar('crear', { registro, tipo })      -> { registro }
 //   api.enviar('actualizar', { id, registro })   -> { registro }
 //   api.enviar('eliminar', { id })               -> { eliminado }
 //   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
+
+import { marcaDe, porPartes } from './delta.js';
 
 var TZ = 'America/Bogota';
 var PAGINA = { EJECUCION: 'EJECUCIÓN', OPERACION: 'OPERACIÓN' };
@@ -141,30 +145,63 @@ export function crearApi(supabase) {
         return filas;
     }
 
-    async function todasLasVisitas() {
-        var filas = [];
-        for (var desde = 0; ; desde += POR_PAGINA) {
-            var pagina = revisar(await supabase.from('visitas').select('*').order('creado').range(desde, desde + POR_PAGINA - 1));
-            filas = filas.concat(pagina);
-            if (pagina.length < POR_PAGINA) return filas;
-        }
+    // desdeIso: solo las visitas cambiadas desde esa marca. Sin ella, todas. La marca es el actualizado crudo
+    // (aRegistro lo convierte en texto de pantalla y ya no sirve para la siguiente consulta).
+    async function leerVisitas(desdeIso) {
+        return porPartes(async function (a, b) {
+            var q = supabase.from('visitas').select('*').order(desdeIso ? 'actualizado' : 'creado').order('id');
+            if (desdeIso) q = q.gte('actualizado', desdeIso);
+            return revisar(await q.range(a, b));
+        }, POR_PAGINA);
     }
 
-    async function leer() {
+    function faltaVersion(e) {
+        return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table|rutas_version/i.test(e.message || ''));
+    }
+    // La hora de la pre-ruta de este usuario. Si la tabla todavía no existe, se bajan las paradas como antes.
+    async function leerVersionRutas() {
+        var res = await supabase.from('rutas_version').select('actualizado').maybeSingle();
+        if (res.error) {
+            if (faltaVersion(res.error)) return { falta: true };
+            throw error(res.error);
+        }
+        return { version: res.data ? res.data.actualizado : null };
+    }
+    async function leerRutas() {
+        return porPartes(async function (a, b) {
+            return revisar(await supabase.from('rutas').select('*').order('cuadrilla').order('orden').order('id').range(a, b));
+        }, POR_PAGINA);
+    }
+    // rutasVersion: hora ya confirmada en este equipo. Si la base sigue en esa hora, no se bajan las paradas.
+    async function leer(opciones) {
+        var desde = opciones && opciones.desde;
+        var conocida = opciones && Object.prototype.hasOwnProperty.call(opciones, 'rutasVersion') ? opciones.rutasVersion : undefined;
         var r = await Promise.all([
             cargarItems(),
             supabase.from('recordatorios').select('texto').eq('activo', true).order('orden').then(revisar),
-            todasLasVisitas(),
-            supabase.from('rutas').select('*').order('cuadrilla').order('orden').then(revisar),
+            leerVisitas(desde || null),
+            leerVersionRutas().then(function (v) {
+                if (!v.falta && conocida !== undefined && conocida === v.version) return { rutas: null, bajadas: false, version: v.version };
+                return leerRutas().then(function (filas) {
+                    var out = { rutas: filas.map(aRuta), bajadas: true };
+                    if (!v.falta) out.version = v.version;
+                    return out;
+                });
+            }),
         ]);
         var activos = function (tipo) { return r[0].filter(function (i) { return i.tipo === tipo && i.activo; }).map(function (i) { return i.nombre; }); };
-        return {
+        var pre = r[3];
+        var salida = {
             items: activos('EJECUCION'), columnas: [],
             itemsOperacion: activos('OPERACION'), columnasOperacion: [],
             recordatorios: r[1].map(function (x) { return x.texto; }),
             registros: r[2].map(aRegistro),
-            rutas: r[3].map(aRuta),
+            marca: marcaDe(r[2]),
+            rutas: pre.rutas,
+            rutasBajadas: pre.bajadas,
         };
+        if (Object.prototype.hasOwnProperty.call(pre, 'version')) salida.versionRutas = pre.version;
+        return salida;
     }
 
     // Registro de la página -> columnas de la tabla. Solo lo que viene en el registro (al editar no borra lo demás).
@@ -227,7 +264,7 @@ export function crearApi(supabase) {
     }
 
     return {
-        leer: function () { return Promise.resolve().then(conRed).then(leer).catch(function (e) { throw error(e); }); },
+        leer: function (opciones) { return Promise.resolve().then(conRed).then(function () { return leer(opciones || null); }).catch(function (e) { throw error(e); }); },
         enviar: function (accion, datos) { return Promise.resolve().then(conRed).then(function () { return enviar(accion, datos); }); },
     };
 }

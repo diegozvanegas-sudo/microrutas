@@ -3,6 +3,8 @@
 // que se arma en cada acción y se vacía al cerrarse. La página pone window.mapaToast(texto, { texto, fn }) para los avisos
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
 import { crearApi } from '../api.js';
+import { fijarItems } from '../subsanaciones/estado.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
 import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
@@ -52,13 +54,37 @@ export function crearRapido(supabase, configurado) {
         return r.error ? copia().items || [] : r.data.map(function (i) { return i.nombre; });
     }
     function datosFijos() { return { usuario: (function () { try { return localStorage.getItem('subsanaciones_usuario') || ''; } catch (e) { return ''; } })() }; }
+    function dejarEnCola(op) {
+        var cola = encolar(leer(CLAVE_COLA, []), op);
+        if (!guardarLS(CLAVE_COLA, cola)) throw new Error('el almacenamiento del equipo está lleno');
+        return cola;
+    }
     async function crearVisita(registro) {
-        return (await api.enviar('crear', { registro: registro, tipo: 'EJECUCIÓN' })).registro;
+        try {
+            return (await api.enviar('crear', { registro: registro, tipo: 'EJECUCIÓN' })).registro;
+        } catch (e) {
+            if (!esErrorDeRed(e)) throw e;
+            var t = Date.now();
+            var op = { accion: 'crear', id: idLocal(t), registro: Object.assign({}, registro, { TIPO: 'EJECUCIÓN' }), tipo: 'EJECUCIÓN', t: t };
+            dejarEnCola(op);
+            fijarItems(copia().items || [], copia().itemsOperacion || []);
+            return filaPendiente(op, '');
+        }
     }
     async function borrarVisitas(ids) {
         var hechos = [], mal = [];
         for (var i = 0; i < ids.length; i++) {
-            try { await api.enviar('eliminar', { id: ids[i] }); hechos.push(ids[i]); } catch (e) { mal.push(ids[i] + ' (' + mensajeError(e) + ')'); }
+            if (esLocal(ids[i])) {
+                try { dejarEnCola({ accion: 'eliminar', id: ids[i], t: Date.now() }); hechos.push(ids[i]); }
+                catch (e) { mal.push(ids[i] + ' (' + mensajeError(e) + ')'); }
+                continue;
+            }
+            try { await api.enviar('eliminar', { id: ids[i] }); hechos.push(ids[i]); }
+            catch (e) {
+                if (!esErrorDeRed(e)) { mal.push(ids[i] + ' (' + mensajeError(e) + ')'); continue; }
+                try { dejarEnCola({ accion: 'eliminar', id: ids[i], t: Date.now() }); hechos.push(ids[i]); }
+                catch (err) { mal.push(ids[i] + ' (' + mensajeError(err) + ')'); }
+            }
         }
         if (hechos.length) ponerEnCopia([], hechos);
         avisar(mal.length ? 'No se pudieron borrar: ' + mal.join(', ') + '. Bórrelas en Subsanaciones.' : '↶ Deshecho: ' + (hechos.length === 1 ? 'se borró ' + hechos[0] : 'se borraron ' + hechos.length + ' visitas') + '.');
@@ -175,7 +201,7 @@ export function crearRapido(supabase, configurado) {
     async function guardarUna(registro, nombre) {
         var nuevo = await crearVisita(registro);
         ponerEnCopia([nuevo]);
-        avisar('✅ Guardado ' + nuevo.ID + ' · ' + nombre + ' sin novedad (ejecutado el ' + nuevo['FECHA DE EJECUCIÓN'] + ').',
+        avisar(esLocal(nuevo.ID) ? MARCA + ' ' + nombre + '.' : '✅ Guardado ' + nuevo.ID + ' · ' + nombre + ' sin novedad (ejecutado el ' + nuevo['FECHA DE EJECUCIÓN'] + ').',
             { texto: '↶ Deshacer', fn: function () { borrarVisitas([nuevo.ID]); } });
         return { registro: nuevo };
     }
@@ -247,9 +273,11 @@ export function crearRapido(supabase, configurado) {
             trabajando(false);
             repintar();
             if (!mal) {
-                var ids = guardados.slice();
+                var ids = guardados.slice(), locales = ids.filter(esLocal);
                 dlg.close();
-                avisar('✅ ' + ids.length + (ids.length === 1 ? ' visita guardada' : ' visitas guardadas') + ' sin novedad.', { texto: '↶ Deshacer', fn: function () { borrarVisitas(ids); } });
+                avisar(locales.length === ids.length ? MARCA + ' ' + ids.length + (ids.length === 1 ? ' visita.' : ' visitas.')
+                    : '✅ ' + ids.length + (ids.length === 1 ? ' visita guardada' : ' visitas guardadas') + ' sin novedad.',
+                    { texto: '↶ Deshacer', fn: function () { borrarVisitas(ids); } });
             } else estado(nuevos.length + ' guardadas. ' + mal + (mal === 1 ? ' no se pudo' : ' no se pudieron') + ': siguen elegidas, toque Guardar para intentar de nuevo.', 'error');
         }
     }
@@ -417,12 +445,30 @@ export function crearRapido(supabase, configurado) {
                 return estado('No hay evidencia: la interventoría la pide al momento de subsanar. Toque otra vez «Subsanar sin evidencia» para seguir igual.', 'aviso');
             }
             trabajando(true); estado('Guardando…');
+            var cambio = cambioSubsanar(plan.pasan, { fecha: f, obs: el('obs').value, evidencia: ev.value });
             try {
-                var res = await api.enviar('actualizar', { id: r.ID, registro: cambioSubsanar(plan.pasan, { fecha: f, obs: el('obs').value, evidencia: ev.value }) });
+                // Un id LOCAL- no existe en la base: el cambio reemplaza el alta de este equipo y se sube como una sola visita.
+                if (esLocal(r.ID)) { await dejarSubsanacionEnEquipo(cambio); return; }
+                var res = await api.enviar('actualizar', { id: r.ID, registro: cambio });
                 reemplazarEnCopia(res.registro);
                 trabajando(false); dlg.close();
                 avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
-            } catch (e) { trabajando(false); estado('No se subsanó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); }
+            } catch (e) {
+                if (!esErrorDeRed(e)) { trabajando(false); estado('No se subsanó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); return; }
+                try { await dejarSubsanacionEnEquipo(cambio); }
+                catch (err) { trabajando(false); estado('No se guardó: ' + mensajeError(err) + '.', 'error'); }
+            }
+            async function dejarSubsanacionEnEquipo(cambio) {
+                var completo = Object.assign({}, r, cambio);
+                var op = { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO || 'EJECUCIÓN', t: Date.now() };
+                dejarEnCola(op);
+                reemplazarEnCopia(filaPendiente(op, r.ESTADO));
+                var sub = await subirColaMapa();
+                var hecha = sub && (sub.subidas || []).filter(function (s) { return s.ok && s.id === r.ID && s.registro; })[0];
+                trabajando(false); dlg.close();
+                if (hecha) avisar('✓ ' + d.nombre + ' · ' + hecha.registro.ID + ' · ' + hecha.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
+                else avisar(MARCA + ' ' + d.nombre + '.');
+            }
         }
         return { abierta: true };
     }
@@ -680,6 +726,37 @@ export function crearRapido(supabase, configurado) {
     var revdesc = crearRevDesc({ supabase: api ? supabase : null, usuario: usuario, abrir: abrir, el: el, boton: boton, estado: estado, trabajando: trabajando,
         cerrar: function () { if (dlg && dlg.open) dlg.close(); }, abierta: function (cont) { return !!(dlg && dlg.open && el('cont') === cont); },
         avisar: avisar, sinSesion: sinSesion });
+
+    var subiendoCola = false;
+    function enviarOp(op) {
+        if (op.accion === 'eliminar') return api.enviar('eliminar', { id: op.id }).then(function () { return {}; });
+        if (op.accion === 'actualizar') return api.enviar('actualizar', { id: op.id, registro: op.registro });
+        return api.enviar('crear', { registro: op.registro, tipo: op.tipo || 'EJECUCIÓN' });
+    }
+    async function subirColaMapa() {
+        if (!api || subiendoCola) return;
+        var cola = leer(CLAVE_COLA, []);
+        if (!cola.some(function (op) { return op.pendiente; })) return;
+        subiendoCola = true;
+        var marca = Date.now(), tomada = tomar(cola, marca);
+        if (!guardarLS(CLAVE_COLA, tomada)) { subiendoCola = false; return; }
+        try {
+            var res = await subirCola(tomada, marca, enviarOp);
+            guardarLS(CLAVE_COLA, res.cola);
+            var nuevos = [], quitar = [];
+            res.subidas.forEach(function (s) {
+                if (!s.ok) return;
+                quitar.push(s.id);
+                if (s.registro) nuevos.push(s.registro);
+            });
+            if (nuevos.length || quitar.length) ponerEnCopia(nuevos, quitar);
+            subiendoCola = false;
+            return res;
+        } catch (e) { /* sigue en el equipo; se reintenta al volver la señal */ }
+        subiendoCola = false;
+    }
+    window.addEventListener('online', subirColaMapa);
+    subirColaMapa();
 
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
         recordatorios: recordatorios, revdesc: revdesc,

@@ -13,7 +13,9 @@ export var SIN_TABLA = 'Los reportes se guardan solo en este equipo: falta aplic
 export var SIN_BASE = 'Sin conexión con la base: los reportes quedan en este equipo y se suben cuando vuelva.';
 
 function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message || '')); }
-function aFila(r) { return { fecha: r.fecha, cuadrilla: r.cuad, items: r.items, texto: r.texto || '' }; }
+// actualizado lo pone este equipo: la ficha del mapa baja solo lo que cambió. Si no se escribe, un reporte corregido
+// se queda con la hora en que se creó y el mapa no lo ve hasta el día siguiente.
+function aFila(r) { return { fecha: r.fecha, cuadrilla: r.cuad, items: r.items, texto: r.texto || '', actualizado: new Date().toISOString() }; }
 function deFila(f) { return { fecha: f.fecha, cuad: String(f.cuadrilla), items: f.items || [], texto: f.texto || '' }; }
 
 export function crearGuardado(supabase, almacen) {

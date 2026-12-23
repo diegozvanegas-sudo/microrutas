@@ -43,6 +43,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .acciones .espacio { flex: 1; }
 .campo { display: block; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .campo input, .campo select, .campo textarea { margin-top: 4px; font-weight: 400; letter-spacing: 0; }
+/* La queja crece con el texto: por defecto ya es alta y, al pegar o leer la foto, muestra todo sin recortar */
+#texto { min-height: 220px; line-height: 1.45; overflow: hidden; }
 .campo.ancho { margin-top: 10px; }
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
 .rejilla .campo.ancho { grid-column: 1 / -1; margin-top: 0; }

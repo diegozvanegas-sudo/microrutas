@@ -11,7 +11,8 @@ en lugar de la Hoja de Google. El proyecto anterior (mapa qgis2web + Apps Script
 - [x] **Paso 4 — PWA con Vite**: subsanaciones separada en módulos, instalable, abre sin conexión.
 - [ ] Pasar los registros que ya están en la Hoja de Google
 - [ ] Seguir separando `web/src/subsanaciones/app.js` (listado, formulario, pre-rutas)
-- [ ] Guardar visitas sin conexión y subirlas al volver la señal; fotos de evidencia en Supabase Storage
+- [x] Guardar visitas sin conexión y subirlas al volver la señal
+- [ ] Fotos de evidencia en Supabase Storage
 
 ## Estructura
 

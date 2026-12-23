@@ -7,6 +7,14 @@ import { semanaDia, quincenaDe } from './programacion.js';
 // filasBase: filas leídas de la base. cambios: { cuadrilla: { t, filas, pendiente } } hechos en este equipo.
 // desde: hora (ms) en que salió la lectura. Una cuadrilla cambiada aquí después de esa hora, o que todavía no se
 // pudo subir (pendiente), queda como está en este equipo; el resto sale tal cual de la base.
+// Marca ya confirmada de esta cuenta, o undefined si hay que bajar la pre-ruta.
+// La versión es la hora de rutas_version (la pone la base): la misma en el celular y en el PC.
+// null es válido: esa cuenta todavía no tiene hora porque no ha guardado pre-ruta.
+export function versionRutas(marca, usuario, hayCopia) {
+    if (!hayCopia || !marca || marca.usuario !== usuario || !Object.prototype.hasOwnProperty.call(marca, 'version')) return undefined;
+    return marca.version;
+}
+
 export function mezclarRutas(filasBase, cambios, desde) {
     cambios = cambios || {};
     var propias = Object.keys(cambios).filter(function (c) { return cambios[c].pendiente || cambios[c].t >= desde; });

@@ -29,7 +29,7 @@ import { MODOS as MODOS_FECHA, esModoFecha, fechaISO, criterioFecha, cumpleFecha
 import { examinar, ordenar as ordenarFotos, fotosAPdf, fechaCorta, fotoRotulada } from './fotospdf.js';
 import { revisarFotos, MAX_FOTOS } from './fotos.js';
 import { leerImagenes, ordenarPorNombre } from './ocr.js';
-import { mezclarRutas, tocaReleer, revisadosDeRuta, claveQuincena } from './prerutas.js';
+import { mezclarRutas, tocaReleer, revisadosDeRuta, claveQuincena, versionRutas } from './prerutas.js';
 import { iniciarUbicar } from './ubicar_ui.js';
 import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, registroDeLote as registroDeLoteVl, nombreLote as nombreLoteVl } from './varios.js';
 import { crearLibreta } from './lugares.js';
@@ -39,6 +39,8 @@ import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId, elegirCarpeta as driveElegirCarpeta, cancelarSelector as driveCancelarSelector } from '../drive.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, tomar, subirPendientes as subirCola } from './cola_visitas.js';
+import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
@@ -65,7 +67,7 @@ export function iniciar(api, CFG) {
 
 
     // ---------- API (Supabase: src/api.js responde igual que el Apps Script) ----------
-    function leer() { return api.leer(); }
+    function leer(opciones) { return api.leer(opciones); }
     function enviar(accion, datos) { return api.enviar(accion, datos); }
 
     // Deja cada registro con los nombres de columna conocidos aunque en la hoja tengan otra tilde o espacios
@@ -115,14 +117,42 @@ export function iniciar(api, CFG) {
         btn.textContent = '↻ Actualizando…';
         var inicio = Date.now();
         leyendo = true; ultimaLectura = inicio;
-        leer().then(function (d) {
+        // La copia pinta al instante. Si es de hoy y de esta cuenta, solo se piden las visitas que cambiaron;
+        // una vez al día se bajan todas, para que un borrado de otro equipo desaparezca. La pre-ruta se baja
+        // solo si la hora de la base (rutas_version) cambió: es la misma en el celular y en el PC.
+        var usuarioCopia = '';
+        try { usuarioCopia = localStorage.getItem('subsanaciones_cache_usuario') || ''; } catch (e) { /* sin copia de cuenta: se baja todo */ }
+        var marcaVis = null, marcaRutas = null;
+        try { marcaVis = JSON.parse(localStorage.getItem('subsanaciones_visitas_marca')); } catch (e) { marcaVis = null; }
+        try { marcaRutas = JSON.parse(localStorage.getItem('subsanaciones_rutas_marca')); } catch (e) { marcaRutas = null; }
+        var baseVis = (cargado ? registros : (copia && copia.registros) || []).slice();
+        var diaVis = hoy();
+        var planVis = planDelta(marcaVis, usuarioCopia, diaVis, baseVis);
+        var hayRutas = Array.isArray(ultimasRutas) || !!(copia && Array.isArray(copia.rutas));
+        var pedido = {};
+        if (!planVis.completo) pedido.desde = planVis.desde;
+        var vr = versionRutas(marcaRutas, usuarioCopia, hayRutas);
+        if (vr !== undefined) pedido.rutasVersion = vr;
+        leer(pedido.desde || vr !== undefined ? pedido : null).then(function (d) {
             aviso('');
+            var juntas = aplicarDelta(baseVis, d.registros, planVis.completo, marcaVis, usuarioCopia, diaVis, 'ID', d.marca);
+            d.registros = juntas.filas;
+            d._marcaVis = juntas.marca;
             // Las pre-rutas salen de la base (las mismas en todos los equipos del usuario). Solo se deja lo de este equipo
-            // en la cuadrilla que se cambió aquí mientras se leía o que aún no se pudo subir.
+            // en la cuadrilla que se cambió aquí mientras se leía o que aún no se pudo subir. Si la hora no cambió,
+            // d.rutas viene null y se queda la copia.
             if (d.rutas) { d.rutas = mezclarRutas(d.rutas, cambiosRuta, inicio); ultimasRutas = d.rutas; }
-            aplicarDatos(d, false);
-            guardarCache();
+            aplicarDatos(d, false, inicio);
+            var guardo = guardarCache();
+            try {
+                if (guardo && d._marcaVis) localStorage.setItem('subsanaciones_visitas_marca', JSON.stringify(d._marcaVis));
+                else if (!guardo) localStorage.removeItem('subsanaciones_visitas_marca');
+                if (guardo && d.rutasBajadas && Object.prototype.hasOwnProperty.call(d, 'versionRutas')) {
+                    localStorage.setItem('subsanaciones_rutas_marca', JSON.stringify({ version: d.versionRutas, usuario: usuarioCopia }));
+                } else if (!guardo) localStorage.removeItem('subsanaciones_rutas_marca');
+            } catch (e) { /* sin espacio: la próxima lectura baja todo */ }
             subirPendientes();
+            subirVisitas();
             // Una vez por apertura: ¿la quincena está por cerrar (o cerró) con lotes programados sin ejecutar?
             if (!cierreRevisado) { cierreRevisado = true; setTimeout(avisarCierre, 1500); }
         }).catch(function (err) {
@@ -141,7 +171,8 @@ export function iniciar(api, CFG) {
     }
     document.addEventListener('visibilitychange', releerSiToca);
     window.addEventListener('focus', releerSiToca);
-    function aplicarDatos(d, desdeCache) {
+    window.addEventListener('online', function () { if (cargado && !leyendo) subirVisitas(); });
+    function aplicarDatos(d, desdeCache, desde) {
         items = d.items || [];
         columnas = d.columnas || [];
         // Un Apps Script sin actualizar no trae la hoja "Operación": ese tipo de visita queda deshabilitado
@@ -150,7 +181,10 @@ export function iniciar(api, CFG) {
         fijarItems(items, itemsOp);
         columnasOp = d.columnasOperacion || [];
         if (d.recordatorios) recordatorios = d.recordatorios;
-        registros = (d.registros || []).map(canonico);
+        // La lectura que salió antes de un cambio de este equipo no lo pisa. Con la copia, se conserva toda la cola.
+        var mezcla = mezclar((d.registros || []).map(canonico), colaVisitas, desdeCache ? null : desde);
+        registros = mezcla.registros.map(canonico);
+        if (!desdeCache) { colaVisitas = mezcla.cola; try { persistirCola(); } catch (e) { /* se reintenta al guardar */ } }
         ordenarRegistros();
         llenarSelect('f-zona', 'ZONA', 'Zona: todas');
         llenarSelect('f-cuadrilla', 'CUADRILLA', 'Cuadrilla: todas');
@@ -174,7 +208,47 @@ export function iniciar(api, CFG) {
             localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), items: items, columnas: columnas,
                 itemsOperacion: hayOperacion ? itemsOp : undefined, columnasOperacion: columnasOp, recordatorios: recordatorios,
                 registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null }));
-        } catch (e) {}
+            return true;
+        } catch (e) { return false; }
+    }
+    // Visitas que la base todavía no aceptó. Van en otra clave: si la copia no cabe, la cola no se borra con ella.
+    function leerCola() {
+        try { var c = JSON.parse(localStorage.getItem(CLAVE_COLA)); return Array.isArray(c) ? c : []; } catch (e) { return []; }
+    }
+    function persistirCola() { localStorage.setItem(CLAVE_COLA, JSON.stringify(colaVisitas)); }
+    var colaVisitas = leerCola(), subiendoVisitas = false;
+    function enviarOp(op) {
+        if (op.accion === 'eliminar') return enviar('eliminar', { id: op.id }).then(function () { return {}; });
+        if (op.accion === 'actualizar') return enviar('actualizar', { id: op.id, registro: op.registro });
+        return enviar('crear', { registro: op.registro, tipo: op.tipo });
+    }
+    function ponerColaEnLista() {
+        var m = mezclar(registros, colaVisitas, null);
+        registros = m.registros.map(canonico);
+        ordenarRegistros();
+    }
+    function subirVisitas() {
+        if (subiendoVisitas || !colaVisitas.some(function (op) { return op.pendiente; })) return;
+        subiendoVisitas = true;
+        var marca = Date.now(), tomada = tomar(colaVisitas, marca);
+        try { colaVisitas = tomada; persistirCola(); } catch (e) { subiendoVisitas = false; return; }
+        subirCola(tomada, marca, enviarOp).then(function (res) {
+            colaVisitas = res.cola;
+            try { persistirCola(); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
+            res.subidas.forEach(function (s) {
+                if (!s.ok) { if (!s.red) toast('No se subió ' + s.id + ': ' + ((s.error && s.error.message) || 'la base la rechazó') + '. Sigue en este equipo.'); return; }
+                if (!s.registro) { registros = registros.filter(function (x) { return x.ID !== s.id; }); return; }
+                var nuevo = canonico(s.registro);
+                registros = registros.filter(function (x) { return x.ID !== s.id && x.ID !== nuevo.ID; });
+                registros.unshift(nuevo);
+            });
+            ordenarRegistros();
+            guardarCache();
+            pintar();
+            var ok = res.subidas.filter(function (s) { return s.ok; });
+            if (ok.length === 1 && ok[0].registro) toast('Subida ' + ok[0].registro.ID);
+            else if (ok.length) toast('Subidas ' + ok.length + ' visitas');
+        }).then(function () { subiendoVisitas = false; }, function () { subiendoVisitas = false; });
     }
 
     function llenarSelect(id, campo, todos) {
@@ -270,7 +344,9 @@ export function iniciar(api, CFG) {
             '<span class="sub">' + desde + '–' + hasta + ' de ' + total + ' · Página ' + paginaLista + ' de ' + paginas + '</span>' +
             '<button type="button" class="secundario pequeno" data-pagina="' + (paginaLista + 1) + '"' + (paginaLista === paginas ? ' disabled' : '') + '>Siguiente ›</button></div>';
     }
+    var esperaTexto = 0;
     function pintar() {
+        clearTimeout(esperaTexto);
         pintarRutas();
         pintarLimpiar();
         // Las tarjetas cuentan con los demás filtros puestos (cuadrilla, día, zona…); el de estado no, porque es el que eligen
@@ -301,8 +377,10 @@ export function iniciar(api, CFG) {
         // Cuántas hay en la lista (con los filtros puestos) y de qué estado
         var porEstado = {};
         lista.forEach(function (r) { porEstado[r.ESTADO] = (porEstado[r.ESTADO] || 0) + 1; });
+        var enEquipo = registros.filter(function (r) { return r.LOCAL; }).length;
         var conteo = '<div class="conteo-lista"><span><b>' + lista.length + (lista.length === 1 ? ' visita' : ' visitas') + '</b>' +
             (lista.length !== registros.length ? ' de ' + registros.length : '') +
+            (enEquipo ? ' · ' + enEquipo + ' en este equipo' : '') +
             [['SIN NOVEDAD', 'sin novedad', 'sin novedad'], ['PENDIENTE', 'pendiente', 'pendientes'], ['SUBSANADO', 'subsanada', 'subsanadas'], ['CERRADO', 'cerrada', 'cerradas']]
                 .filter(function (t) { return porEstado[t[0]]; })
                 .map(function (t) { return ' · ' + porEstado[t[0]] + ' ' + (porEstado[t[0]] === 1 ? t[1] : t[2]); }).join('') + '</span>' + selectorTamano() + '</div>';
@@ -326,6 +404,7 @@ export function iniciar(api, CFG) {
                         (usuarios && r['REGISTRADO POR'] ? '<div>👤 ' + esc(r['REGISTRADO POR']) + '</div>' : '') + '</div></td>' +
                     '<td data-label="Ítems en NO">' + (enNo.length ? enNo.map(function (i) { return '<span class="chip">' + esc(i) + '</span>'; }).join('') : '<span class="sub">Ninguno</span>') + '</td>' +
                     '<td data-label="Estado">' + badge(r.ESTADO) +
+                        (r.LOCAL ? '<div class="sub tag-local">' + esc(MARCA) + '</div>' : '') +
                         (d != null ? '<div class="sub">' + d + ' día' + (d === 1 ? '' : 's') + ' desde la visita</div>' : '') + tagPlazo(r) +
                         (r.ESTADO === 'SUBSANADO' && r['FECHA SUBSANACIÓN'] ? '<div class="sub">' + esc(r['FECHA SUBSANACIÓN']) + '</div>' : '') + '</td>' +
                     '<td data-label="Observaciones">' + esc(r['OBSERVACIONES NOVEDADES'] || '') +
@@ -343,6 +422,7 @@ export function iniciar(api, CFG) {
         var enNo = itemsEnNo(r), d = r.ESTADO === 'PENDIENTE' ? dias(r['FECHA DE LA VISITA']) : null;
         return '<details class="visita' + (paraDescuento(r) ? ' descuento' : '') + '"' + (abiertos[r.ID] ? ' open' : '') + ' data-id="' + esc(r.ID) + '"><summary>' +
             '<span class="mr">' + (r.LOTE ? 'Lote ' + esc(r.LOTE) + '<span class="cod">' + esc(r.MICRORRUTA || '') + '</span>' : esc(r.MICRORRUTA || '—')) + '</span>' + badge(r.ESTADO) +
+            (r.LOCAL ? '<span class="linea tag-local">' + esc(MARCA) + '</span>' : '') +
             '<span class="linea">' + (esOp(r) ? '<span class="tag-op">🦺 Operación</span> ' : '') + esc(r['FECHA DE LA VISITA'] || '—') +
                 (enNo.length ? ' · <span class="alerta">' + enNo.length + ' en NO</span>' : '') +
                 (d != null ? ' · <span class="alerta">' + d + ' d</span>' : '') + ' ' + tagPlazo(r) + '</span>' +
@@ -389,17 +469,38 @@ export function iniciar(api, CFG) {
         var r = registros.find(function (x) { return x.ID === id; });
         if (!r) return Promise.resolve(false);
         var nombre = r.LOTE ? 'del lote ' + r.LOTE : 'de ' + (r.MICRORRUTA || id);
-        return confirmar('¿Eliminar la visita?', 'Visita ' + (esOp(r) ? 'durante la operación ' : '') + nombre + ' del ' + (r['FECHA DE LA VISITA'] || '—') + ' (' + id + ').\nSe borrará de la base de datos.', '🗑 Eliminar')
+        var donde = esLocal(id) ? 'Aún está solo en este equipo: se quita de aquí y no se sube.' : 'Se borrará de la base de datos.';
+        return confirmar('¿Eliminar la visita?', 'Visita ' + (esOp(r) ? 'durante la operación ' : '') + nombre + ' del ' + (r['FECHA DE LA VISITA'] || '—') + ' (' + (esLocal(id) ? 'en este equipo' : id) + ').\n' + donde, '🗑 Eliminar')
             .then(function (si) { return si ? borrar(id) : false; });
     }
+    function quitarDeLaLista(id) {
+        registros = registros.filter(function (x) { return x.ID !== id; });
+        guardarCache();
+        delete abiertos[id];
+        pintar();
+    }
+    function dejarBajaEnCola(id) {
+        colaVisitas = encolar(colaVisitas, { accion: 'eliminar', id: id, t: Date.now() });
+        persistirCola();
+        quitarDeLaLista(id);
+    }
     function borrar(id) {
+        if (esLocal(id)) {
+            try { dejarBajaEnCola(id); } catch (e) { toast('No se eliminó: el almacenamiento del equipo está lleno.'); return Promise.resolve(false); }
+            toast('Eliminada de este equipo');
+            return Promise.resolve(true);
+        }
         toast('Eliminando ' + id + '…');
         return enviar('eliminar', { id: id }).then(function () {
-            registros = registros.filter(function (x) { return x.ID !== id; });
-            guardarCache();
-            delete abiertos[id];
-            pintar();
+            colaVisitas = confirmarCola(colaVisitas, id, null);
+            try { persistirCola(); } catch (e) { /* la fila ya no está; se limpia al leer */ }
+            quitarDeLaLista(id);
             toast('Eliminado ' + id);
+            return true;
+        }).catch(function (err) {
+            if (!esErrorDeRed(err)) throw err;
+            try { dejarBajaEnCola(id); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
+            toast(MARCA);
             return true;
         });
     }
@@ -773,9 +874,19 @@ export function iniciar(api, CFG) {
         var cambio = { 'FECHA SUBSANACIÓN': fecha || aTexto(hoy()) };
         itemsSubsanables(r).forEach(function (it) { cambio[it] = 'SI'; });   // la afectación a árboles se queda en NO
         return enviar('actualizar', { id: r.ID, registro: cambio }).then(function (d) {
-            var nuevo = canonico(d.registro), i = registros.findIndex(function (x) { return x.ID === nuevo.ID; });
-            if (i !== -1) registros[i] = nuevo;
+            var nuevo = canonico(d.registro);
+            colaVisitas = confirmarCola(colaVisitas, r.ID, nuevo);
+            try { persistirCola(); } catch (e) { /* sigue en memoria */ }
+            registros = registros.filter(function (x) { return x.ID !== r.ID && x.ID !== nuevo.ID; });
+            registros.unshift(nuevo);
             return nuevo;
+        }).catch(function (err) {
+            if (!esErrorDeRed(err)) throw err;
+            var completo = Object.assign({}, r, cambio);
+            colaVisitas = encolar(colaVisitas, { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO, t: Date.now() });
+            try { persistirCola(); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
+            ponerColaEnLista();
+            return registros.find(function (x) { return x.ID === r.ID; }) || completo;
         });
     }
     function nombreVisita(r) { return r.LOTE ? 'Lote ' + r.LOTE : r.MICRORRUTA || r.ID; }
@@ -786,7 +897,7 @@ export function iniciar(api, CFG) {
             .then(function (si) {
                 if (!si) return;
                 if (boton) boton.disabled = true;
-                return subsanarYa(r).then(function (nuevo) { guardarCache(); pintar(); toast(nombreVisita(nuevo) + ' · ' + nuevo.ESTADO); })
+                return subsanarYa(r).then(function (nuevo) { guardarCache(); pintar(); toast(nombreVisita(nuevo) + ' · ' + nuevo.ESTADO + (nuevo.LOCAL ? '. ' + MARCA : '')); })
                     .catch(function (err) { toast('No se subsanó: ' + err.message); if (boton) boton.disabled = false; });
             });
     }
@@ -864,43 +975,61 @@ export function iniciar(api, CFG) {
         var d = distLotes(gps, id);
         return d > LEJOS_M ? { d: d, nombre: /^\d+$/.test(id) ? 'lote ' + id : id } : null;
     }
+    function cerrarTrasGuardar(nuevo, era, veniaDeRuta, aviso) {
+        var alMapa = volverMapa;
+        volverMapa = '';
+        guardandoVolver = !!alMapa;
+        dlg.close();
+        guardandoVolver = false;
+        llenarSelect('f-zona', 'ZONA', 'Zona: todas');
+        llenarSelect('f-cuadrilla', 'CUADRILLA', 'Cuadrilla: todas');
+        llenarDias();
+        llenarUsuarios();
+        pintar();
+        toast(aviso);
+        if (veniaDeRuta && !era) {
+            fijar(veniaDeRuta.id);
+            var sig = $('ruta').querySelectorAll('.ruta-card')[veniaDeRuta.ri];
+            sig = sig && (sig.querySelector('.parada.siguiente') || sig);
+            if (sig) setTimeout(function () { sig.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
+        }
+        var conWa = !era && !nuevo.LOCAL && itemsEnNo(nuevo).length;
+        if (conWa) mostrarWhatsapp(nuevo);
+        if (alMapa) {
+            toast(aviso + (conWa ? '. Al cerrar el mensaje vuelve al mapa.' : '. Volviendo al mapa…'));
+            if (conWa) $('dlg-wa').addEventListener('close', function () { irAlMapa(alMapa); }, { once: true });
+            else irAlMapa(alMapa);
+        }
+    }
     function guardarVisita(r) {
         ocupado(true);
-        var era = editando, veniaDeRuta = desdeRuta;
-        var peticion = era ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
+        var era = editando, veniaDeRuta = desdeRuta, local = era && esLocal(era.ID);
+        var peticion = era && !local ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
         peticion.then(function (d) {
             var nuevo = canonico(d.registro);
-            var i = registros.findIndex(function (x) { return x.ID === nuevo.ID; });
-            if (i === -1) registros.unshift(nuevo); else registros[i] = nuevo;
+            colaVisitas = confirmarCola(colaVisitas, era ? era.ID : nuevo.ID, nuevo);
+            try { persistirCola(); } catch (e) { /* la visita ya está en la base */ }
+            registros = registros.filter(function (x) { return x.ID !== nuevo.ID && (!era || x.ID !== era.ID); });
+            registros.unshift(nuevo);
             ordenarRegistros();
             guardarCache();
-            var alMapa = volverMapa;
-            volverMapa = '';
-            guardandoVolver = !!alMapa;
-            dlg.close();
-            guardandoVolver = false;
-            llenarSelect('f-zona', 'ZONA', 'Zona: todas');
-            llenarSelect('f-cuadrilla', 'CUADRILLA', 'Cuadrilla: todas');
-            llenarDias();
-            llenarUsuarios();
-            pintar();
-            toast((era ? 'Actualizado ' : 'Guardado ') + nuevo.ID + ' · ' + nuevo.ESTADO);
-            if (veniaDeRuta && !era) {
-                fijar(veniaDeRuta.id);
-                var sig = $('ruta').querySelectorAll('.ruta-card')[veniaDeRuta.ri];
-                sig = sig && (sig.querySelector('.parada.siguiente') || sig);
-                if (sig) setTimeout(function () { sig.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300);
+            cerrarTrasGuardar(nuevo, era, veniaDeRuta, (era && !local ? 'Actualizado ' : 'Guardado ') + nuevo.ID + ' · ' + nuevo.ESTADO);
+        }).catch(function (err) {
+            if (!esErrorDeRed(err)) { toast('No se guardó: ' + err.message); return; }
+            var t = Date.now(), id = era ? era.ID : idLocal(t);
+            var reg = Object.assign({}, r, { ID: id, TIPO: tipoForm === OP ? OP : EJ });
+            try {
+                colaVisitas = encolar(colaVisitas, { accion: !era || local ? 'crear' : 'actualizar', id: id, registro: reg, tipo: tipoForm, t: t });
+                persistirCola();
+            } catch (e) {
+                toast('No se guardó: el almacenamiento del equipo está lleno. Libere espacio y vuelva a intentar.');
+                return;
             }
-            var conWa = !era && itemsEnNo(nuevo).length;
-            if (conWa) mostrarWhatsapp(nuevo);
-            // Venía del mapa: regresa al lote (con novedades, después de cerrar el mensaje de WhatsApp)
-            if (alMapa) {
-                toast((era ? 'Actualizado ' : 'Guardado ') + nuevo.ID + ' · ' + nuevo.ESTADO + (conWa ? '. Al cerrar el mensaje vuelve al mapa.' : '. Volviendo al mapa…'));
-                if (conWa) $('dlg-wa').addEventListener('close', function () { irAlMapa(alMapa); }, { once: true });
-                else irAlMapa(alMapa);
-            }
-        }).catch(function (err) { toast('No se guardó: ' + err.message); })
-          .then(function () { ocupado(false); });
+            ponerColaEnLista();
+            guardarCache();
+            var nuevo = registros.find(function (x) { return x.ID === id; }) || reg;
+            cerrarTrasGuardar(nuevo, era, veniaDeRuta, MARCA);
+        }).then(function () { ocupado(false); });
     }
 
     $('btn-eliminar').onclick = function () {
@@ -2653,7 +2782,8 @@ export function iniciar(api, CFG) {
     $('btn-limpiar-filtros').onclick = function () { FILTROS.forEach(function (id) { $(id).value = ''; }); pintar(); };
     $('btn-nuevo').onclick = function () { abrir(null); };
     $('btn-recargar').onclick = cargar;
-    $('f-texto').oninput = pintar;
+    // Cada letra recorría todo el historial. Se espera un instante; pegar una lista sigue pintando al momento.
+    $('f-texto').oninput = function () { clearTimeout(esperaTexto); esperaTexto = setTimeout(pintar, 150); };
     // Lista de lotes pegada (uno por renglón, como sale del Excel o de WhatsApp): el campo es de una línea y el navegador
     // pegaría los números juntos; se separan con comas
     $('f-texto').addEventListener('paste', function (ev) {

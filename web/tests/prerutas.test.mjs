@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mezclarRutas, tocaReleer, revisadosDeRuta, claveQuincena } from '../src/subsanaciones/prerutas.js';
+import { mezclarRutas, tocaReleer, revisadosDeRuta, claveQuincena, versionRutas } from '../src/subsanaciones/prerutas.js';
 
 const BASE = [
     { cuadrilla: '2', lote: '400', orden: '1' },
@@ -35,6 +35,16 @@ test('sin cuadrilla ("") también se respeta', () => {
     const base = [{ cuadrilla: '', lote: '77' }, { cuadrilla: '2', lote: '400' }];
     const cambios = { '': { t: 2000, filas: [{ cuadrilla: '', lote: '78' }] } };
     assert.deepEqual(mezclarRutas(base, cambios, 1000), [{ cuadrilla: '2', lote: '400' }, { cuadrilla: '', lote: '78' }]);
+});
+
+test('la pre-ruta se vuelve a bajar solo si no hay copia confirmada de esta cuenta', () => {
+    const marca = { version: '2026-12-23T15:00:00+00:00', usuario: 'u1' };
+    assert.equal(versionRutas(marca, 'u1', true), marca.version);
+    assert.equal(versionRutas({ version: null, usuario: 'u1' }, 'u1', true), null);
+    assert.equal(versionRutas(marca, 'u2', true), undefined);
+    assert.equal(versionRutas(marca, 'u1', false), undefined);
+    assert.equal(versionRutas(null, 'u1', true), undefined);
+    assert.equal(versionRutas({ usuario: 'u1' }, 'u1', true), undefined);
 });
 
 test('al volver a la página se relee solo si pasó un rato, no se está leyendo y no hay ventana abierta', () => {

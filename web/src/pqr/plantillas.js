@@ -57,6 +57,12 @@ function esDireccion(linea) {
     var d = leer && leer(linea);
     return !!(d && !d.incompleta);
 }
+// Un punto escrito (6.280011, -75.592423, grados o enlace de Google Maps) sí ubica el sitio
+function esCoordenada(linea) {
+    var leer = globalThis.leerCoordenadas;
+    var c = leer && leer(linea);
+    return !!(c && isFinite(c.lat) && Math.abs(c.lat) <= 90 && Math.abs(c.lng) <= 180);
+}
 
 // Texto de la queja -> { id, fecha (aaaa-mm-dd), nombre, telefono, direccion, barrio, queja }; lo que no se encuentre queda ''
 export function leerPqr(texto) {
@@ -147,8 +153,9 @@ export function armarRespuestas(d) {
         enDir: dir ? 'en la dirección de su solicitud (' + dir + ')' : 'en la dirección de su solicitud',
         laDir: dir ? 'la dirección ' + dir : 'la dirección',
         corte: fechaLarga(d.fechaCorte) || '[fecha del corte]', hayCorte: !!d.fechaCorte,
-        // Para "No se ubicó el sitio": la dirección no la reconoce el lector de direcciones, o la queja no trae teléfono
-        dirErrada: !!globalThis.leerDireccion && !esDireccion(d.direccion || ''), sinTelefono: !String(d.telefono || '').replace(/\D/g, ''),
+        // Para "No se ubicó el sitio": la dirección no la reconoce el lector, o la queja no trae teléfono.
+        // Unas coordenadas sí ubican el punto: no se dice que la nomenclatura está mal.
+        dirErrada: !!globalThis.leerDireccion && !esDireccion(d.direccion || '') && !esCoordenada(d.direccion || ''), sinTelefono: !String(d.telefono || '').replace(/\D/g, ''),
         visita: visita, proxima: proxima,
         // "al supervisor de la cuadrilla 11" y "el mismo día 19 de octubre de 2026" (como en las respuestas que ya se han enviado)
         supervisor: d.cuadrilla ? 'al supervisor de la cuadrilla ' + String(d.cuadrilla).replace(/^cuadrilla\s*/i, '') : 'al contratista',

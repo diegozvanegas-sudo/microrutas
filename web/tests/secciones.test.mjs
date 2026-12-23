@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SECCIONES, GRUPOS, puede, entra, claveDeEnlace, clavePagina, primeraPermitida, seccion } from '../src/secciones.js';
+import { htmlServicios } from '../src/encabezado_menu.js';
 
 const raiz = new URL('../', import.meta.url);
 const interventor = { admin: false, contrato: false, ocultas: [] };
@@ -19,17 +20,33 @@ test('secciones: claves únicas, con grupo conocido y con el formato que acepta 
     });
 });
 
-test('secciones: cada enlace de los menús de todas las páginas tiene su sección', () => {
+test('secciones: el menú sale de un solo lugar y cada página lo deja vacío', () => {
+    const menu = htmlServicios({ archivo: 'subsanaciones.html', doc: '' });
+    const hrefs = [...menu.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(hrefs, [
+        'subsanaciones.html', 'mapa_rapido.html', 'pqr.html', 'radicar.html', 'subsanaciones.html#auditar',
+        'cruce.html', 'optimizar.html', 'descuentos.html', 'contrato.html?doc=GUIA-CAMPO', 'requerimiento.html', 'espartillos.html',
+        'pendientes.html', 'informe.html', 'contrato.html', 'cronogramas.html', 'programados.html', 'preguntar.html', 'instrumento.html',
+        'horas.html', 'horarios.html', 'revision.html', 'despacho.html'
+    ]);
+    hrefs.forEach((h) => assert.ok(claveDeEnlace(h), h));
+    assert.equal(menu.includes('analisis.html'), false);
+    assert.ok(menu.includes('id="nav-guia" hidden'));
+    assert.ok(menu.includes('id="nav-req" hidden'));
+    assert.ok(menu.includes('id="nav-contrato" hidden'));
+    assert.equal((menu.match(/aria-current="page"/g) || []).length, 1);
+    assert.ok(menu.includes('href="subsanaciones.html" aria-current="page"'));
+    const guia = htmlServicios({ archivo: 'contrato.html', doc: 'GUIA-CAMPO' });
+    assert.ok(guia.includes('href="contrato.html?doc=GUIA-CAMPO" id="nav-guia" hidden aria-current="page"'));
+    assert.equal(guia.includes('href="contrato.html" id="nav-contrato" hidden aria-current'), false);
     const paginas = fs.readdirSync(raiz).filter((f) => f.endsWith('.html'));
-    let enlaces = 0;
+    let conNav = 0;
     paginas.forEach((f) => {
         const html = fs.readFileSync(new URL(f, raiz), 'utf8');
         const nav = (html.match(/<nav class="nav-app"[\s\S]*?<\/nav>/) || [''])[0];
-        for (const m of nav.matchAll(/href="([^"]+)"/g)) {
-            enlaces++;
-            assert.ok(claveDeEnlace(m[1]), f + ': ' + m[1]);
-        }
-        // Las herramientas del menú Más de Subsanaciones (btn-<clave>)
+        if (!nav) return;
+        conNav++;
+        assert.equal([...nav.matchAll(/href="/g)].length, 0, f);
         if (f === 'subsanaciones.html') {
             for (const k of ['hallazgos', 'buenas', 'prog', 'ubicar', 'tabla', 'fotos', 'zip', 'fotolote', 'nota', 'ocr']) {
                 assert.ok(html.includes('id="btn-' + k + '"'), 'btn-' + k);
@@ -37,7 +54,7 @@ test('secciones: cada enlace de los menús de todas las páginas tiene su secci�
             }
         }
     });
-    assert.ok(enlaces > 100, 'se revisaron ' + enlaces + ' enlaces');
+    assert.equal(conNav, 27);
 });
 
 test('secciones: cada enlace se reconoce con su sección', () => {

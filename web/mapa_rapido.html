@@ -52,7 +52,9 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
 <script src="js/mapa_modos.js"></script>
 <!-- Datos de la ficha del lote (pendientes, reportes, descuentos, auditoría, requerimientos, PQR y propuesta): src/mapa -->
 <script type="module" src="/src/mapa/main.js"></script>
-<script>
+<script type="module">
+import { estadoDeVisita, inicioQuincena, fechaProgramada } from '/src/mapa/ruta_estado.js';
+import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/mapa/buscar_codigo.js';
 (function () {
     var IDX = window.indiceRapido || { cuadrillas: {}, lotes: {}, mrs: {}, capas: {} };
     var $ = function (id) { return document.getElementById(id); };
@@ -560,8 +562,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
         cerrado: { color: '#334155', weight: 3, fillColor: '#94a3b8', fillOpacity: .7, dashArray: '6 4' }
     };
     var TEXTO_RUTA = { pendiente: 'Falta revisar', vencido: '⚠ Pasó el plazo · falta revisar', hecho: '✓ Ya revisado', subsanar: '⚠ Revisado · falta subsanar', cerrado: '🔒 Lote cerrado', curso: '▶ Cuadrilla trabajando aquí ahora' };
-    // Estado de la visita (hoja) -> color del lote en la pre-ruta
-    function estadoDeVisita(e) { return e === 'PENDIENTE' ? 'subsanar' : e === 'CERRADO' ? 'cerrado' : 'hecho'; }
+    // Estado de la visita (hoja) -> color del lote en la pre-ruta (src/mapa/ruta_estado.js)
     function estiloBase(c) {
         if (c.rutaEstado) return ESTILO_RUTA[c.rutaEstado];
         if (!c.lote) return ESTILOS_CAPA[c.capa] || {};   // espartillo de la pre-ruta (no es lote)
@@ -572,7 +573,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // ---------- Visitados en la quincena: relleno blanco con el borde de la cuadrilla ----------
     // Quincena del calendario: del 1 al 15 y del 16 al último día del mes. Al empezar la siguiente, el lote vuelve a su color
     // (se cuentan las visitas al lote ejecutado; las de operación no)
-    function inicioQuincena(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() <= 15 ? 1 : 16); }
     function visitaQuincena(c) {
         var f = ultimaVisita(idCapa(c)) || (c.lote.m && ultimaVisita(String(c.lote.m).toUpperCase()));
         return f && f >= inicioQuincena(new Date()) ? f : null;
@@ -600,14 +600,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     function programacionGuardada() {
         if (progMapa === undefined) try { progMapa = JSON.parse(localStorage.getItem('programacion_cache')) || null; } catch (e) { progMapa = null; }
         return progMapa && progMapa.prog && progMapa.prog.mes ? progMapa : null;
-    }
-    function isoUtc(d) { return d.toISOString().slice(0, 10); }
-    function fechaProgramada(mes, semana, dia) {
-        if (semana == null || dia == null) return '';
-        var d = new Date(mes + '-01T00:00:00Z');
-        while (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
-        d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7 + (semana - 1) * 7 + (dia - 1));
-        return isoUtc(d);
     }
     var DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
     function diaCorto(iso) { var d = new Date(iso + 'T00:00:00Z'); return DIAS_CORTOS[d.getUTCDay()] + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7); }
@@ -1056,7 +1048,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // ---------- Microrrutas de barrido: buscar por código y ver inicio y fin ----------
     // "Z7R191B_DOM", "Z7R191B", "R191B" o "R191" (trae la A y la B). Un lote es solo número: no se confunde.
     var CAPA_BARRIDO = 'barrido_dom', marcasBarrido = L.layerGroup().addTo(map), barridoSel = [];
-    function codigoBarrido(v) { var m = /^(?:Z\d+)?R(\d{3})([A-Z]?)(?:_[A-Z]+)?$/.exec(String(v).trim().toUpperCase().replace(/\s+/g, '')); return m && { n: m[1], l: m[2] }; }
     function buscarBarrido(cods, texto) {
         if (capasActivas.indexOf(CAPA_BARRIDO) === -1) { capasActivas.push(CAPA_BARRIDO); guardar('rapido_capas', capasActivas); pintarChips(); }
         $('estado').textContent = 'Cargando microrrutas de barrido…';
@@ -1075,7 +1066,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     }
     // Código completo de LV, RyT o barrido nocturno (Z2R91LJ, Z7R215_DOM, Z7R417NOC): se busca en las capas de rutas
     // encendidas, o en todas si no hay ninguna, y se enciende la que lo tenga. Si no está, sigue como código de barrido.
-    function codigoRuta(v) { v = String(v).trim().toUpperCase(); return /^Z\d+R\d+[A-Z]*(?:_DOM)?$/.test(v) && v; }
     // Si no está en las encendidas, se busca en todas (todas = true)
     function buscarRutas(cods, siNo, todas) {
         var ks = ['rutas_lv', 'rutas_ryt', 'barrido_manana', 'barrido_tarde', 'barrido_noche'].filter(function (k) { return IDX.capas && IDX.capas[k]; });
@@ -1117,7 +1107,6 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
     // Búsqueda libre en LV, RyT y barrido: parte del código, plano, zona, jornada o días ("Z1R01", "07_092", "zona 3 lunes").
     // Todas las palabras deben estar. Una sola ruta se abre de una vez; varias salen en una lista para elegir.
     var rutasHalladas = [];
-    function sinTildes(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); }
     function verRutaHallada(c) {
         if (capasActivas.indexOf(c.capa) === -1) { capasActivas.push(c.capa); guardar('rapido_capas', capasActivas); }
         mostrarCapa(c.capa, true);
@@ -1135,8 +1124,8 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
                 var halladas = [];
                 ks.forEach(function (k2) {
                     (capasExtra[k2] ? capasExtra[k2].rutas : []).forEach(function (c) {
-                        var d = c.datos, todo = sinTildes([d.n, d.a, d.z, d.q, d.t, textoJornada(d.j), CAPAS_RUTA[k2]].join(' '));
-                        if ((!zona || zonaRuta(d) === zona[1]) && palabras.every(function (w) { return todo.indexOf(w) !== -1; })) halladas.push(c);
+                        var d = c.datos;
+                        if ((!zona || zonaRuta(d) === zona[1]) && todasLasPalabras([d.n, d.a, d.z, d.q, d.t, textoJornada(d.j), CAPAS_RUTA[k2]].join(' '), palabras)) halladas.push(c);
                     });
                 });
                 var nivel = function (c) { var n = sinTildes(c.datos.n); return n === q ? 0 : n.indexOf(q) === 0 ? 1 : 2; };
@@ -3667,10 +3656,13 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
             }, function () { return null; });
     }
     // En 🌿 Césped los tramos no se ven: no se piden al abrir (sí se suben los dibujos pendientes); se piden al pasar a 🧹 o 🔀
-    window.addEventListener('tramos-lista', function () {
+    function alistarTramos() {
         pintarTramos(); pintarChips();
         if (!trSync && !new URLSearchParams(location.search).get('tramo') && (modoMapa !== 'cesped' || Object.keys(trPend).length)) sincronizarTramos();
-    });
+    }
+    window.addEventListener('tramos-lista', alistarTramos);
+    // El módulo de la página corre después de main.js: el aviso ya pudo salir. Si el objeto está, se alista igual.
+    if (window.TramosRevisar) alistarTramos();
     function alternarTramos(si) {
         trOn = si == null ? !trOn : si;
         guardar('rapido_tramos', trOn);

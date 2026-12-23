@@ -37,6 +37,7 @@ test('guardado: con la base, queda en la base y en el equipo', async () => {
     assert.equal(r.aviso, '');
     assert.equal(b.o.filas.length, 1);
     assert.deepEqual(b.o.filas[0].cuadrilla, '4');
+    assert.match(b.o.filas[0].actualizado, /^\d{4}-\d{2}-\d{2}T/);   // sin esto el mapa no ve el reporte corregido hasta el día siguiente
     assert.equal((await crearGuardado(b, almacen()).leer()).reportes[0].items.length, 3);   // otro equipo lo ve
 });
 

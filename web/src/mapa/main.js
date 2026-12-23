@@ -1,9 +1,10 @@
 // Datos de la ficha del lote para mapa_rapido.html (su código está en la misma página). Junta lo que cada sección deja en
 // el equipo y, si hay sesión, lo más nuevo de la base; lo deja en window.FichaLote para que la ficha lo pinte, y avisa
 // con el evento «ficha-datos» cuando llega lo de la base (la ficha abierta se vuelve a pintar).
-//   Copias del equipo: subsanaciones_cache (visitas), cruce_reportes, descuentos_lista, req_historial, pqr_cache,
-//   oz_propuesta_lotes (🛣️ Programación por cercanía) y mapa_auditorias (la última lectura de la base, para sin señal)
-//   Base (con sesión): reportes_ejecucion, descuentos y auditorias_zv
+//   Copias del equipo: subsanaciones_cache (visitas), mapa_reportes (o, si aún no hay, cruce_reportes), mapa_descuentos
+//   (o, si aún no hay, descuentos_lista), req_historial, pqr_cache, oz_propuesta_lotes (🛣️ Programación por cercanía)
+//   y mapa_auditorias (sin señal)
+//   Base (con sesión): reportes_ejecucion (75 días, solo lo nuevo; todo una vez al día), descuentos (igual) y auditorias_zv
 import { supabase, configurado } from '../supabase.js';
 import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
@@ -17,6 +18,7 @@ import { crearRapido } from './rapido.js';
 import * as filtroTramos from './tramos_filtro.js';
 import { crearDefecto } from './defecto.js';
 import { pideCompleto, marcaDe, mezclar as mezclarAud, TOPE as TOPE_AUD } from './base_local.js';
+import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import './rapido.css';
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -30,8 +32,8 @@ function fuentes() {
     leer('subsanaciones_rutas', []).forEach(function (r) { (r.paradas || []).forEach(function (p) { rutas.push({ id: p.id, fecha: p.fecha, cuad: r.cuad }); }); });
     return {
         visitas: c.registros || [], items: c.items || [], itemsOp: c.itemsOperacion || [], rutas: rutas,
-        reportes: base.reportes || leer('cruce_reportes', []),
-        descuentos: base.descuentos || leer('descuentos_lista', []),
+        reportes: base.reportes || reportesEnEquipo(),
+        descuentos: base.descuentos || descuentosEnEquipo(),
         auditorias: base.auditorias || leer('mapa_auditorias', []),
         requerimientos: leer('req_historial', []),
         pqrs: leer('pqr_cache', []),
@@ -167,9 +169,72 @@ window.dispatchEvent(new Event('tramos-lista'));
 // Lo más nuevo de la base (solo si ya hay sesión en este equipo; el mapa no pide entrar). Es para la ficha del lote:
 // se pide cuando el mapa ya se ve (no le quita señal al fondo ni a los lotes al abrir) y no en 🧹 Aseo, que no muestra
 // lotes; si se pasa a 🌿 Césped o 🔀 Todo (evento «mapa-modo» de la página), se pide entonces. Mientras, la ficha usa la copia.
-// Las auditorías bajan solo lo que cambió (src/mapa/base_local.js); reportes y descuentos completos, como siempre
-// (su «actualizado» no cambia al corregirlos, así que no se puede pedir solo lo nuevo).
+// Las auditorías bajan solo lo que cambió (src/mapa/base_local.js). Los descuentos y los reportes también (src/delta.js).
+// Al guardar un descuento o un reporte se escribe actualizado. La copia del mapa es mapa_descuentos y mapa_reportes
+// (75 días, sin el texto): descuentos_lista y cruce_reportes son de las otras páginas y no se pisan. Una vez al día se
+// baja todo, por los borrados. Los reportes los ve todo el equipo, así que su marca no es de una cuenta.
 var COLS_AUD = 'id, quincena, microrruta, lote, novedad, ac, decision, novedad_final, actualizado';
+var COLS_DESC = 'id, tipo, fecha, estado, filas, actualizado';
+var USUARIO_EQUIPO = 'todos';
+function reportesEnEquipo() {
+    var propios = leer('mapa_reportes', null);
+    return Array.isArray(propios) ? propios : leer('cruce_reportes', []);
+}
+function filaReporte(f) {
+    var fecha = String(f.fecha || '').slice(0, 10);
+    var cuad = String(f.cuadrilla != null ? f.cuadrilla : (f.cuad != null ? f.cuad : ''));
+    return { id: fecha + '|' + cuad, fecha: fecha, cuad: cuad, items: f.items || [], actualizado: f.actualizado || '' };
+}
+function reportesDeLaBase() {
+    var marca = leer('mapa_reportes_marca', null), dia = hoy();
+    var copia = leer('mapa_reportes', null);
+    var corte = new Date(Date.now() - 75 * 864e5).toISOString().slice(0, 10);
+    var lista = (Array.isArray(copia) ? copia.map(filaReporte) : []).filter(function (f) { return f.fecha >= corte; });
+    var p = planDelta(marca, USUARIO_EQUIPO, dia, lista);
+    return porPartes(function (a, b) {
+        var q = supabase.from('reportes_ejecucion').select('fecha, cuadrilla, items, actualizado').gte('fecha', corte).order('actualizado').order('fecha').order('cuadrilla').range(a, b);
+        if (!p.completo) q = q.gte('actualizado', p.desde);
+        return q.then(function (r) {
+            if (r.error) throw r.error;
+            return r.data;
+        });
+    }).then(function (filas) {
+        var ap = aplicarDelta(lista, (filas || []).map(filaReporte), p.completo, marca, USUARIO_EQUIPO, dia, 'id');
+        var guardada = true;
+        try { localStorage.setItem('mapa_reportes', JSON.stringify(ap.filas)); } catch (e) { guardada = false; }
+        try {
+            if (guardada && ap.marca) localStorage.setItem('mapa_reportes_marca', JSON.stringify(ap.marca));
+            else localStorage.removeItem('mapa_reportes_marca');
+        } catch (e) { /* sin espacio: la próxima vez se baja todo */ }
+        return { data: ap.filas };
+    }).catch(function (e) { return { error: e }; });
+}
+function descuentosEnEquipo() {
+    var propios = leer('mapa_descuentos', null);
+    return Array.isArray(propios) ? propios : leer('descuentos_lista', []);
+}
+function descuentosDeLaBase(uid) {
+    var marca = leer('mapa_descuentos_marca', null), dia = hoy(), copia = leer('mapa_descuentos', null);
+    var lista = Array.isArray(copia) ? copia : [];
+    var p = planDelta(marca, uid, dia, lista);
+    return porPartes(function (a, b) {
+        var q = supabase.from('descuentos').select(COLS_DESC).order('actualizado').order('id').range(a, b);
+        if (!p.completo) q = q.gte('actualizado', p.desde);
+        return q.then(function (r) {
+            if (r.error) throw r.error;
+            return r.data;
+        });
+    }).then(function (filas) {
+        var ap = aplicarDelta(lista, filas, p.completo, marca, uid, dia, 'id');
+        var guardada = true;
+        try { localStorage.setItem('mapa_descuentos', JSON.stringify(ap.filas)); } catch (e) { guardada = false; }
+        try {
+            if (guardada && ap.marca) localStorage.setItem('mapa_descuentos_marca', JSON.stringify(ap.marca));
+            else localStorage.removeItem('mapa_descuentos_marca');
+        } catch (e) { /* sin espacio: la próxima vez se baja todo */ }
+        return { data: ap.filas };
+    }).catch(function (e) { return { error: e }; });
+}
 function auditoriasDeLaBase(uid) {
     var marca = leer('mapa_auditorias_marca', null), dia = hoy(), copia = leer('mapa_auditorias', null);
     var completo = pideCompleto(marca, uid, dia) || !Array.isArray(copia);
@@ -196,14 +261,13 @@ async function deLaBase() {
     try {
         var s = await supabase.auth.getSession();
         if (!s.data || !s.data.session) return;
-        var desde = new Date(Date.now() - 75 * 864e5).toISOString().slice(0, 10);
         var r = await Promise.all([
-            supabase.from('reportes_ejecucion').select('fecha, cuadrilla, items').gte('fecha', desde),
-            supabase.from('descuentos').select('id, tipo, fecha, estado, filas'),
+            reportesDeLaBase(),
+            descuentosDeLaBase(s.data.session.user.id),
             auditoriasDeLaBase(s.data.session.user.id)
         ]);
         var cambio = false;
-        if (!r[0].error) { base.reportes = r[0].data.map(function (x) { return { fecha: x.fecha, cuad: String(x.cuadrilla), items: x.items || [] }; }); cambio = true; }
+        if (!r[0].error) { base.reportes = r[0].data; cambio = true; }
         if (!r[1].error) { base.descuentos = r[1].data; cambio = true; }
         if (!r[2].error) { base.auditorias = r[2].data; cambio = true; }
         if (cambio) window.dispatchEvent(new Event('ficha-datos'));

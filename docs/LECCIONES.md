@@ -1,5 +1,11 @@
 # Lecciones
 
+- 2026-12-23 · Una hora en cada parada de la pre-ruta no avisa un borrado: `guardar_ruta` borra la cuadrilla y la vuelve a crear, y la fila quitada ya no está. La hora que comparan el celular y el PC es `rutas_version`, una por usuario · no mezclar por id las paradas que llegaron.
+- 2026-12-23 · `api.leer({ desde })` armaba la marca de visitas pero el resultado no recibía el `desde`, así que se bajaban todas · la función que se exporta tiene que pasar las opciones a la lectura.
+- 2026-12-23 · Los reportes de la ficha van en `mapa_reportes` (75 días, sin el texto). Escribirlos en `cruce_reportes` pisa el historial del Cruce, que necesita el texto y ver el borrado al leer. El `actualizado` del reporte solo cambia si al guardar se escribe; si no, una corrección del mismo día no baja · no mezclar las dos copias ni leer el Cruce por partes.
+- 2026-12-23 · La marca para bajar solo lo nuevo es el `actualizado` de la base; en visitas la pantalla guarda «ÚLTIMA MODIFICACIÓN» ya escrita y esa no sirve de cursor. Los descuentos de la ficha van en `mapa_descuentos`: escribirlos en `descuentos_lista` borra el documento completo de la otra página · no usar la fecha visible ni mezclar las dos copias.
+- 2026-12-23 · En PQR, pegar `6.280011, -75.592423` decía que no se reconoce la dirección: el lector de vías no acepta coordenadas a propósito · ubicar el punto con `leerCoordenadas` (el mismo del mapa) y no marcar la nomenclatura como errada.
+
 - 2026-12-22 · El informe de Emvarias abre en RESUMEN o NOVEDADES; las microrrutas están en la hoja CLUS. NOVEDAD y AC se llenan en una copia, no en el archivo original · no leer solo la hoja activa.
 - 2026-12-22 · El adelanto de programación solo corre con la casilla, que no se guarda. Sin ella el Excel sale igual que antes · no dejar esa casilla prendida en las opciones recordadas.
 - 2026-12-22 · En 30 fotos copiadas, lote 12 (lado 1280) cambió 5 estados y una altura; lado 1024 con lote 10 vació 9 estados y 3 alturas. Fecha y coordenadas siguieron. Producción se queda en 10 × 10 y 1280. La línea `USO` separa la entrada nueva de la caché (escritura + relectura) · no subir el lote ni achicar la foto con una muestra de una sola hora, y no estimar el plan solo con «entrada».
