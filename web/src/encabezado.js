@@ -5,8 +5,11 @@ import { htmlServicios } from './encabezado_menu.js';
 // La lista de un desplegable de servicio va en posición fija, debajo de su botón (la fila de pestañas la recortaría)
 function ubicar(menu) {
     var b = menu.querySelector('summary').getBoundingClientRect(), lista = menu.querySelector('.nav-menu-lista');
-    lista.style.top = b.bottom + 4 + 'px';
-    lista.style.left = Math.max(8, Math.min(b.left, window.innerWidth - lista.offsetWidth - 8)) + 'px';
+    var alto = lista.offsetHeight, ancho = lista.offsetWidth;
+    var abajo = b.bottom + 4, arriba = b.top - 4 - alto;
+    var top = abajo + alto <= window.innerHeight - 8 ? abajo : (arriba >= 8 ? arriba : Math.max(8, window.innerHeight - alto - 8));
+    lista.style.top = top + 'px';
+    lista.style.left = Math.max(8, Math.min(b.left, window.innerWidth - ancho - 8)) + 'px';
 }
 
 // Herramientas de Subsanaciones en el menú Más de las demás secciones (mismo orden que en subsanaciones.html):

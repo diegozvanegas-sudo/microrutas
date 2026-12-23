@@ -14,12 +14,12 @@
 <body>
 <div id="barra">
     <div class="fila">
-        <input id="buscar" type="search" placeholder="Lote, ruta LV o RyT, dirección o coordenadas (532 · Z1R01 · CR 38 # 91 83 · 6.2751N 75.5737W)" aria-label="Buscar lote, microrruta, dirección o coordenadas"
+        <input id="buscar" type="search" placeholder="Lote, ruta LV o RyT, dirección o coordenadas (532 · Z1R01 · CR 38 # 91 83 · 6.2751N 75.5737W)" aria-label="Buscar lote, microrruta, dirección o coordenadas" title="Ejemplos: 532 · Z1R01 · CR 38 # 91 83 · 6.2751N 75.5737W"
                autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
         <button type="button" class="primario" id="btn-buscar">Buscar</button>
-        <button type="button" class="secundario" id="btn-foto" title="Ubicar el lote con una foto que tenga las coordenadas GPS" aria-label="Ubicar con foto">📷</button>
+        <button type="button" class="secundario" id="btn-foto" title="Ubicar el lote con una foto que tenga las coordenadas GPS" aria-label="Ubicar con foto">📷 <span class="etiq-movil">Ubicar foto</span></button>
         <input type="file" id="foto" accept="image/*" hidden>
-        <button type="button" class="secundario" id="btn-pin" title="Poner un pin en cualquier punto y ver cómo llegar (también: mantener presionado el mapa)" aria-label="Poner pin">📌</button>
+        <button type="button" class="secundario" id="btn-pin" title="Poner un pin en cualquier punto y ver cómo llegar (también: mantener presionado el mapa)" aria-label="Poner pin">📌 <span class="etiq-movil">Poner pin</span></button>
         <button type="button" class="secundario" id="btn-plegar" aria-controls="chips" title="Mostrar u ocultar las cuadrillas y capas">▴</button>
         <a class="boton secundario" id="btn-completo" href="index.html" title="Abrir el mapa completo con todas las capas" aria-label="Mapa completo"><span class="txt">Mapa completo</span><span class="ico" aria-hidden="true">🗺️</span></a>
     </div>
@@ -36,6 +36,7 @@
 <button type="button" class="primario" id="btn-capas" aria-controls="hoja-capas">🗂 Capas</button>
 <div id="hoja-capas" role="dialog" aria-label="Capas del mapa"><div class="asa"></div>
     <div class="hoja-cab"><b>Capas del mapa</b><span class="hoja-acc"><button type="button" class="chip quitar-todo" id="hoja-quitar" title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button><button type="button" class="primario" id="hoja-listo">Listo</button></span></div>
+    <div class="hoja-ubicar" id="hoja-ubicar"></div>
     <div id="hoja-cuerpo"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -138,7 +139,7 @@ import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/map
             map.removeLayer(capa);
             esri.addTo(map);
             fondoRespaldo = 'listo';
-            toast('La ortofoto de la Alcaldía no responde ahora (falla de su servidor). Se muestra Satélite Esri; cuando vuelva, elíjala en el botón de capas (arriba a la derecha).');
+            toast('Ortofoto no disponible. Se muestra Satélite Esri.');
         });
     });
     map.on('baselayerchange', function (e) {
@@ -1720,7 +1721,23 @@ import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/map
         else $('barra').insertBefore($('chips'), $('estado'));
     }
     ubicarChips();
-    if (movil.addEventListener) movil.addEventListener('change', ubicarChips); else movil.addListener(ubicarChips);
+    // Celular: la cámara de ubicar y el pin salen de la barra (el buscador queda ancho) y viven en la hoja de Capas
+    var phBuscar = $('buscar').getAttribute('placeholder');
+    function ubicarBuscar() {
+        var ancla = $('btn-plegar');
+        if (movil.matches) {
+            $('hoja-ubicar').appendChild($('btn-foto'));
+            $('hoja-ubicar').appendChild($('btn-pin'));
+            $('buscar').placeholder = 'Lote, ruta o dirección';
+        } else {
+            ancla.parentNode.insertBefore($('btn-pin'), ancla);
+            ancla.parentNode.insertBefore($('btn-foto'), $('btn-pin'));
+            $('buscar').placeholder = phBuscar;
+        }
+    }
+    ubicarBuscar();
+    if (movil.addEventListener) movil.addEventListener('change', function () { ubicarChips(); ubicarBuscar(); });
+    else movil.addListener(function () { ubicarChips(); ubicarBuscar(); });
     function plegarBarra(on) {
         if (on === plegada && document.body.classList.contains('barra-plegada') === on) return;
         var arriba = map.getContainer().getBoundingClientRect().top;
@@ -3102,16 +3119,30 @@ import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/map
             var div = L.DomUtil.create('div', 'leaflet-bar herramientas con-nombre');
             // Cada botón con su nombre corto debajo (en el celular no hay «dejar el cursor encima» para leer el title)
             var hn = function (ico, txt) { return '<span class="h-ico" aria-hidden="true">' + ico + '</span><span class="h-txt" aria-hidden="true">' + txt + '</span>'; };
-            div.innerHTML = '<a href="#" role="button" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua" aria-label="Tomar foto">' + hn('📸', 'Foto') + '</a>' +
+            function cerrarAcc() { div.classList.remove('abierta'); div.querySelector('.acc-abrir').setAttribute('aria-expanded', 'false'); }
+            div.innerHTML = '<a href="#" role="button" class="acc-abrir" aria-expanded="false" aria-label="Acciones del mapa" title="Foto, marca, hallazgo, subsanar, PQR y quitar">' + hn('🧰', 'Acciones') + '</a>' +
+                '<a href="#" role="button" class="acc-quitar" title="Quitar todo del mapa: cuadrillas, pre-ruta de césped, capas y microrrutas" aria-label="Quitar todo">' + hn('✕', 'Quitar') + '</a>' +
+                '<a href="#" role="button" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua" aria-label="Tomar foto">' + hn('📸', 'Foto') + '</a>' +
                 '<a href="#" role="button" data-h="ajustes" title="Ajustes de la marca de agua" aria-label="Ajustes de la marca de agua">' + hn('⚙️', 'Marca') + '</a>' +
                 '<a href="subsanaciones.html?herramienta=hallazgos" data-registrar="hallazgos" title="Posibles hallazgos: mensajes para el grupo (también reportar árbol), con la dirección de donde está" aria-label="Posibles hallazgos">' + hn('⚠️', 'Hallazgo') + '</a>' +
                 '<a href="subsanaciones.html?herramienta=buenas" data-registrar="buenas" title="Buena operación: mensajes de lo que se ve bien, con la dirección de donde está" aria-label="Buena operación">' + hn('✅', 'Bien') + '</a>' +
                 '<a href="subsanaciones.html" title="Ir a las subsanaciones y pre-rutas" aria-label="Subsanaciones">' + hn('📋', 'Subsanar') + '</a>' +
                 '<a href="pqr.html" title="PQR: leer la queja y armar la respuesta" aria-label="PQR">' + hn('📝', 'PQR') + '</a>';
             L.DomEvent.disableClickPropagation(div);
+            div.querySelector('.acc-abrir').addEventListener('click', function (ev) {
+                ev.preventDefault();
+                var on = div.classList.toggle('abierta');
+                this.setAttribute('aria-expanded', on ? 'true' : 'false');
+            });
+            div.querySelector('.acc-quitar').addEventListener('click', function (ev) {
+                ev.preventDefault();
+                quitarTodo();
+                cerrarAcc();
+            });
             div.addEventListener('click', function (ev) {
                 var r = ev.target.closest('a[data-registrar]');
                 if (r) {
+                    cerrarAcc();
                     // La ubicación se agrega al tocar (no al pintar el botón): así va la más reciente
                     var gpsOk = miPos && Date.now() - miHora < 120000;
                     r.href = 'subsanaciones.html?herramienta=' + r.dataset.registrar +
@@ -3121,8 +3152,11 @@ import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/map
                 var a = ev.target.closest('a[data-h]');
                 if (!a) return;
                 ev.preventDefault();
+                cerrarAcc();
                 camara[a.dataset.h]();
             });
+            document.addEventListener('click', function (ev) { if (!div.contains(ev.target)) cerrarAcc(); });
+            map.on('click', function (e) { if (!e.originalEvent || !div.contains(e.originalEvent.target)) cerrarAcc(); });
             return div;
         }
     });

@@ -122,6 +122,10 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .s2-panel button.s2-ok { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 .s2-panel button:disabled { opacity: .6; cursor: wait; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 2000; display: none; max-width: calc(100% - 32px); }
+@media (max-width: 760px) {
+    /* En el celular «Capas» y «Dónde estoy» viven abajo: el aviso va encima de ellos */
+    .toast { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; max-width: none; }
+}
 /* Ficha del lote: ventana en computador, panel desde abajo en el celular */
 .ficha-lote { font-size: 14px; line-height: 1.35; color: var(--ink); }
 .ficha-lote .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-right: 26px; }
@@ -378,11 +382,30 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .ficha-lote .pred-filtros button[aria-pressed="true"] { border-color: #b45309; background: #fef3c7; }
 .ficha-lote .acciones button:disabled { opacity: .6; cursor: default; }
 .herramientas a.pred-revisar { font-size: 16px; }
-/* Columna de la izquierda (📸 ⚙️ ⚠️ ✅ 📋 📝): ícono con su nombre corto debajo */
+/* Columna de la izquierda (📸 ⚙️ ⚠️ ✅ 📋 📝): ícono con su nombre corto debajo.
+   En el celular esa columna y ✕ Quitar se guardan en el botón 🧰 Acciones. */
 .leaflet-bar.herramientas.con-nombre a { width: 50px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; }
+.leaflet-bar.herramientas.con-nombre a.acc-abrir,
+.leaflet-bar.herramientas.con-nombre a.acc-quitar { display: none; }
 .herramientas.con-nombre .h-ico { font-size: 17px; line-height: 1; }
 .herramientas.con-nombre .h-txt { font-size: 9.5px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
-@media (max-width: 760px) { .leaflet-bar.herramientas.con-nombre a { width: 52px; height: 46px; } .herramientas.con-nombre .h-txt { font-size: 10px; } }
+.fila .etiq-movil { display: none; }
+#hoja-ubicar { display: none; }
+@media (max-width: 760px) {
+    .leaflet-bar.quitar-mapa { display: none; }
+    .leaflet-bar.herramientas.con-nombre a:not(.acc-abrir) { display: none; }
+    .leaflet-bar.herramientas.con-nombre a.acc-abrir { display: flex; width: 52px; height: 46px; }
+    .leaflet-bar.herramientas.con-nombre.abierta { width: min(240px, calc(100vw - 16px)); }
+    .leaflet-bar.herramientas.con-nombre.abierta a {
+        display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
+        width: 100%; height: auto; min-height: 48px; padding: 8px 14px; gap: 10px; box-sizing: border-box;
+    }
+    .herramientas.abierta .h-txt { font-size: 16px; color: var(--ink); }
+    .herramientas.abierta .h-ico { font-size: 20px; }
+    #hoja-ubicar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+    #hoja-ubicar button { min-height: 44px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    #hoja-ubicar .etiq-movil { display: inline; }
+}
 /* 🎨 Colores del mapa (arriba a la derecha): qué significa cada color de lo prendido */
 .colores-ctl .colores-btn { font-size: 17px; line-height: 30px; text-align: center; }
 .colores-panel { position: absolute; right: 0; top: calc(100% + 6px); width: 250px; max-height: 50vh; overflow-y: auto; background: #fff; border-radius: 10px;

@@ -1,5 +1,6 @@
 # Lecciones
 
+- 2026-12-23 · En el celular el aviso del mapa (abajo, al centro) tapaba «Capas» y «Dónde estoy», y el menú de secciones se partía en tres filas sueltas · el aviso va encima de esos botones y el menú es una grilla de dos columnas.
 - 2026-12-23 · Una hora en cada parada de la pre-ruta no avisa un borrado: `guardar_ruta` borra la cuadrilla y la vuelve a crear, y la fila quitada ya no está. La hora que comparan el celular y el PC es `rutas_version`, una por usuario · no mezclar por id las paradas que llegaron.
 - 2026-12-23 · `api.leer({ desde })` armaba la marca de visitas pero el resultado no recibía el `desde`, así que se bajaban todas · la función que se exporta tiene que pasar las opciones a la lectura.
 - 2026-12-23 · Los reportes de la ficha van en `mapa_reportes` (75 días, sin el texto). Escribirlos en `cruce_reportes` pisa el historial del Cruce, que necesita el texto y ver el borrado al leer. El `actualizado` del reporte solo cambia si al guardar se escribe; si no, una corrección del mismo día no baja · no mezclar las dos copias ni leer el Cruce por partes.

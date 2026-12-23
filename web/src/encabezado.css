@@ -33,7 +33,7 @@ header .lema { font-size: 12px; color: var(--ok); font-weight: 600; white-space:
 .nav-menu:has([aria-current="page"]) > summary { color: var(--brand); border-bottom-color: var(--brand); }
 /* Un enlace oculto (p. ej. Contrato sin permiso) no debe aparecer aunque la lista lo ponga en bloque */
 .nav-app [hidden] { display: none !important; }
-.nav-menu-lista { position: fixed; min-width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(15, 45, 35, .18); display: grid; gap: 2px; z-index: 40; }
+.nav-menu-lista { position: fixed; min-width: 220px; max-height: min(70dvh, 420px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(15, 45, 35, .18); display: grid; gap: 2px; z-index: 40; }
 .nav-app .nav-menu-lista a { display: block; color: var(--ink); text-decoration: none; font-weight: 600; padding: 10px 12px; border: 0; border-radius: 8px; white-space: nowrap; }
 .nav-app .nav-menu-lista a:hover, .nav-app .nav-menu-lista a:focus-visible { background: #edf8f3; color: var(--brand); outline: none; }
 .nav-app .nav-menu-lista a[aria-current="page"] { color: var(--brand); background: #edf8f3; }
@@ -54,16 +54,21 @@ header > .primario { flex: none; white-space: nowrap; }
 /* Título de cada grupo del menú (subsanaciones.html) */
 .menu-lista .titulo-menu { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #6b7c75); padding: 8px 12px 2px; }
 
-/* Celular: marca y "Más" arriba; las pestañas debajo, en una fila desplazable */
+/* Celular: dos columnas de botones iguales (el último ocupa la fila). Así se ven todos
+   los servicios, el dedo tiene 44 px y no queda una tercera fila suelta. */
 @media (max-width: 760px) {
     header { padding: 10px 16px 0; gap: 8px; }
     header .logo { width: 36px; height: 36px; font-size: 19px; border-radius: 10px; }
     header h1 { font-size: 19px; }
-    .nav-app { flex-wrap: wrap; overflow: visible; }
-    .nav-app a { font-size: 13px; padding: 8px 10px 9px; }
-    .menu-mas > summary { padding: 9px 12px; }
-    .menu-lista { min-width: 240px; }
-    .menu-lista .item-menu { padding: 13px 14px; font-size: 15px; }
+    .nav-app { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 2px 0 10px; overflow: visible; }
+    .nav-app > .nav-menu:last-child { grid-column: 1 / -1; }
+    .nav-menu > summary { justify-content: center; min-height: 44px; padding: 8px 10px; border-bottom-color: transparent; border-radius: 10px; background: #f3f6f5; }
+    .nav-menu:has([aria-current="page"]) > summary { background: #e7f6ee; box-shadow: inset 0 0 0 1.5px var(--brand); }
+    .nav-app .nav-menu-lista a { min-height: 44px; display: flex; align-items: center; font-size: 16px; padding: 10px 14px; }
+    header .menu-mas .largo { display: inline; }
+    .menu-mas > summary { min-height: 44px; display: inline-flex; align-items: center; padding: 9px 14px; }
+    .menu-lista { min-width: min(280px, calc(100vw - 24px)); }
+    .menu-lista .item-menu { padding: 13px 14px; font-size: 16px; min-height: 44px; }
 }
 @media (max-width: 400px) {
     header .logo { display: none; }
