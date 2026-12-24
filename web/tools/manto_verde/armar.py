@@ -40,7 +40,35 @@ def pon(l,g,est,nota,base):
         im.paste(Image.new('RGB',im.size,c),(0,0),m);d=ImageDraw.Draw(im);d.line(f(q.exterior),fill=(255,0,200) if n else c,width=4)
     for q in getattr(l.act,'geoms',[l.act]): d.line([((px(*z)[0]-X)*e,(px(*z)[1]-Y)*e) for z in q.exterior.coords],fill=(255,255,255),width=1)
     im.thumbnail((1100,1100));im.save(f'{S}/man/{l.mr}_r.png');print(l.mr,est,'hoy',round(l.act.area),'nuevo',R[l.mr]['area'],'partes',len(P),'nuevas',len(nue))
-bloques=re.split(r"^(?=l=L\('(Z\w+)'\))",open(os.path.join(AQUI,'dibujos_c4.py'),encoding='utf8').read(),flags=re.M)
+# Forma corta para las tandas. mas: números de espacio público que se suman (los de la imagen _c), solo lo que cae «dentro»;
+# menos: zonas que se quitan. Las zonas van en puntos de la hoja de revisión (cuadros de 920 px con la imagen a 915 px).
+# dib: zonas a mano sobre la foto (lo que la descripción nombra y no está en la capa de la Alcaldía). solo: recorta todo a esas zonas.
+# sin_doble: quita del dibujo lo que ya es de otro lote; sin_casas: quita lo que cae sobre construcciones del catastro. Regla: 🟢 solo si queda a ±15 % del área de la descripción.
+_x=open(os.path.join(AQUI,'..','..','public','data','direcciones_lotes.js'),encoding='utf-8-sig').read()
+OFICIAL={k:float(v) for k,v in re.findall(r'"(Z\w+)": *\{[^{}]*?"area": *([\d.]+)',_x)}
+# cede: quita lo que ya quedó pintado en esos otros lotes de Manto Verde (deben estar armados antes).
+def hecho(m):
+    d=R.get(m) or json.load(open(SALIDA,encoding='utf8'))['microrrutas'][m];q=lambda r:[(x*KX,y*KY) for x,y in r]
+    return unary_union([Polygon(q(x['g'][0]),[q(h) for h in x['g'][1:]]).buffer(0) for x in d['partes']])
+def t(mr,nota,mas=(),dentro=None,menos=(),sin_doble=False,est=None,base=True,solo=None,dib=(),sin_casas=False,cede=()):
+    l=L(mr);im=Image.open(f'{S}/man/{mr}_c.png').size;q=min(915/im[0],915/im[1])
+    zona=lambda z:l.p(*[((x%920)/q,(y%920)/q) for x,y in ([(z[0],z[1]),(z[2],z[1]),(z[2],z[3]),(z[0],z[3])] if not isinstance(z[0],(tuple,list)) else z)])
+    aprox=not base;g=Polygon() if aprox else l.act
+    if sin_doble: g=g.difference(l.vec)
+    if sin_casas: g=g.difference(l.cons)
+    s=unary_union([shape(l.d['ep'][i]['g']).buffer(0) for i in mas]) if mas else Polygon()
+    if dentro: s=s.intersection(unary_union([zona(z) for z in dentro]))
+    if dib: s=s.union(unary_union([zona(z) for z in dib]))
+    g=g.union(s.difference(l.vec).difference(l.cons))
+    if solo: g=g.intersection(unary_union([zona(z) for z in solo]))
+    for z in menos: g=g.difference(zona(z))
+    for m in cede: g=g.difference(hecho(m))
+    g=g.buffer(0);a=g.area;of=OFICIAL.get(mr) or 0;dif=(a-of)/of if of else 0
+    e=est or ('clara' if of and abs(dif)<=.15 else 'confirmar')
+    if e=='confirmar' and abs(dif)>.15: nota+=f" Mide {abs(dif)*100:.0f} % {'menos' if dif<0 else 'más'} que la descripción: confirmar en campo."
+    f='Espacio público de la Alcaldía + dibujo anterior' if mas and not aprox else 'Espacio público de la Alcaldía' if mas else 'Dibujo anterior'
+    pon(l,g,e,nota,('APROX corregido: ' if aprox else '')+f+(' + dibujo a mano' if dib else '')+' + ortofoto 2025')
+bloques=re.split(r"^(?=(?:l=L|t)\('(Z\w+)')",open(os.path.join(AQUI,'dibujos_c4.py'),encoding='utf8').read(),flags=re.M)
 for mr,b in zip(bloques[1::2],bloques[2::2]):
     if not SOLO or mr in SOLO: exec(b)
 M=json.load(open(SALIDA,encoding='utf8'));M['microrrutas'].update(R)

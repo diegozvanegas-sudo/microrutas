@@ -39,6 +39,15 @@ test('manto verde: los lotes sin revisar quedan idénticos y ninguna microrruta 
     assert.ok(d.lotes.filter(sin).every((l) => !l.v));
 });
 
+test('manto verde: no falta ninguna microrruta de la cuadrilla 4 por revisar, y cada una dice por qué', () => {
+    const faltan = [...new Set(base.lotes.map((l) => l.m))].filter((mr) => !manto.microrrutas[mr]);
+    assert.deepEqual(faltan, []);
+    for (const [mr, x] of Object.entries(manto.microrrutas)) {
+        assert.ok(['clara', 'confirmar', 'sin_dibujo'].includes(x.estado), mr + ': estado');
+        assert.ok(x.nota?.length > 20 && x.fuente, mr + ': sin motivo o sin fuente');
+    }
+});
+
 test('manto verde: los archivos generados corresponden a manto_verde.json', () => {
     const o = {};
     new Function('o', lee('public/data/direcciones_lotes.js').replace(/^\uFEFF/, '').replace('var direccionesLotes', 'o.d'))(o);

@@ -8,6 +8,7 @@ from PIL import Image,ImageDraw,ImageFont
 import numpy as np
 from shapely.geometry import shape,box,mapping,Polygon,MultiPolygon
 from shapely.ops import unary_union,transform
+from shapely import set_precision,make_valid
 S=sys.argv[1];MRS=sys.argv[2].split(',');PAD=float(sys.argv[3]) if len(sys.argv)>3 else 35
 B='https://www.medellin.gov.co/servidormapas/rest/services/'
 TODOS=json.load(open(S+'/todos.json',encoding='utf8'))
@@ -35,7 +36,8 @@ def capa(s,b):
         d=json.loads(get(B+s+'/query?'+urllib.parse.urlencode(q)))
         if 'features' not in d: raise RuntimeError(s+str(d)[:200])
         r+=d['features'];o+=1000
-        if len(d['features'])<1000:return [(M(shape(f['geometry'])).buffer(0),f['properties']) for f in r if f['geometry']]
+        if len(d['features'])<1000:return [(L1(shape(f['geometry'])),f['properties']) for f in r if f['geometry']]
+L1=lambda g:set_precision(make_valid(M(g)),.001).buffer(0)   # al milímetro: evita fallas al cruzar bordes casi iguales
 def px(x,y):
     lo,la=x/KX,y/KY;s=math.sin(math.radians(la));return (lo+180)/360*N,(0.5-math.log((1+s)/(1-s))/(4*math.pi))*N
 def ll(X,Y): return (X/N*360-180)*KX,math.degrees(math.atan(math.sinh(math.pi*(1-2*Y/N))))*KY
@@ -44,7 +46,7 @@ VERDE=len(sys.argv)<=5   # un 5.º dato (cualquiera) omite el verde detectado: m
 def uno(mr):
     global Z,N
     Z=20;N=256*2**Z
-    act=[M(shape(p['g'])).buffer(0) for p in C4[mr]]
+    act=[L1(shape(p['g'])) for p in C4[mr]]
     x0,y0,x1,y1=unary_union(act).bounds
     if mr in OV: x0=x1=OV[mr][1]*KX;y0=y1=OV[mr][0]*KY
     x0-=PAD;y0-=PAD;x1+=PAD;y1+=PAD;b=(x0/KX,y0/KY,x1/KX,y1/KY);caja=box(x0,y0,x1,y1)
@@ -83,10 +85,10 @@ def uno(mr):
     for g,p in lo: lin(g,(255,255,255,120),1)
     for g,p in ep: lin(g,(0,229,255,255),3)
     for i,g in enumerate(ps): lin(g,(255,0,200,110),1)
-    vec=[(m,M(shape(g)).buffer(0)) for m,_,g in TODOS if m!=mr and box(*b).intersects(shape(g))]
+    vec=[(m,L1(shape(g))) for m,_,g in TODOS if m!=mr and box(*b).intersects(shape(g))]
     for m,g in vec: lin(g,(255,140,0,255),3)
     for m,g in vec:
-        r=g.representative_point();x,y=px(r.x,r.y);d.text(((x-X0)*e,(y-Y0)*e),m[-4:],fill=(255,170,60),font=ft)
+        r=g.representative_point();x,y=px(r.x,r.y);d.text(((x-X0)*e,(y-Y0)*e),(m or '')[-4:],fill=(255,170,60),font=ft)
     for g in act: lin(g,(255,235,0,255),3)
     for i,g in enumerate(ps):
         if i<0:
