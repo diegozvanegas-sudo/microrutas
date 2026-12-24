@@ -5,6 +5,7 @@
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
 import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
+import { resumenSubida } from './aviso_mapa.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
 import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
@@ -20,6 +21,7 @@ function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return 
 function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
 function avisar(msg, accion) { if (window.mapaToast) window.mapaToast(msg, accion); }
+function publicarCola(aviso) { if (window.mapaAvisoCola) window.mapaAvisoCola(aviso); }
 function cambio(nombre, detalle) { window.dispatchEvent(new CustomEvent(nombre, { detail: detalle })); }
 function mensajeError(e) { return (e && e.message) || String(e || 'error desconocido'); }
 
@@ -736,7 +738,7 @@ export function crearRapido(supabase, configurado) {
     async function subirColaMapa() {
         if (!api || subiendoCola) return;
         var cola = leer(CLAVE_COLA, []);
-        if (!cola.some(function (op) { return op.pendiente; })) return;
+        if (!cola.some(function (op) { return op.pendiente; })) { publicarCola(null); return; }
         subiendoCola = true;
         var marca = Date.now(), tomada = tomar(cola, marca);
         if (!guardarLS(CLAVE_COLA, tomada)) { subiendoCola = false; return; }
@@ -750,15 +752,18 @@ export function crearRapido(supabase, configurado) {
                 if (s.registro) nuevos.push(s.registro);
             });
             if (nuevos.length || quitar.length) ponerEnCopia(nuevos, quitar);
+            publicarCola(resumenSubida(res.subidas, res.cola));
             subiendoCola = false;
             return res;
-        } catch (e) { /* sigue en el equipo; se reintenta al volver la señal */ }
+        } catch (e) {
+            publicarCola(resumenSubida([{ ok: false, red: esErrorDeRed(e), error: e }], leer(CLAVE_COLA, [])));
+        }
         subiendoCola = false;
     }
     window.addEventListener('online', subirColaMapa);
     subirColaMapa();
 
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
-        recordatorios: recordatorios, revdesc: revdesc,
+        recordatorios: recordatorios, revdesc: revdesc, reintentarCola: subirColaMapa,
         visitaDeHoy: function (mr, lote) { return visitaDeHoy(copia().registros, mr, lote, hoy()); } };
 }

@@ -1,5 +1,18 @@
 # Decisiones de diseño
 
+## 2026-12-24 · Los tokens del mapa no son los de toda la app
+- **Qué:** `src/mapa/tokens.css` fija el control (36 px con mouse, 44 con el dedo), la letra, los espacios, los radios y dos sombras, más un color por función (marca, peligro, aviso, info, ok). `pagina.css` los importa, así que Manto Verde los usa. Los de cuadrilla siguen en `colores_cuadrilla.js`.
+- **Por qué no un CSS de toda la app:** el resto de secciones tiene su hoja. Meterlos ahí cambiaría pantallas que no se pidieron.
+- **Íconos:** se copiaron solo los SVG de Lucide que usa el mapa (`iconos.js`). No se instaló el paquete. Los emojis de WhatsApp, de los mensajes y de los nombres de capa se quedan.
+
+## 2026-12-24 · La letra de la cuadrilla cambia; el color del lote, no
+- **Qué:** en el badge, C4, C8 y C10 usan letra `#111827` porque el blanco no llega a contraste 4,5. El relleno de C1–C10 no se mueve. El lote elegido tampoco se pinta de amarillo: se queda su color y un contorno lo distingue del tentativo.
+- **Por qué no oscurecer el lote:** ese color ya lo conoce quien usa el mapa. Cambiarlo confundiría C1–C10 entre sí.
+
+## 2026-12-24 · El Mapa rápido trata como celular una pantalla táctil baja, y la cuadrilla 11 tiene color propio
+- **Corte:** no basta el ancho. Un celular acostado (844×390, táctil) usa el diseño de celular. Un monitor con mouse, aunque la ventana sea baja, sigue en escritorio. Un táctil de 1280×800 también.
+- **C11:** 11 % 10 caía en el azul de C1. Color propio `#f9a8d4`, más claro, para distinguirlo también con daltonismo. La paleta de C1 a C10 no se mueve (recorrerla cambiaría C10). No hay cuadrilla 21.
+
 ## 2026-12-23 · Manto Verde se genera desde el Mapa rápido, no es una copia
 - **Qué:** `manto_verde.html` sale de `mapa_rapido.html` con unos cambios puntuales; cada uno debe encontrar su texto o falla la prueba. Las preferencias van aparte (`manto_…`).
 - **Por qué no una copia:** cada arreglo del mapa habría que hacerlo dos veces. Por qué no un modo más: habría que tocar el Mapa rápido.

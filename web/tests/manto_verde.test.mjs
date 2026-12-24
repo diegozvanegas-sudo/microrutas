@@ -27,6 +27,15 @@ test('manto verde: la página está al día con el Mapa rápido', () => {
     assert.equal(lee('manto_verde.html'), mantoHtml(lee('mapa_rapido.html')), 'Corra: node tools/generar_manto_verde.mjs');
 });
 
+test('manto verde: el Mapa rápido tiene el botón para entrar (solo con permiso) y Manto Verde no se enlaza a sí misma', () => {
+    const boton = lee('mapa_rapido.html').match(/<a [^>]*id="btn-manto"[^>]*>/g);
+    assert.equal(boton?.length, 1);
+    assert.match(boton[0], /href="manto_verde\.html"/);
+    assert.match(boton[0], /data-seccion="manto"/);
+    assert.ok(!lee('manto_verde.html').includes('id="btn-manto"'));
+    assert.match(lee('manto_verde.html'), /id="btn-completo" href="mapa_rapido\.html"/);
+});
+
 test('manto verde: si el Mapa rápido cambia donde se engancha, avisa cuál (no sale una página a medias)', () => {
     assert.throws(() => mantoHtml(lee('mapa_rapido.html').replace('<title>Mapa</title>', '<title>Otro</title>')), /se esperaba 1 vez y hay 0.*title/);
 });

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estilos del Mapa rápido</title>
+<link rel="stylesheet" href="src/mapa/tokens.css">
+<link rel="stylesheet" href="src/mapa/pagina.css">
+<style>
+    /* Catálogo local. No entra al menú ni a la compilación: vite no lo tiene en la entrada. */
+    html, body { height: auto; display: block; overflow: auto; }
+    body { padding: var(--espacio-4); }
+    .muestra { margin: 0 0 var(--espacio-5); min-width: 0; }
+    .muestra h2 { font-size: var(--letra-lg); margin: 0 0 var(--espacio-2); }
+    .fila-m { display: flex; flex-wrap: wrap; gap: var(--espacio-2); align-items: center; min-width: 0; }
+    .nota { color: var(--tenue); font-size: var(--letra-sm); margin: var(--espacio-1) 0 0; }
+    .caja { position: relative; min-height: 220px; background: var(--fondo); border: 1px solid var(--linea); border-radius: var(--radio); }
+    .catalogo-ficha, .catalogo-aviso, .catalogo-toast { position: relative; left: auto; right: auto; bottom: auto; top: auto; transform: none; max-height: none; margin: var(--espacio-2) 0; }
+    .catalogo-toast { display: block; }
+    .enlace-largo { display: block; min-width: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Estilos del Mapa rápido</h1>
+<p class="nota">Catálogo local de los componentes de este mapa. No está en el menú y no se publica hasta que se diga.</p>
+
+<section class="muestra">
+    <h2>Botón</h2>
+    <div class="fila-m">
+        <button type="button" class="primario">Primario</button>
+        <button type="button" class="secundario">Secundario</button>
+        <button type="button" class="primario" disabled>Desactivado</button>
+        <a class="boton secundario" href="#boton">Enlace</a>
+    </div>
+    <p class="nota">Con mouse el alto mínimo es 36 px. Con dedo, 44 px. El foco es un contorno del color de la marca.</p>
+</section>
+
+<section class="muestra">
+    <h2>Chip</h2>
+    <div class="fila-m">
+        <button type="button" class="chip">Apagado</button>
+        <button type="button" class="chip" aria-pressed="true">Prendido</button>
+        <button type="button" class="chip capa">Capa</button>
+        <button type="button" class="chip capa" aria-pressed="true">Capa prendida</button>
+        <button type="button" class="chip filtro" aria-pressed="true">Filtro</button>
+        <button type="button" class="chip modo" aria-pressed="true">Modo</button>
+        <button type="button" class="chip pred" aria-pressed="true">Predio</button>
+        <button type="button" class="chip quitar-todo">Quitar</button>
+        <button type="button" class="chip quitar-todo" disabled>Quitar desactivado</button>
+        <button type="button" class="chip cargando">Cargando</button>
+    </div>
+</section>
+
+<section class="muestra">
+    <h2>Campo</h2>
+    <div class="fila">
+        <input type="search" value="" placeholder="Vacío" aria-label="Campo vacío">
+        <input type="search" value="Lote 532" aria-label="Campo con texto">
+        <input type="search" value="No se edita" disabled aria-label="Campo desactivado">
+    </div>
+    <p class="enlace-largo">https://ejemplo.largo/sin-espacios/este-enlace-tiene-que-partirse-y-no-salirse-de-la-pantalla-ni-en-el-celular-ni-en-el-computador</p>
+</section>
+
+<section class="muestra">
+    <h2>Panel</h2>
+    <div class="mas-capas" style="display:grid; position:relative; top:auto; left:auto; right:auto; max-height:none;">
+        <div class="grupo">
+            <button type="button" class="sec"><b>Cuadrillas</b><span class="res">C2</span></button>
+            <div class="grupo-cuerpo" style="display:flex; gap:8px;">
+                <button type="button" class="chip" aria-pressed="true"><span class="punto" style="background:#dc2626"></span>C2</button>
+            </div>
+        </div>
+    </div>
+    <p class="nota">El punto rojo es el color de la cuadrilla 2. No es un token: sale de colores_cuadrilla.js.</p>
+</section>
+
+<section class="muestra">
+    <h2>Tarjeta</h2>
+    <div class="ficha-lote" style="max-width:420px; background:var(--superficie); border-radius:var(--radio); padding:var(--espacio-3); box-shadow:var(--sombra);">
+        <div class="cab"><span class="titulo">Lote 532</span><span class="cuad" style="background:#dc2626;color:#fff">C2</span></div>
+        <div class="mr">Z2CC0308</div>
+        <div class="acc-arriba">
+            <a class="boton primario" href="#tarjeta">Llegar</a>
+            <a class="boton secundario" href="#tarjeta">Subsanar</a>
+            <button type="button" class="secundario">Sin novedad</button>
+        </div>
+        <div class="datos"><div class="dato"><span class="et">Área</span><b>120 m²</b></div></div>
+    </div>
+</section>
+
+<section class="muestra">
+    <h2>Etiqueta</h2>
+    <div class="fila-m">
+        <span class="ruta-estado pendiente">Pendiente</span>
+        <span class="ruta-estado hecho">Hecho</span>
+        <span class="ruta-estado cerrado">Cerrado</span>
+        <span class="ruta-estado curso">En curso</span>
+        <span class="ruta-estado subsanar">Subsanar</span>
+        <span class="ruta-estado vencido">Vencido</span>
+        <span class="ruta-estado pronto">Pronto</span>
+        <span class="ruta-estado aldia">Al día</span>
+        <span class="ruta-estado prog">Programado</span>
+    </div>
+</section>
+
+<section class="muestra">
+    <h2>Ventana</h2>
+    <div id="ficha" class="abierta catalogo-ficha" style="position:relative; transform:none; max-height:none;">
+        <div class="asa"></div>
+        <button type="button" class="cerrar" aria-label="Cerrar">×</button>
+        <div class="ficha-lote"><div class="cab"><span class="titulo">Ventana del lote</span></div><p>Se abre desde abajo en el celular y como cuadro en el computador.</p></div>
+    </div>
+</section>
+
+<section class="muestra">
+    <h2>Aviso</h2>
+    <div id="aviso-fijo" class="catalogo-aviso" style="position:relative; left:auto; right:auto; bottom:auto; max-width:none;">
+        <p>Sin señal. Los datos son los de este equipo.</p>
+        <button type="button">Reintentar</button>
+    </div>
+    <div class="toast catalogo-toast" style="display:block; position:relative; left:auto; bottom:auto; transform:none;">Aviso breve</div>
+</section>
+
+<section class="muestra">
+    <h2>Controles del mapa</h2>
+    <div class="caja">
+        <div class="leaflet-bar" style="position:absolute; top:12px; left:12px;">
+            <a href="#zoom" title="Acercar" role="button">+</a>
+            <a href="#zoom" title="Alejar" role="button">−</a>
+        </div>
+        <div class="leaflet-bar girar" style="position:absolute; top:96px; left:12px;">
+            <a href="#girar" role="button" title="Girar">Girar</a>
+            <a href="#girar" role="button" class="activo" title="Girado">Norte</a>
+        </div>
+        <button type="button" class="donde-estoy leaflet-control" style="position:absolute; right:12px; bottom:12px;">Dónde estoy</button>
+    </div>
+    <p class="nota">El + y el − siguen siendo los del mapa. En esta página se ven a 36 px; con el dedo pasan a 44 px.</p>
+</section>
+</body>
+</html>

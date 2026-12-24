@@ -38,16 +38,16 @@ export function resumen(datos, nombres) {
     var nCapa = (nombres && nombres.capa) || function (k) { return k; }, nPredio = (nombres && nombres.predio) || nCapa;
     var cuads = datos[CLAVES.cuadrillas] || [];
     var capas = (datos[CLAVES.capas] || []).map(nCapa);
-    if (datos[CLAVES.especiales]) capas.push('⭐ Especiales');
-    if (datos[CLAVES.tramos]) capas.push('🚶 Tramos');
+    if (datos[CLAVES.especiales]) capas.push('Especiales');
+    if (datos[CLAVES.tramos]) capas.push('Tramos');
     var g = datos[CLAVES.guia] || {};
-    if ((g.on || []).length || g.hoy) capas.push('🗓️ Guía del cronograma');
+    if ((g.on || []).length || g.hoy) capas.push('Guía del cronograma');
     Object.keys(datos[CLAVES.predios] || {}).forEach(function (k) { if (datos[CLAVES.predios][k]) capas.push(nPredio(k)); });
     var fr = datos[CLAVES.filtroRutas] || {};
     var filtroRutas = (fr.z || []).map(function (z) { return 'Z' + z; }).concat((fr.j || []).map(String));
-    var herr = [datos[CLAVES.vencidos] && '⏰ Vencidos', datos[CLAVES.precision] !== false && '◎ Precisión GPS', datos[CLAVES.encuadrar] && '🔭 Ver todo al abrir'].filter(Boolean);
+    var herr = [datos[CLAVES.vencidos] && 'Vencidos', datos[CLAVES.precision] !== false && 'Precisión GPS', datos[CLAVES.encuadrar] && 'Ver todo al abrir'].filter(Boolean);
     var ruta = datos[CLAVES.filtroRuta] || null;
-    var modo = { cesped: '🌿 Césped', aseo: '🧹 Aseo' }[datos[CLAVES.modo]] || '🔀 Todo';
+    var modo = { cesped: 'Césped', aseo: 'Aseo' }[datos[CLAVES.modo]] || 'Todo';
     return [
         ['Modo', modo],
         ['Cuadrillas', cuads.length ? cuads.map(nombreCuad).join(', ') : 'ninguna'],

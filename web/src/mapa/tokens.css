@@ -1,0 +1,47 @@
+/* Tokens del Mapa rápido y de Manto Verde. Solo los usa este mapa (pagina.css los importa).
+   Los colores de cuadrilla no van aquí: viven en colores_cuadrilla.js y no se repiten. */
+:root {
+    --marca: #167a55;
+    --marca-oscura: #0f6847;
+    --marca-suave: #e3f4ec;
+    --peligro: #b91c1c;
+    --peligro-suave: #fef2f2;
+    --aviso: #b45309;
+    --aviso-suave: #fffbeb;
+    --info: #1d4ed8;
+    --info-suave: #dbeafe;
+    --ok: #15803d;
+    --ok-suave: #f0fdf4;
+    --tinta: #1f2937;
+    --tenue: #5c6b73;
+    --linea: #dce4e8;
+    --superficie: #ffffff;
+    --fondo: #f3f6f5;
+    --foco: var(--marca);
+    /* Nombres de antes, para no reescribir cada regla de un golpe */
+    --brand: var(--marca);
+    --brand-dark: var(--marca-oscura);
+    --ink: var(--tinta);
+    --muted: var(--tenue);
+    --line: var(--linea);
+    --surface: var(--superficie);
+    --bg: var(--fondo);
+    --espacio-1: 4px;
+    --espacio-2: 8px;
+    --espacio-3: 12px;
+    --espacio-4: 16px;
+    --espacio-5: 24px;
+    --letra-sm: 12px;
+    --letra: 14px;
+    --letra-lg: 16px;
+    --letra-xl: 20px;
+    --control: 36px;
+    --radio-sm: 8px;
+    --radio: 12px;
+    --radio-pill: 999px;
+    --sombra: 0 2px 10px rgba(15, 45, 35, .12);
+    --sombra-alta: 0 10px 28px rgba(15, 45, 35, .22);
+}
+@media (pointer: coarse) {
+    :root { --control: 44px; }
+}

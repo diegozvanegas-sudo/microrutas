@@ -3,7 +3,7 @@
 // al regresar a un modo que lo muestra. Así lo oculto tampoco se descarga.
 // Script clásico (lo necesita mapa_rapido.html al arrancar); se prueba en tests/mapa_modos.test.mjs.
 (function (raiz) {
-    var MODOS = [['todo', '🔀 Todo'], ['cesped', '🌿 Césped'], ['aseo', '🧹 Aseo']];
+    var MODOS = [['todo', 'Todo'], ['cesped', 'Césped'], ['aseo', 'Aseo']];
     // Secciones del panel: de qué trabajo son ('ambos' = salen en los dos modos)
     var SECCIONES = { cuad: 'cesped', predios: 'cesped', especiales: 'cesped', guia: 'aseo', tramos: 'aseo', modos: 'ambos', capas: 'ambos', rutas: 'ambos', filtro: 'ambos' };
     // Capas: las que no están aquí salen en los dos modos (comunas, zonas EMV, rutas SIF, LV y RyT)

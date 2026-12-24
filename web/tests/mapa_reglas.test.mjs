@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { estadoDeVisita, inicioQuincena, fechaProgramada } from '../src/mapa/ruta_estado.js';
-import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '../src/mapa/buscar_codigo.js';
+import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras, codigoMicrorruta, numeroLote, partesBusqueda, sugerir } from '../src/mapa/buscar_codigo.js';
 import { fechaPlan } from '../src/subsanaciones/programacion.js';
 
 const espree = createRequire(new URL('../package.json', import.meta.url))('espree');
@@ -44,6 +44,34 @@ test('buscar: código de barrido, de ruta y palabras sin tilde', () => {
     assert.equal(todasLasPalabras('Zona 3 · lunes · Z1R01', ['zona', 'lunes']), true);
     assert.equal(todasLasPalabras('Zona 3 · lunes', ['zona', 'martes']), false);
     assert.equal(todasLasPalabras('', []), true);
+});
+
+test('buscar: lote con palabra, microrruta con espacios o guiones, y sugerencia sin tilde', () => {
+    assert.equal(numeroLote('lote 532'), '532');
+    assert.equal(numeroLote('L532'), '532');
+    assert.equal(numeroLote('l 0532'), '532');
+    assert.equal(numeroLote('532'), '');
+    assert.equal(numeroLote('LV'), '');
+    assert.equal(codigoMicrorruta('z2cc327'), 'Z2CC0327');
+    assert.equal(codigoMicrorruta('z2 cc 0327'), 'Z2CC0327');
+    assert.equal(codigoMicrorruta('Z2-CC-0327'), 'Z2CC0327');
+    assert.equal(codigoMicrorruta('Z7R191B'), '');
+    assert.equal(codigoMicrorruta('Z2CC10000'), '');
+    assert.deepEqual(partesBusqueda('lote 532, L491'), ['532', '491']);
+    assert.deepEqual(partesBusqueda('z2 cc 0327'), ['Z2CC0327']);
+    assert.deepEqual(partesBusqueda('Z7R191B'), ['Z7R191B']);
+    assert.deepEqual(partesBusqueda('532 491'), ['532', '491']);
+    var san = sugerir('san javier', { barrios: [{ t: 'Comuna 13 – San Javier', cuads: ['7'] }, { t: 'Comuna 7 – Robledo', cuads: ['1'] }] });
+    assert.equal(san.length, 1);
+    assert.equal(san[0].tipo, 'barrio');
+    assert.equal(san[0].valor, 'Comuna 13 – San Javier');
+    assert.equal(sugerir('SAN JAVIER', { barrios: [{ t: 'Comuna 13 – San Javier', cuads: ['7'] }] })[0].valor, 'Comuna 13 – San Javier');
+    var lotes = sugerir('lote 53', { lotes: { '53': '4', '532': '2', '12': '1' } });
+    assert.equal(lotes[0].valor, '53');
+    assert.ok(lotes.some((x) => x.valor === '532'));
+    assert.equal(sugerir('z2cc327', { mrs: { Z2CC0327: '1', Z2CC0328: '2' } })[0].valor, 'Z2CC0327');
+    assert.equal(sugerir('13', { lotes: { '13': '4' }, barrios: [{ t: 'Comuna 13 – San Javier', cuads: ['7'] }] }).some((x) => x.tipo === 'barrio'), false);
+    assert.equal(sugerir('a', { barrios: [{ t: 'Comuna 13 – San Javier', cuads: ['7'] }] }).length, 0);
 });
 
 function scriptDelMapa() {

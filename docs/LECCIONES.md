@@ -1,5 +1,8 @@
 # Lecciones
 
+- 2026-12-24 · En Chrome headless, después de emular `pointer: coarse` el mismo proceso no vuelve a `fine` · un Chrome nuevo por pasada, y primero las vistas con mouse.
+- 2026-12-24 · Cambiar el HTML del Mapa rápido deja a Manto Verde desfasado: `manto_html.mjs` busca el texto exacto y la prueba falla · actualizar ese `pon()` y regenerar solo con `escribirHtml()`. No correr `node tools/generar_manto_verde.mjs` si no cambiaron los dibujos.
+- 2026-12-24 · En el celular acostado el aviso fijo y el toast compartían el borde de abajo y el toast tapaba «Reintentar»; la columna no cabía encima de Capas · el toast sube con `--aviso-alto` y, solo si el alto es ≤ 500 px y el puntero es táctil, los controles de arriba van en dos columnas y el menú de Acciones se recorre.
 - 2026-12-23 · Al pedir 16 lotes a la vez (espacio público, catastro y ortofoto), el servidor de la Alcaldía empezó a cortar toda conexión de este PC · un lote a la vez, con pausas y copia en disco (`tools/manto_verde/candidatos.py` ya lo hace) y parar al primer corte.
 - 2026-12-23 · Detectar el verde por color en la ortofoto dibuja las copas de los árboles (tapan calle y casas) y las canchas sintéticas · partir del polígono de espacio público de la Alcaldía (`VC_SGVial_Espacio_Publico/1`) y usar el color solo como pista.
 - 2026-12-23 · Los círculos `APROX` pueden estar lejos: la cancha San Nicolás (Z1CC0141) estaba a unos 200 m · buscar el sitio por su nombre en la capa de espacio público antes de usar el cruce de calles.

@@ -92,6 +92,12 @@ async function conSesion() {
     if (!configurado || !supabase) return false;
     try { var s = await supabase.auth.getSession(); return !!(s.data && s.data.session); } catch (e) { return false; }
 }
+// La ficha lo lee antes de decir «Sin visitas»: null mientras se pregunta, false sin sesión.
+window.mapaHaySesion = null;
+conSesion().then(function (ok) {
+    window.mapaHaySesion = !!ok;
+    window.dispatchEvent(new Event('ficha-datos'));
+});
 window.PuntosEspeciales = {
     mezclar: mezclarPuntos,
     // → { ok, puntos: { CLAVE: { p: [lat, lon], hora } } }

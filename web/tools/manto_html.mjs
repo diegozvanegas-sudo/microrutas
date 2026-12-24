@@ -9,10 +9,13 @@ export function mantoHtml(html) {
   };
   pon('<!doctype html>\n', '<!doctype html>\n<!-- Generado desde mapa_rapido.html con tools/generar_manto_verde.mjs: no editar a mano -->\n');
   pon('<title>Mapa</title>', '<title>Manto Verde</title>');
+  pon('<h1 class="solo-lector">Mapa rápido</h1>', '<h1 class="solo-lector">Manto Verde</h1>');
   pon('<link rel="stylesheet" href="/src/mapa/pagina.css">', '<link rel="stylesheet" href="/src/mapa/pagina.css">\n    <link rel="stylesheet" href="/src/mapa/manto.css">');
-  pon('    <div id="estado"></div>', '    <div id="manto-barra" role="group" aria-label="Manto Verde: lotes revisados"></div>\n    <div id="estado"></div>');
-  pon('href="index.html" title="Abrir el mapa completo con todas las capas" aria-label="Mapa completo"><span class="txt">Mapa completo</span>',
-    'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre" aria-label="Mapa rápido"><span class="txt">Mapa rápido</span>');
+  pon('    <div id="estado" role="status"></div>', '    <div id="manto-barra" role="group" aria-label="Manto Verde: lotes revisados"></div>\n    <div id="estado" role="status"></div>');
+  // El botón 🌱 Manto Verde del Mapa rápido sobra aquí: ya se está en esa página
+  pon('        <a class="boton secundario" id="btn-manto" href="manto_verde.html" data-seccion="manto" title="Abrir Manto Verde: solo las zonas verdes, dibujadas según la descripción de cada lote (por ahora, cuadrilla 4)" aria-label="Manto Verde, mapa de zonas verdes"><span data-icono="manto" aria-hidden="true"></span></a>\n', '');
+  pon('href="index.html" title="Abrir el mapa completo con todas las capas" aria-label="Mapa completo"',
+    'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre" aria-label="Mapa rápido"');
   pon("$('btn-completo').href = 'index.html' + location.search", "$('btn-completo').href = 'mapa_rapido.html' + location.search", 2);
   pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js"></script>\n<script src="js/manto_verde.js"></script>');
   // Preferencias propias (manto_…): las del Mapa rápido no se leen ni se escriben
@@ -25,8 +28,6 @@ export function mantoHtml(html) {
   // Lotes redibujados, su estilo y su ficha
   pon("s.src = 'data/rapido/' + nombre + '.js';", "s.src = 'data/rapido/' + MantoVerde.archivo(nombre) + '.js';");
   pon('L.extend({ bubblingMouseEvents: false }, estiloLote(p.c, p.u))', 'L.extend({ bubblingMouseEvents: false }, MantoVerde.estilo(p, estiloLote(p.c, p.u)))');
-  // El lote tocado conserva el color de su estado (el amarillo de siempre se confundiría con «Por confirmar»)
-  pon("var RESALTADO = { color: '#111827', weight: 3, fillColor: '#fde047', fillOpacity: .85 };", "var RESALTADO = { color: '#111827', weight: 3, dashArray: null, fillOpacity: .75 };");
   pon('return visitadoQuincena(c) ? estiloVisitado(c.lote.c, c.lote.u) : L.extend({ dashArray: null }, estiloLote(c.lote.c, c.lote.u));',
     'return MantoVerde.estilo(c.lote, visitadoQuincena(c) ? estiloVisitado(c.lote.c, c.lote.u) : L.extend({ dashArray: null }, estiloLote(c.lote.c, c.lote.u)));');
   pon("            seccionF('estado', 'Estado', resumenEstado(estadoHtml), estadoHtml) +",

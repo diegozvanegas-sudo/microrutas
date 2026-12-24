@@ -16,12 +16,12 @@ test('defecto: el resumen dice en palabras lo que queda prendido', () => {
         rapido_vencidos: true, rapido_precision: false, rapido_filtro_ruta: { est: ['pendiente', 'vencido'], cuad: ['4'] } },
     { capa: (k) => ({ espartillos: 'Espartillos' })[k] || k, predio: (k) => ({ publico: '🏛️ ¿Es público?' })[k] || k }));
     assert.equal(r.Cuadrillas, 'C2, Sin cuadrilla');
-    assert.equal(r.Capas, 'Espartillos, 🚶 Tramos, 🏛️ ¿Es público?');
-    assert.equal(r.Herramientas, '⏰ Vencidos');
+    assert.equal(r.Capas, 'Espartillos, Tramos, 🏛️ ¿Es público?');
+    assert.equal(r.Herramientas, 'Vencidos');
     assert.equal(r['Ruta de Subsanaciones'], 'por revisar, pasaron el plazo · C4');
-    assert.equal(Object.fromEntries(resumen({}))['Herramientas'], '◎ Precisión GPS', 'la precisión viene prendida de fábrica');
-    assert.equal(r.Modo, '🔀 Todo', 'sin modo guardado: todo junto');
-    assert.equal(Object.fromEntries(resumen({ rapido_modo: 'aseo' })).Modo, '🧹 Aseo');
+    assert.equal(Object.fromEntries(resumen({}))['Herramientas'], 'Precisión GPS', 'la precisión viene prendida de fábrica');
+    assert.equal(r.Modo, 'Todo', 'sin modo guardado: todo junto');
+    assert.equal(Object.fromEntries(resumen({ rapido_modo: 'aseo' })).Modo, 'Aseo');
     assert.ok(Object.keys(capturar(equipo({ rapido_modo: 'cesped', rapido_modo_guardado: { aseo: { tramos: true } } }))).length === 2, 'el modo entra en ⭐ Por defecto');
 });
 test('defecto: iguales sin importar el orden de las claves', () => {

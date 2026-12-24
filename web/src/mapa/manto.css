@@ -1,5 +1,5 @@
 /* 🌱 Manto Verde (manto_verde.html): solo lo propio; lo demás es pagina.css */
-#manto-barra { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; color: #1f2937; }
+#manto-barra { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; color: var(--tinta); }
 #manto-barra::-webkit-scrollbar { display: none; }
 #manto-barra > * { flex: none; white-space: nowrap; }
 .mv-titulo { padding-right: 6px; }
@@ -7,24 +7,24 @@
 .mv-titulo span { color: #4b5563; margin-left: 4px; }
 #chips .modo-mapa { display: none; }   /* siempre en zonas verdes: sin 🔀 Todo / 🌿 Césped / 🧹 Aseo */
 .mv-corto { display: none; }
-.mv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1f2937; font: inherit; font-weight: 600; cursor: pointer; }
-.mv-chip:hover { border-color: #167a55; }
+.mv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); padding: 0 var(--espacio-3); border: 1px solid #cbd5e1; border-radius: var(--radio-pill); background: var(--superficie); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
+.mv-chip:hover { border-color: var(--marca); }
 .mv-chip:focus-visible { outline: 3px solid #86efac; outline-offset: 1px; }
 .mv-chip:disabled { opacity: .5; cursor: default; }
 .mv-chip[aria-pressed="true"] { background: #fae8ff; border-color: #a21caf; color: #701a75; }
 .mv-chip i, .mv-clave i { width: 14px; height: 14px; border: 2px solid; border-radius: 4px; box-sizing: border-box; }
 .mv-clave { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: #4b5563; }
-.mv-clave i { border: 2px dashed #fff; background: #22c55e; outline: 1px solid #64748b; }
-.mv-nota { padding: 8px 10px; border-radius: 8px; line-height: 1.45; background: #f0fdf4; color: #14532d; }
+.mv-clave i { border: 2px dashed #fff; background: #22c55e; outline: 1px solid var(--tenue); }
+.mv-nota { padding: var(--espacio-2) 10px; border-radius: var(--radio-sm); line-height: 1.45; background: var(--ok-suave); color: #14532d; }
 .mv-nota.mv-confirmar { background: #fefce8; color: #713f12; }
-.mv-nota.mv-sin_dibujo { background: #fef2f2; color: #7f1d1d; }
+.mv-nota.mv-sin_dibujo { background: var(--peligro-suave); color: #7f1d1d; }
 .mv-areas { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 6px; }
 .mv-areas span { display: grid; min-width: 0; }
-.mv-areas small, .mv-pie { color: #4b5563; font-size: 12px; }
+.mv-areas small, .mv-pie { color: #4b5563; font-size: var(--letra-sm); }
 .mv-areas b { font-variant-numeric: tabular-nums; }
 body.solo-mapa #manto-barra { display: none; }
 @media (max-width: 760px) {
-    .mv-chip { min-height: 40px; padding: 0 9px; gap: 5px; }
+    .mv-chip { min-height: var(--control); padding: 0 9px; gap: 5px; }
     .mv-largo { display: none; }
     .mv-titulo .mv-corto { display: inline; }
     .mv-titulo { padding-right: 0; }
