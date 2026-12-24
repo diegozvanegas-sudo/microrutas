@@ -18,6 +18,7 @@ export function mantoHtml(html) {
     'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre" aria-label="Mapa rápido"');
   pon("$('btn-completo').href = 'index.html' + location.search", "$('btn-completo').href = 'mapa_rapido.html' + location.search", 2);
   pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js"></script>\n<script src="js/manto_verde.js"></script>');
+  pon('<script type="module" src="/src/mapa/main.js"></script>', '<script type="module" src="/src/mapa/main.js"></script>\n<script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>');
   // Preferencias propias (manto_…): las del Mapa rápido no se leen ni se escriben
   pon('function guardar(k, v) { try { localStorage.setItem(k,', 'function guardar(k, v) { k = MantoVerde.clave(k); try { localStorage.setItem(k,');
   pon('function leer(k, def) { try {', 'function leer(k, def) { k = MantoVerde.clave(k); try {');

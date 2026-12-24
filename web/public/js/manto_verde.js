@@ -36,12 +36,13 @@
     // Cuerpo de la sección de la ficha. esc: el de la página
     function ficha(lote, esc) {
         var v = lote && lote.v;
-        if (!v) return lote && lote.c === '4' ? '<div class="texto-f">Todavía no se ha revisado con la ortofoto: el dibujo es el del Mapa rápido.</div>' : '';
+        var dib = raiz.MantoDibujo ? raiz.MantoDibujo.ficha(lote, esc) : '';   // ✏️ Dibujar parte (src/mapa/manto_dibujo_ui.js)
+        if (!v) return (lote && lote.c === '4' ? '<div class="texto-f">Todavía no se ha revisado con la ortofoto: el dibujo es el del Mapa rápido.</div>' : '') + dib;
         return '<div class="mv-ficha"><div class="mv-nota mv-' + v.e + '">' + (v.n ? '<b>Parte nueva, antes no estaba pintada.</b> ' : '') + esc(v.t) + '</div>' +
             '<div class="mv-areas"><span><small>Según la descripción</small><b>' + (v.d ? num(v.d) + ' m²' : '—') + '</b></span>' +
             '<span><small>Dibujado antes</small><b>' + (v.h ? num(v.h) + ' m²' : 'Sin dibujo') + '</b></span>' +
             '<span><small>' + (v.e === 'sin_dibujo' ? 'Zona de referencia' : 'Dibujado ahora') + '</small><b>' + num(v.a) + ' m²</b></span></div>' +
-            '<small class="mv-pie">Propuesta. Base: ' + esc(v.f) + '.</small></div>';
+            '<small class="mv-pie">Propuesta. Base: ' + esc(v.f) + '.</small>' + dib + '</div>';
     }
     function contar(lista) {
         var c = { clara: 0, confirmar: 0, sin_dibujo: 0 };
@@ -51,6 +52,8 @@
 
     // Barra de Manto Verde. api: { map, asegurar(c, fn), prender(c), capas(mr), resaltar(mr), decodificar, L, toast }
     function iniciar(api) {
+        raiz.MantoVerde.api = api;   // para ✏️ Dibujar parte (src/mapa/manto_dibujo_ui.js)
+        raiz.dispatchEvent(new Event('manto-listo'));
         var barra = document.getElementById('manto-barra'), D = raiz.mantoResumen;
         if (!barra || !D) return;
         var cuenta = contar(D.revisadas), turno = {}, antes = null;
