@@ -21,6 +21,14 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      // iPhone + service worker: un <link rel="stylesheet" crossorigin> a veces no se aplica y la página queda pelada
+      name: 'css-sin-crossorigin',
+      enforce: 'post',
+      transformIndexHtml(html) {
+        return html.replace(/<link rel="stylesheet" crossorigin href=/g, '<link rel="stylesheet" href=');
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -51,20 +59,28 @@ export default defineConfig({
         globIgnores: ['data/**', '**/*.map'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: null,
+        importScripts: ['sw-paginas.js'],
         runtimeCaching: [
           {
             // El Mapa rápido (en campo, con poca señal): espera la versión publicada solo 2 s y si no, abre la guardada;
-            // la nueva se sigue bajando y queda para la próxima vez. Va antes de la regla general de páginas
+            // la nueva se sigue bajando y queda para la próxima vez. Va antes de la regla general de páginas.
+            // No sirve la guardada si su CSS ya no está: el celular mostraba la barra partida y el mapa en blanco.
             urlPattern: ({ request, url }) => request.mode === 'navigate' && url.pathname.endsWith('/mapa_rapido.html'),
             handler: 'NetworkFirst',
-            options: { cacheName: 'paginas', networkTimeoutSeconds: 2, matchOptions: { ignoreSearch: true } },
+            options: {
+              cacheName: 'paginas', networkTimeoutSeconds: 2, matchOptions: { ignoreSearch: true },
+              plugins: [{ cachedResponseWillBeUsed: function (arg) { return paginaGuardadaSirve(arg && arg.cachedResponse); } }],
+            },
           },
           {
             // Las páginas: con señal siempre la versión publicada (guardadas, el celular mostraba la vieja hasta
             // abrirla dos veces); sin señal, la última que se abrió. ?lote=... no cuenta para encontrarla guardada
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
-            options: { cacheName: 'paginas', networkTimeoutSeconds: 6, matchOptions: { ignoreSearch: true } },
+            options: {
+              cacheName: 'paginas', networkTimeoutSeconds: 6, matchOptions: { ignoreSearch: true },
+              plugins: [{ cachedResponseWillBeUsed: function (arg) { return paginaGuardadaSirve(arg && arg.cachedResponse); } }],
+            },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes('/data/'),

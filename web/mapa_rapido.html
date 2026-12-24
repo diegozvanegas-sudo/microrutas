@@ -6,6 +6,35 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Mapa</title>
+    <script>
+    // Antes de pintar: en el celular la barra no puede partirse aunque el CSS grande tarde o falle
+    (function () {
+        var mq = window.matchMedia('(max-width: 760px)');
+        function marcar() { document.documentElement.classList.toggle('es-movil', mq.matches); }
+        marcar();
+        if (mq.addEventListener) mq.addEventListener('change', marcar);
+        else if (mq.addListener) mq.addListener(marcar);
+    })();
+    </script>
+    <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; flex-direction: column; background: #f3f6f5; overflow-wrap: anywhere; }
+    #barra { flex: none; min-width: 0; background: #fff; }
+    .fila { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; min-width: 0; }
+    .fila input { flex: 1; min-width: 0; }
+    button, .boton { white-space: nowrap; text-decoration: none; }
+    #map { flex: 1; min-height: 0; }
+    #ficha { position: fixed; left: 0; right: 0; bottom: 0; transform: translateY(105%); }
+    #btn-plegar, #btn-completo .ico, #btn-capas, #hoja-capas { display: none; }
+    html.es-movil #btn-completo .txt { display: none; }
+    html.es-movil #btn-completo .ico { display: inline; }
+    html.es-movil .fila > #btn-foto, html.es-movil .fila > #btn-pin, html.es-movil .fila > #btn-plegar { display: none; }
+    html.es-movil #btn-capas { display: inline-flex; position: fixed; left: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 1001; }
+    html.es-movil body.con-ficha #btn-capas, html.es-movil body.con-sel #btn-capas, html.es-movil body:not(.barra-plegada) #btn-capas { display: none; }
+    html.es-movil #hoja-capas { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: #fff;
+        border-radius: 16px 16px 0 0; max-height: 72vh; overflow: auto; transform: translateY(105%); }
+    html.es-movil body:not(.barra-plegada) #hoja-capas { transform: none; }
+    </style>
     <link rel="stylesheet" href="css/leaflet.css">
     <!-- La ortofoto de la Alcaldía es el fondo de siempre: la conexión se abre mientras carga lo demás -->
     <link rel="preconnect" href="https://www.medellin.gov.co">
@@ -38,6 +67,46 @@
     <div class="hoja-cab"><b>Capas del mapa</b><span class="hoja-acc"><button type="button" class="chip quitar-todo" id="hoja-quitar" title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">✕ Quitar todo</button><button type="button" class="primario" id="hoja-listo">Listo</button></span></div>
     <div class="hoja-ubicar" id="hoja-ubicar"></div>
     <div id="hoja-cuerpo"></div></div>
+<script>
+// Lo mismo que ubicarBuscar(), pero en un script normal: si el módulo no arranca, la barra del celular ya quedó en una fila
+(function () {
+    var mq = window.matchMedia('(max-width: 760px)');
+    function acomodar() {
+        if (!mq.matches) return;
+        document.body.classList.add('barra-plegada');
+        var hoja = document.getElementById('hoja-ubicar');
+        var foto = document.getElementById('btn-foto');
+        var pin = document.getElementById('btn-pin');
+        if (hoja && foto && foto.parentNode !== hoja) hoja.appendChild(foto);
+        if (hoja && pin && pin.parentNode !== hoja) hoja.appendChild(pin);
+        var buscar = document.getElementById('buscar');
+        if (buscar && !buscar.getAttribute('data-ph-largo')) {
+            buscar.setAttribute('data-ph-largo', buscar.getAttribute('placeholder') || '');
+            buscar.placeholder = 'Lote, ruta o dirección';
+        }
+        var cuerpo = document.getElementById('hoja-cuerpo');
+        var chips = document.getElementById('chips');
+        if (cuerpo && chips && chips.parentNode !== cuerpo) cuerpo.appendChild(chips);
+    }
+    acomodar();
+    window.addEventListener('load', function () {
+        var b = document.getElementById('btn-buscar');
+        if (!b) return;
+        var m = String(getComputedStyle(b).backgroundColor).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (m && m[1] === '22' && m[2] === '122' && m[3] === '85') {
+            try { sessionStorage.removeItem('mapa-estilos'); } catch (e) {}
+            return;
+        }
+        try {
+            if (sessionStorage.getItem('mapa-estilos') === '1') return;
+            sessionStorage.setItem('mapa-estilos', '1');
+        } catch (e) { return; }
+        var recargar = function () { location.reload(); };
+        if (!window.caches) { recargar(); return; }
+        caches.delete('paginas').then(recargar, recargar);
+    });
+})();
+</script>
 <div class="toast" id="toast"></div>
 
 <script src="js/leaflet.js"></script>
@@ -1722,7 +1791,7 @@ import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras } from '/src/map
     }
     ubicarChips();
     // Celular: la cámara de ubicar y el pin salen de la barra (el buscador queda ancho) y viven en la hoja de Capas
-    var phBuscar = $('buscar').getAttribute('placeholder');
+    var phBuscar = $('buscar').getAttribute('data-ph-largo') || $('buscar').getAttribute('placeholder');
     function ubicarBuscar() {
         var ancla = $('btn-plegar');
         if (movil.matches) {
