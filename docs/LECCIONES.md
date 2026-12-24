@@ -1,5 +1,7 @@
 # Lecciones
 
+- 2026-12-24 · Un cruce como «CR 49 con CL 69» existe también en Bello e Itagüí y el buscador se iba a kilómetros · ubicar con las placas oficiales y medir contra ellas, no solo mirar un par de direcciones.
+- 2026-12-24 · El puerto de `vite preview` ya lo tenía otro programa y las capturas salieron de una versión vieja · usar `--strictPort` y comprobar que la página servida trae el cambio antes de mirar.
 - 2026-12-24 · Una pastilla verde pálida se confunde con los botones de la ficha · «hecho» y «al día» van en blanco sobre `#166534`. En el computador, Leaflet pinta de azul los enlaces de arriba: hay que fijarles el color.
 - 2026-12-24 · En Chrome headless, después de emular `pointer: coarse` el mismo proceso no vuelve a `fine` · un Chrome nuevo por pasada, y primero las vistas con mouse.
 - 2026-12-24 · Cambiar el HTML del Mapa rápido deja a Manto Verde desfasado: `manto_html.mjs` busca el texto exacto y la prueba falla · actualizar ese `pon()` y regenerar solo con `escribirHtml()`. No correr `node tools/generar_manto_verde.mjs` si no cambiaron los dibujos.

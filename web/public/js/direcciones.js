@@ -190,7 +190,25 @@
     // (o no cargaron), con OpenStreetMap en línea (Overpass). caja: [sur, oeste, norte, este] donde buscar;
     // preferir(ll): true si el punto cae en la zona de los lotes (cuando el mismo cruce existe en dos municipios).
     // aviso(texto): opcional, para decir que se pasó a buscar en línea. Devuelve { lat, lng, aprox } o null.
+    // Con js/placas.js cargado (los mapas) manda la nomenclatura oficial: la placa exacta y, si no la hay, el cruce más
+    // cercano a esa cuadra. Sin ese archivo, o si sus datos no bajan, se ubica por cruces.
     window.ubicarDireccion = function (d, caja, preferir, aviso) {
+        if (!window.placasOficiales) return porCruces(d, caja, preferir, aviso);
+        return window.placasOficiales.buscar(d).then(function (o) {
+            if (!o || o.existe) return porCruces(d, caja, preferir, aviso);
+            if (o.punto) return o.punto;
+            if (!o.cerca) return porCruces(d, caja, preferir, aviso).then(function (r) {
+                return r && Object.assign({}, r, { aprox: r.aprox + ', esa vía no está en las placas de Medellín: puede ser de otro municipio' });
+            });
+            return cargarIndice().then(function (ix) {
+                var orden = function (x, y) { return metros(o.cerca, x) - metros(o.cerca, y); };
+                var cruce = ix && puntosEntre(ix, claves(NOMBRES[d.tipo], d.via), claves(CRUZAN[d.tipo], d.cruce)).sort(orden)[0];
+                if (cruce && metros(o.cerca, cruce) < 400) return resolver(d, [cruce], siguientesLocal(ix, d));
+                return { lat: o.cerca.lat, lng: o.cerca.lng, aprox: 'cercana: en la cuadra con placas más parecida' };
+            });
+        });
+    };
+    function porCruces(d, caja, preferir, aviso) {
         var guardada = deCache(d.texto);
         if (guardada) return Promise.resolve(guardada);
         var enCaja = function (p) { return p.lat >= caja[0] && p.lat <= caja[2] && p.lng >= caja[1] && p.lng <= caja[3]; };
@@ -224,5 +242,5 @@
                 return resolver(d, cruces, siguientes, preferir);
             });
         }).then(function (r) { if (r) aCache(d.texto, r); return r; });
-    };
+    }
 })();
