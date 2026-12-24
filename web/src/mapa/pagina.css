@@ -11,7 +11,7 @@ body { display: flex; flex-direction: column; font-family: "Segoe UI", Arial, sa
 button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); padding: var(--espacio-2) var(--espacio-3); cursor: pointer; font-weight: 650; text-decoration: none; white-space: nowrap; display: inline-block; }
 .primario { color: #fff; background: var(--brand); }
 .primario:hover { background: var(--brand-dark); }
-.secundario { color: var(--brand); background: var(--marca-suave); }
+.secundario { color: var(--marca-oscura); background: var(--marca-suave); }
 .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: var(--radio-pill); border: 1px solid var(--line); background: var(--superficie); color: var(--ink); font-weight: 600; font-size: 13px; }
@@ -96,7 +96,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 #leyenda .ley-nada { color: #92400e; font-weight: 600; }
 .ficha-lote .ruta-estado { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .ruta-estado.pendiente { color: var(--peligro); background: var(--peligro-suave); }
-.ruta-estado.hecho { color: #14532d; background: #dcfce7; } /* --ok sobre --ok-suave no se leía en el celular */
+.ruta-estado.hecho { color: #fff; background: #166534; } /* pastilla pálida: se confundía con los botones */
 .ruta-estado.cerrado { color: #334155; background: #e2e8f0; }
 .ficha-lote .linea-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
 .ficha-lote .linea-estado .ruta-estado { margin-top: 0; }
@@ -209,7 +209,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 /* Leaflet pinta de azul todos los enlaces del mapa: se fuerzan los colores de los botones */
 .ficha-lote .acciones a.primario { color: #fff; background: var(--brand); }
 .ficha-lote .acciones a.primario:hover { color: #fff; background: var(--brand-dark); }
-.ficha-lote .acciones a.secundario { color: var(--brand); background: var(--marca-suave); }
+.ficha-lote .acciones a.secundario { color: var(--marca-oscura); background: var(--marca-suave); }
 .ficha-lote .acciones a.secundario:hover { color: var(--brand-dark); background: #dcf1e7; }
 .leaflet-popup-content .ficha-lote { min-width: 250px; }
 /* Secciones plegables de la ficha: se toca el encabezado; plegada deja ver una línea de resumen. Se recuerda en el equipo */
@@ -356,7 +356,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .chip.modo[aria-pressed="true"] { border-color: #7c3aed; background: #f3e8ff; outline: 1px solid #7c3aed; outline-offset: -2px; }
 .ficha-lote .ruta-estado.vencido { color: var(--peligro); background: var(--peligro-suave); }
 .ficha-lote .ruta-estado.pronto { color: var(--aviso); background: var(--aviso-suave); }
-.ficha-lote .ruta-estado.aldia { color: #14532d; background: #dcfce7; }
+.ficha-lote .ruta-estado.aldia { color: #fff; background: #166534; }
 .ficha-lote .ruta-estado.visitado-q { color: #1e3a8a; background: #e0e7ff; }
 .ficha-lote .ruta-estado.prog { color: var(--marca); background: var(--marca-suave); }
 .ficha-lote .ruta-estado.prog-no { color: #475569; background: #f1f5f9; }
@@ -478,6 +478,9 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .ficha-lote .acc-arriba .boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     min-width: 0; min-height: 48px; padding: 6px 2px; white-space: normal; text-align: center; font-size: 12px; line-height: 1.15; }
 .ficha-lote .acc-arriba .ico .n { max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.leaflet-container .ficha-lote .acc-arriba a.primario,
+.leaflet-container .ficha-lote .acc-arriba a.primario:hover { color: #fff; background: var(--brand); }
+.leaflet-container .ficha-lote .acc-arriba a.secundario { color: var(--marca-oscura); background: var(--marca-suave); }
 .ficha-lote .acc-arriba a.subsanar-btn { color: #fff; background: var(--ok); }
 .ficha-lote .acc-arriba a.subsanar-btn:hover { color: #fff; background: #166534; }
 .ficha-lote .acc-arriba a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
