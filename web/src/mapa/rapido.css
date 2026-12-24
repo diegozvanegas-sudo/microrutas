@@ -106,6 +106,7 @@
 .rd-firma { margin: 0; font-size: 12.5px; color: var(--muted, #64748b); }
 .rd-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; }
 .rd-acc .boton, .rd-acc button { flex: 1 1 140px; min-height: 40px; padding: 8px 12px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.rd-acc [hidden] { display: none; }
 .rd-sinmapa { flex: 1 1 140px; font-size: 13px; font-weight: 700; color: #b45309; text-align: center; }
 .rd-al2 b, .rd-no_coincide b, .rd-res.rd-no_coincide { color: #b91c1c; }
 .rd-al1 b, .rd-campo b { color: #b45309; }

@@ -1,20 +1,27 @@
-// ✏️ Dibujar parte en 🌱 Manto Verde (solo manto_verde.html): en la ficha del lote se agrega una parte o se quita un pedazo
-// tocando las esquinas. Queda en la tabla manto_dibujos (0044) para todo el equipo; es una propuesta y no cambia el lote.
-// Las cuentas están en manto_dibujo.js; el mapa llega por window.MantoVerde.api (public/js/manto_verde.js).
+// ✏️ Dibujar parte: se agrega una parte del lote o se quita un pedazo tocando las esquinas. En 🌱 Manto Verde sale en la ficha;
+// en las dos páginas, en la ventana 📝 Revisar la descripción (revdesc_ui.js, por MantoDibujo.enlazar).
+// Queda en la tabla manto_dibujos (0044) para todo el equipo; es una propuesta y no cambia el lote.
+// Las cuentas están en manto_dibujo.js; el mapa llega por window.MantoVerde.api (public/js/manto_verde.js) o window.MapaDibujo (mapa_rapido.html).
 import { supabase, configurado } from '../supabase.js';
 import { porPartes } from '../delta.js';
-import { areaNeta, areaForma, falta, insertar, redondear, deFilas, puedeCambiar, MAX_PUNTOS } from './manto_dibujo.js';
+import { areaNeta, areaForma, falta, insertar, redondear, deFilas, puedeCambiar, esDeManto, MAX_PUNTOS } from './manto_dibujo.js';
+import './manto_dibujo.css';
 
 var COPIA = 'manto_dibujos', COLOR = { agregar: '#0ea5e9', quitar: '#dc2626' };
 var api = null;
 // estado: cargando · sesion (falta iniciarla) · senal · falta (base sin 0044) · listo
 var dibujos = [], usuario = '', admin = false, estado = 'cargando', capa = null, actual = null, ocupado = false, barra, lienzo;
+// vent: el bloque dentro de la ventana de revisión { nodo, mr, cuad, area, esc, salir, volver, nota } · fijos: lotes sin polígono que se están revisando
+var vent = null, fijos = {};
 
 function num(n) { return Math.round(n).toLocaleString('es-CO'); }
 function de(mr) { return dibujos.filter(function (d) { return d.mr === mr; }); }
 function mrDe(lote) { return lote && lote.m ? String(lote.m).toUpperCase() : ''; }
 function fecha(t) { var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }); }
-function repintarFicha() { window.dispatchEvent(new Event('ficha-datos')); }
+function repintarFicha() { window.dispatchEvent(new Event('ficha-datos')); pintarVentana(); }
+function ventanaAbierta() { return !!(vent && vent.nodo.isConnected); }
+// Con la ventana abierta el aviso del mapa queda tapado: se dice dentro de ella
+function decir(t) { if (ventanaAbierta()) { vent.nota = t; pintarVentana(); } else api.toast(t); }
 function copiar() { try { localStorage.setItem(COPIA, JSON.stringify({ usuario: usuario, filas: dibujos })); } catch (e) { /* sin espacio: solo falta la copia sin señal */ } }
 
 // Los polígonos del lote en el mapa, como [lon, lat]. Sin los de punto aproximado ni los 🔴 «Por definir»: esos son una
@@ -31,15 +38,13 @@ function areaCon(mr, lista) {
     return areaNeta(delLote(mr), f('agregar'), f('quitar'));
 }
 
-// ---------- Ficha (la llama MantoVerde.ficha) ----------
-function ficha(lote, esc) {
-    var mr = mrDe(lote);
-    if (!mr || !api || estado === 'falta') return '';
+// Lo dibujado en un lote, con su área frente a d (m²; contra: con qué se compara)
+function htmlDibujos(mr, d, contra, esc) {
     var lista = de(mr), h = '';
     if (lista.length) {
-        var a = areaCon(mr, lista), d = lote.v && lote.v.d, dif = d ? Math.round((a - d) / d * 100) : null;
+        var a = areaCon(mr, lista), dif = d ? Math.round((a - d) / d * 100) : null;
         h += '<div class="mvd-total">Con lo dibujado por el equipo: <b>' + num(a) + ' m²</b>' +
-            (dif == null ? '' : ' <span>(' + (dif === 0 ? 'igual a' : Math.abs(dif) + ' % ' + (dif > 0 ? 'más que' : 'menos que')) + ' la descripción)</span>') + '</div>' +
+            (dif == null ? '' : ' <span>(' + (dif === 0 ? 'igual a' : Math.abs(dif) + ' % ' + (dif > 0 ? 'más que' : 'menos que')) + ' ' + contra + ')</span>') + '</div>' +
             '<ul class="mvd-lista">' + lista.map(function (x) {
                 return '<li><span class="mvd-que"><i class="mvd-' + x.tipo + '"></i><span><b>' + (x.tipo === 'agregar' ? 'Parte agregada' : 'Pedazo quitado') + ' · ' + num(areaForma(x.forma)) + ' m²</b><small>' +
                     esc([x.quien, fecha(x.creado)].filter(Boolean).join(' · ')) + '</small></span></span>' +
@@ -47,6 +52,14 @@ function ficha(lote, esc) {
                         '<button type="button" class="boton secundario" data-mvd-borrar="' + esc(x.id) + '">Borrar</button></span>' : '') + '</li>';
             }).join('') + '</ul>';
     }
+    return h;
+}
+
+// ---------- Ficha (la llama MantoVerde.ficha) ----------
+function ficha(lote, esc) {
+    var mr = mrDe(lote);
+    if (!mr || !api || estado === 'falta') return '';
+    var h = htmlDibujos(mr, lote.v && lote.v.d, 'la descripción', esc);
     if (estado === 'listo') h += '<div class="mvd-bot mvd-nuevo"><button type="button" class="boton secundario" data-mvd="agregar" data-mr="' + esc(mr) + '">✏️ Dibujar parte</button>' +
         '<button type="button" class="boton secundario" data-mvd="quitar" data-mr="' + esc(mr) + '">✂️ Quitar pedazo</button></div>';
     else if (estado === 'sesion') h += '<small class="mv-pie">Para dibujar partes de este lote, inicie sesión en la app y vuelva a abrir Manto Verde.</small>';
@@ -54,11 +67,39 @@ function ficha(lote, esc) {
     return '<div class="mvd">' + h + '</div>';
 }
 
+// ---------- En la ventana 📝 Revisar la descripción ----------
+function pintarVentana() {
+    if (!ventanaAbierta()) { vent = null; return; }
+    var v = vent, h = v.nota ? '<p class="mvd-nota" role="status">' + v.esc(v.nota) + '</p>' : '';
+    if (estado === 'cargando' || !v.cargado) h += '<span class="mvd-pie">Cargando el dibujo del lote…</span>';
+    else if (estado === 'falta') h += '<span class="mvd-pie">Todavía no se puede dibujar: falta la tabla en la base (migración 0044) o esta cuenta no tiene acceso.</span>';
+    else {
+        var hay = delLote(v.mr).length > 0;
+        h += htmlDibujos(v.mr, v.area, 'el contrato', v.esc);
+        if (estado !== 'listo') h += '<span class="mvd-pie">No se pudo consultar lo dibujado (¿sin señal o sin sesión?). Para dibujar, vuelva a abrir el mapa con señal.</span>';
+        else h += '<div class="mvd-bot mvd-nuevo"><button type="button" class="boton secundario" data-mvd="agregar" data-mr="' + v.esc(v.mr) + '">✏️ Dibujar parte</button>' +
+            (hay || de(v.mr).some(function (d) { return d.tipo === 'agregar'; }) ? '<button type="button" class="boton secundario" data-mvd="quitar" data-mr="' + v.esc(v.mr) + '">✂️ Borrar pedazo</button>' : '') + '</div>' +
+            '<span class="mvd-pie">' + (hay ? '' : 'Este lote no tiene polígono: dibújelo completo. ') + 'La ventana se cierra para dibujar y vuelve con lo que lleva escrito. Es una propuesta: no cambia el lote oficial.</span>';
+    }
+    v.nodo.innerHTML = '<div class="mvd mvd-ventana">' + h + '</div>';
+}
+// v: { nodo, mr, cuad, area, esc, nota, salir(): cierra la ventana guardando lo escrito, volver(nota): la abre otra vez }
+function enlazar(v) {
+    vent = v; fijos[v.mr] = true;
+    v.cargado = !v.cuad || api.capas(v.mr).length > 0;
+    if (!v.cargado) api.asegurar(v.cuad, function () { v.cargado = true; if (vent === v) pintarVentana(); });
+    pintarVentana(); pintarLuego();
+}
+
 // ---------- En el mapa: solo los de los lotes que se están viendo ----------
 var firma = '', reloj = 0;
 function pintar() {
     var ver = dibujos.filter(function (d) {
-        return (!actual || actual.id !== d.id) && api.capas(d.mr).some(function (c) { return api.map.hasLayer(c); });
+        var cs = api.capas(d.mr);
+        if (actual && actual.id === d.id) return false;
+        if (!cs.length) return !!fijos[d.mr];   // sin polígono: solo el que se está revisando
+        // Los de la cuadrilla redibujada parten de la forma de Manto Verde: en el Mapa rápido confundirían
+        return (window.MantoVerde || !esDeManto(cs[0].lote.c)) && cs.some(function (c) { return api.map.hasLayer(c); });
     }), f = JSON.stringify(ver);
     if (f === firma) return;
     firma = f;
@@ -67,6 +108,8 @@ function pintar() {
         var p = api.L.polygon(d.forma.map(function (q) { return [q[1], q[0]]; }), { pane: 'dibujos', renderer: lienzo, bubblingMouseEvents: false, color: COLOR[d.tipo], weight: 3, dashArray: d.tipo === 'quitar' ? '7 5' : null,
             fillColor: d.tipo === 'quitar' ? '#7f1d1d' : '#facc15', fillOpacity: .5 });
         p.on('click', function (e) { abrirFicha(d.mr, e.latlng); });
+        // Mantener presionado (o clic derecho) pone el pin, igual que sobre un lote
+        p.on('contextmenu', function (e) { api.map.fire('contextmenu', e); });
         return p;
     })).addTo(api.map);
 }
@@ -80,6 +123,7 @@ function abrirFicha(mr, donde) {
 function pintarBarra(error) {
     var n = actual.pts.length, no = falta(actual.pts), quitar = actual.tipo === 'quitar', prev = dibujos.filter(function (d) { return d.mr === actual.mr && d.id !== actual.id; });
     var ayuda = n >= 3 && no ? '⚠ ' + no : actual.id ? 'Arrastre un punto para moverlo, tóquelo para borrarlo o toque el mapa para agregar otro.'
+        : n < 3 && actual.sinLote ? 'Ubique el sitio en el mapa (puede usar el buscador) y toque las esquinas en orden.'
         : n < 3 ? 'Toque las esquinas en orden, siguiendo el borde.' : 'Siga marcando o arrastre un punto para corregirlo.';
     var total = no ? '' : ' · el lote queda en <b>' + num(areaCon(actual.mr, prev.concat([{ tipo: actual.tipo, forma: actual.pts }]))) + ' m²</b>';
     barra.innerHTML = '<span><b>' + (quitar ? '✂️ Quitar pedazo' : '✏️ Dibujar parte') + '</b> · ' + (n < 3 ? n + (n === 1 ? ' punto' : ' puntos') : '<b>' + num(areaForma(actual.pts)) + ' m²</b>' + total) + '</span>' +
@@ -110,15 +154,23 @@ function pintarDibujo() {
 }
 function recordar() { actual.antes.push(actual.pts.slice()); }
 function empezar(mr, tipo, dibujo) {
-    if (actual) return api.toast('Ya hay un dibujo abierto: guárdelo o cancélelo primero.');
+    if (actual) return decir('Ya hay un dibujo abierto: guárdelo o cancélelo primero.');
+    var v = ventanaAbierta() ? vent : null, partes = api.capas(mr);
+    if (v) {
+        vent = null; v.salir();
+        if (partes.length && !partes.some(function (c) { return api.map.hasLayer(c); })) api.prender(String(partes[0].lote.c));
+    }
     // nuevo: el id sale de aquí, para que reintentar un guardado no lo deje repetido
-    actual = { mr: mr, tipo: tipo, id: dibujo ? dibujo.id : '', nuevo: !dibujo && window.crypto && crypto.randomUUID ? crypto.randomUUID() : undefined, pts: dibujo ? dibujo.forma.slice() : [], antes: [], capa: api.L.layerGroup().addTo(api.map), linea: null };
+    actual = { mr: mr, tipo: tipo, id: dibujo ? dibujo.id : '', nuevo: !dibujo && window.crypto && crypto.randomUUID ? crypto.randomUUID() : undefined, pts: dibujo ? dibujo.forma.slice() : [], antes: [], capa: api.L.layerGroup().addTo(api.map), linea: null,
+        volver: v && v.volver, sinLote: !partes.length };
     api.map.closePopup();
     document.getElementById('ficha-cerrar').click();
     document.body.classList.add('mvd-dibujando');
     api.map.doubleClickZoom.disable();
     pintar(); pintarDibujo();
     var caja = api.L.latLngBounds(dibujo ? dibujo.forma.map(function (q) { return [q[1], q[0]]; }) : []);
+    // Desde la ventana el mapa puede estar en otro lado: se lleva al lote
+    if (v && !dibujo) partes.forEach(function (c) { caja.extend(c.getBounds()); });
     if (caja.isValid()) api.map.fitBounds(caja, { padding: [60, 120], maxZoom: 20 });
 }
 function terminar() {
@@ -128,6 +180,10 @@ function terminar() {
     document.body.classList.remove('mvd-dibujando');
     api.map.doubleClickZoom.enable();
     pintar();
+}
+// Al terminar se vuelve a donde se empezó: la ventana de revisión o la ficha del lote
+function regresar(a, nota) {
+    if (a.volver) a.volver(nota); else { if (nota) api.toast(nota); abrirFicha(a.mr); }
 }
 function motivo(e) {
     var t = (e && e.message) || '';
@@ -155,8 +211,7 @@ async function guardar() {
         copiar();
         ocupado = false;
         terminar();
-        api.toast(a.tipo === 'quitar' ? 'Guardado: ese pedazo queda por fuera del lote.' : 'Guardado: la parte quedó en el lote.');
-        abrirFicha(a.mr);
+        regresar(a, a.tipo === 'quitar' ? 'Guardado: ese pedazo queda por fuera del lote.' : 'Guardado: la parte quedó en el lote.');
     } catch (e) { ocupado = false; pintarBarra(motivo(e)); }
 }
 async function borrar(id, b) {
@@ -168,8 +223,8 @@ async function borrar(id, b) {
         if (!r.data.length) throw new Error('es de otra persona o ya no existe.');
         dibujos = dibujos.filter(function (d) { return d.id !== id; });
         copiar(); pintar();
-        api.toast('Dibujo borrado.');
-    } catch (e) { api.toast('No se borró: ' + (navigator.onLine ? e.message : 'no hay señal.')); }
+        decir('Dibujo borrado.');
+    } catch (e) { decir('No se borró: ' + (navigator.onLine ? e.message : 'no hay señal.')); }
     repintarFicha();
 }
 
@@ -185,7 +240,7 @@ function escuchar() {
     barra.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-mvd-fin]');
         if (!b || !actual || ocupado) return;
-        if (b.dataset.mvdFin === 'cancelar') { var mr = actual.mr; terminar(); return abrirFicha(mr); }
+        if (b.dataset.mvdFin === 'cancelar') { var a = actual; terminar(); return regresar(a); }
         if (b.dataset.mvdFin === 'deshacer') { if (actual.antes.length) { actual.pts = actual.antes.pop(); pintarDibujo(); } return; }
         guardar();
     });
@@ -201,7 +256,15 @@ function escuchar() {
         pintarDibujo();
     }, true);
     cont.addEventListener('contextmenu', function (ev) { if (actual) { ev.preventDefault(); ev.stopPropagation(); } }, true);
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && actual && !ocupado) terminar(); });
+    document.addEventListener('keydown', function (ev) { 
+        if (ev.key !== 'Escape' || !actual || ocupado || ev.defaultPrevented) return;
+        // Esc en el buscador o en otra ventana es para eso, no para botar el dibujo
+        if (document.querySelector('dialog[open]') || (ev.target.closest && ev.target.closest('input, textarea, select'))) return;
+        var a = actual;
+        ev.preventDefault();   // que la misma tecla no cierre la ventana que se vuelve a abrir
+        terminar();
+        if (a.volver) setTimeout(a.volver, 0);
+    });
     // Los botones de la ficha: en captura, porque Leaflet frena los clics de su ventana
     document.addEventListener('click', function (ev) {
         var b = ev.target.closest && ev.target.closest('[data-mvd], [data-mvd-corregir], [data-mvd-borrar]');
@@ -239,11 +302,12 @@ async function cargar() {
     } catch (e) { estado = /^(42P01|PGRST205)$/.test(e.code || '') ? 'falta' : 'senal'; }
 }
 
-// La página entrega el mapa cuando termina de armarlo, casi siempre después de este archivo
+// Manto Verde entrega el mapa cuando termina de armarlo, casi siempre después de este archivo. En el Mapa rápido este archivo
+// se pide después (main.js o la ventana de revisión), con el mapa ya listo
 function iniciar() {
-    api = window.MantoVerde.api;
-    window.MantoDibujo = { ficha: ficha };
+    api = window.MantoVerde ? window.MantoVerde.api : window.MapaDibujo;
+    window.MantoDibujo = { ficha: ficha, enlazar: enlazar, ocupado: function () { return !!actual; } };
     escuchar();
     cargar().catch(function () { estado = 'senal'; }).then(function () { pintar(); repintarFicha(); });
 }
-if (window.MantoVerde && window.MantoVerde.api) iniciar(); else window.addEventListener('manto-listo', iniciar, { once: true });
+if (window.MantoVerde ? window.MantoVerde.api : window.MapaDibujo) iniciar(); else window.addEventListener('manto-listo', iniciar, { once: true });

@@ -4,8 +4,11 @@
 // al empezar solo se baja una lista ligera (microrruta, cuadrilla, alerta) y las revisiones. Avisa con «revdesc-cambio».
 import { filaRevision, inicial, cuentas, cuadrillas, filtrar, COLUMNAS, filasExcel } from './revdesc.js';
 import * as H from './revdesc_html.js';
+import { esc } from './rapido_html.js';
+import { esDeManto } from './manto_dibujo.js';
 
 var LIGERA = 'mr, cuadrilla, lote, alerta, motivo, npol', PREF = 'rapido_revdesc_filtro', PAGINA = 1000;
+var OPCIONES = ['dir_ok', 'area_ok', 'mapa', 'claridad', 'estado'], BORRADOR = 'revdesc_borrador';   // borrador: lo escrito, al pasar a Manto Verde a dibujar
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
 function cambio() { window.dispatchEvent(new Event('revdesc-cambio')); }
@@ -40,6 +43,20 @@ export function crearRevDesc(x) {
         } catch (e) { lista = []; porMr = {}; }   // sin la 0040, sin permiso de contrato o sin señal: no aparece
         listos = true;
         cambio();
+        llegaDelMapa();
+    }
+    // Manto Verde abierto desde la revisión del Mapa rápido (?revisar=): la misma ventana, con lo que ya estaba escrito
+    // El borrador se borra solo cuando la ventana ya abrió: sin señal, al recargar sigue ahí
+    async function llegaDelMapa() {
+        var u = new URL(location.href), mr = String(u.searchParams.get('revisar') || '').toUpperCase(), b = leer(BORRADOR, null);
+        if (!mr) return;
+        if (!porMr[mr]) return setTimeout(function () {   // la página pone su aviso después de este archivo
+            x.avisar('No se pudo abrir la revisión de ' + mr + ' (¿sin señal?). Lo que escribió sigue guardado en este equipo: recargue la página.');
+        }, 1000);
+        if (!(await revisar(mr, null, b && b.mr === mr ? b.valores : null))) return;
+        u.searchParams.delete('revisar');
+        history.replaceState(history.state, '', u);
+        try { localStorage.removeItem(BORRADOR); } catch (e) { /* nada */ }
     }
     cargar();
 
@@ -64,31 +81,78 @@ export function crearRevDesc(x) {
         cambio();
     }
     function nombre(of) { return of.lote && of.lote !== 'NA' ? 'Lote ' + of.lote + ' · ' + of.mr : of.mr; }
-    function valor(campo) { var i = x.el(campo).querySelector('input:checked'); return i ? i.value : ''; }
+    function valor(campo) { var i = x.el('rd-' + campo).querySelector('input:checked'); return i ? i.value : ''; }
 
-    // Formulario de una microrruta. volver: al guardar o cerrar, vuelve a la lista
-    async function revisar(mr, volver) {
+    function leerForm() {
+        var o = { obs: x.el('obs').value, propuesta: x.el('propuesta').value };
+        OPCIONES.forEach(function (k) { o[k] = valor(k); });
+        return o;
+    }
+    function ponerForm(o) {
+        x.el('obs').value = o.obs || ''; x.el('propuesta').value = o.propuesta || '';
+        OPCIONES.forEach(function (k) { x.el('rd-' + k).querySelectorAll('input').forEach(function (i) { marcar(i, i.value === o[k]); }); });
+    }
+    function marcar(i, si) { i.checked = si; if (si) i.dataset.puesta = '1'; else delete i.dataset.puesta; }
+    // Borrar, copiar la oficial, limpiar y desmarcar. Deshacer vale hasta que se vuelva a escribir o marcar algo
+    function herramientas(cont, of) {
+        var antes = null;
+        function deshacer(o) { antes = o; cont.querySelectorAll('[data-rd-deshacer]').forEach(function (b) { b.hidden = !o; }); }
+        function cambiar(nuevo) { var a = leerForm(); ponerForm(Object.assign({}, a, nuevo)); deshacer(a); x.estado(''); }
+        cont.addEventListener('input', function () { deshacer(null); });
+        cont.addEventListener('click', function (ev) {
+            var i = ev.target;
+            if (i.matches('.rd-opc input')) {   // tocar la que ya estaba marcada la desmarca
+                var ya = i.dataset.puesta === '1';
+                i.closest('.rd-opc').querySelectorAll('input').forEach(function (r) { marcar(r, r === i && !ya); });
+                if (ya) deshacer(null);
+                return;
+            }
+            var b = i.closest('[data-rd-txt],[data-rd-limpiar],[data-rd-deshacer],[data-rd-manto]');
+            if (!b) return;
+            if (b.hasAttribute('data-rd-manto')) return guardarLS(BORRADOR, { mr: of.mr, valores: leerForm() });
+            if (b.hasAttribute('data-rd-deshacer')) { var a = antes; deshacer(null); return ponerForm(a); }
+            if (b.hasAttribute('data-rd-limpiar')) return cambiar({ dir_ok: '', area_ok: '', mapa: '', claridad: '', estado: '', obs: '', propuesta: '' });
+            cambiar({ propuesta: b.dataset.rdTxt === 'copiar' ? of.descripcion : '' });
+            x.el('propuesta').focus();
+        });
+    }
+
+    // Formulario de una microrruta. volver: al guardar o cerrar, vuelve a la lista. escrito: lo que se llevaba al salir a dibujar
+    async function revisar(mr, volver, escrito, nota) {
+        if (window.MantoDibujo && window.MantoDibujo.ocupado()) return x.avisar('Hay un dibujo abierto: guárdelo o cancélelo primero.');
         mr = String(mr || '').toUpperCase();
         if (!(await x.usuario())) return x.sinSesion('📝 Revisión de la descripción');
         var ligera = porMr[mr];
         if (!ligera) return x.avisar('Esa microrruta no está en la descripción oficial cargada (o no tiene permiso de contrato).');
         var of;
         try { of = await completa(mr); } catch (e) { return x.avisar('No se pudo traer la descripción: ' + mensaje(e) + '.'); }
-        var rev = revs[mr] || null, guardado = false;
+        var rev = revs[mr] || null, guardado = false, enManto = !window.MantoVerde && esDeManto(of.cuadrilla);
         x.abrir({
             titulo: '📝 ' + nombre(of),
             sub: 'Compare la descripción oficial con el mapa (satélite y Street View) y califique. La alerta es una pista para priorizar, no el resultado.',
-            html: H.htmlForm(of, inicial(of, rev), { rev: rev }), foco: false,
+            html: H.htmlForm(of, escrito || inicial(of, rev), { rev: rev, enManto: enManto }), foco: false,
             acciones: (rev ? [{ texto: '🗑 Quitar', clase: 'peligro', izq: true, fn: function () { borrar(mr); } }] : [])
                 .concat([{ texto: '💾 Guardar', clase: 'primario', id: 'ok', fn: enviar }]),
             alCerrar: function () { if (volver && !guardado) setTimeout(volver, 0); }
         });
+        herramientas(x.el('cont'), of);
+        if (!enManto) ponerDibujo(x.el('dibujo'));
+        return true;   // abrió
+        // ✏️ Dibujar o borrar pedazos: la ventana se cierra, se dibuja en el mapa y vuelve con lo escrito
+        async function ponerDibujo(nodo) {
+            try { if (!window.MantoDibujo) { nodo.textContent = 'Cargando el dibujo del lote…'; await import('./manto_dibujo_ui.js'); } }
+            catch (e) { nodo.textContent = 'No se pudo cargar la herramienta de dibujo (¿sin señal?). Cierre y vuelva a abrir la revisión.'; return; }
+            if (!nodo.isConnected || !window.MantoDibujo) return;
+            var lleva = null;
+            window.MantoDibujo.enlazar({ nodo: nodo, mr: mr, cuad: /^\d+$/.test(of.cuadrilla) ? of.cuadrilla : '', area: of.area, esc: esc, nota: nota || '',
+                salir: function () { lleva = leerForm(); guardado = true; x.cerrar(); },
+                volver: function (n) { revisar(mr, volver, lleva, n); } });
+        }
         async function enviar() {
-            var a = filaRevision({ mr: mr, dir_ok: valor('dir_ok'), area_ok: valor('area_ok'), mapa: valor('mapa'), claridad: valor('claridad'), estado: valor('estado'),
-                obs: x.el('obs').value, propuesta: x.el('propuesta').value });
+            var a = filaRevision(Object.assign({ mr: mr, oficial: of.descripcion }, leerForm()));
             if (a.error) {
                 x.estado(a.error, 'error');
-                var c = x.el(a.campo);
+                var c = x.el(OPCIONES.indexOf(a.campo) === -1 ? a.campo : 'rd-' + a.campo);
                 if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); (c.querySelector('input') || c).focus({ preventScroll: true }); }
                 return;
             }

@@ -4412,6 +4412,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         $('buscar').value = lista.join(', ');
         ir(lista, true, q.get('abrir'));
     }
+    // ✏️ Dibujar partes del lote desde 📝 Revisar la descripción (src/mapa/manto_dibujo_ui.js)
+    window.MapaDibujo = { map: map, L: L, toast: toast, asegurar: asegurarCuadrilla,
+        capas: function (mr) { return porMr[mr] || []; },
+        prender: function (c) { if (activas.indexOf(c) === -1) { activas.push(c); mostrarCuadrillas(false); } } };
 })();
 </script>
 </body>

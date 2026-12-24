@@ -120,3 +120,31 @@ test('HTML: escapa lo escrito y muestra lo que corresponde', () => {
     assert.match(l, /data-rd-ir="Z1CC0002"/);
     assert.match(htmlLista([], cuentas([], {}, ''), { revs: {}, ver: 'pendientes' }), /No queda nada por revisar/);
 });
+
+test('guardar: la oficial copiada sin cambios no cuenta como propuesta', () => {
+    const oficial = 'Zona verde peatonal  y franja a lo largo de la carrera 40';
+    const igual = { mr: 'Z1', oficial, propuesta: ' zona verde peatonal y franja a lo largo de la carrera 40 ' };
+    const e = filaRevision({ ...igual, estado: 'no_coincide' });
+    assert.equal(e.campo, 'propuesta'); assert.match(e.error, /igual a la oficial/);
+    assert.equal(filaRevision({ ...igual, estado: 'coincide' }).fila.propuesta, '');
+    const f = filaRevision({ ...igual, propuesta: oficial + ' entre calles 70 y 71A', estado: 'no_coincide' }).fila;
+    assert.equal(f.propuesta, oficial + ' entre calles 70 y 71A');
+    assert.ok(!('oficial' in f));                                          // no se manda a la base
+    assert.match(filaRevision({ mr: 'Z1', oficial: '', propuesta: '', estado: 'no_coincide' }).error, /escriba la descripción propuesta/);
+});
+
+test('formulario: el texto y el dibujo van antes de las preguntas; la cuadrilla 4 se dibuja en Manto Verde', () => {
+    const of = { mr: 'Z1CC0055', cuadrilla: '4', alerta: 2, npol: 2, descripcion: 'Zona verde', area: 1408, area_dib: 2377 };
+    const f = htmlForm(of, { ...inicial(of, null), estado: 'campo', propuesta: '</textarea><img src=x>' }, { rev: null, enManto: false });
+    assert.ok(f.indexOf('data-mr="propuesta"') < f.indexOf('data-mr="dibujo"') && f.indexOf('data-mr="dibujo"') < f.indexOf('data-mr="rd-dir_ok"'));
+    assert.ok(!f.includes('data-mr="estado"'));                             // ese nombre es de la línea de mensajes de la ventana
+    assert.equal(f.split('data-mr="propuesta"').length, 2);
+    assert.ok(!f.includes('<img'));
+    assert.match(f, /data-rd-txt="copiar"/); assert.match(f, /data-rd-limpiar/);
+    assert.match(f, /value="campo" checked data-puesta="1"/);
+    assert.ok(!f.includes('manto_verde.html'));
+    const m = htmlForm(of, inicial(of, null), { rev: null, enManto: true });
+    assert.match(m, /data-seccion="manto"/); assert.match(m, /manto_verde\.html\?mr=Z1CC0055&revisar=Z1CC0055/);
+    assert.ok(!m.includes('data-mr="dibujo"'));
+    assert.ok(!htmlForm({ ...of, descripcion: '' }, inicial(of, null), { rev: null }).includes('data-rd-txt="copiar"'));   // nada que copiar
+});

@@ -19,14 +19,31 @@ export function htmlFicha(of, rev) {
 }
 export function resumenFicha(of, rev) { return resumenDe(of, rev).texto; }
 
+// data-mr con «rd-»: «estado» a secas es la línea de mensajes de la ventana (rapido.js) y escribir ahí borraba estas opciones
 function grupo(campo, titulo, v, ayuda) {
-    return '<fieldset class="rd-preg" data-mr="' + campo + '"><legend>' + titulo + '</legend><div class="rd-opc">' +
+    return '<fieldset class="rd-preg" data-mr="rd-' + campo + '"><legend>' + titulo + '</legend><div class="rd-opc">' +
         OPC[campo].map(function (o) {
-            return '<label><input type="radio" name="rd-' + campo + '" value="' + esc(o[0]) + '"' + (v === o[0] ? ' checked' : '') + '><span>' + esc(o[1]) + '</span></label>';
+            return '<label><input type="radio" name="rd-' + campo + '" value="' + esc(o[0]) + '"' + (v === o[0] ? ' checked data-puesta="1"' : '') + '><span>' + esc(o[1]) + '</span></label>';
         }).join('') + '</div>' + (ayuda ? '<span class="mr-ayuda">' + ayuda + '</span>' : '') + '</fieldset>';
 }
 
-// Formulario. of: fila completa de lotes_desc_oficial; rev: lo que se va a mostrar (inicial() de revdesc.js); propuesta: viene sin confirmar
+function textos(of, rev) {
+    return '<div class="mr-campo"><label class="mr-et" for="rd-propuesta">Descripción propuesta (escriba aquí)</label>' +
+        '<textarea id="rd-propuesta" data-mr="propuesta" rows="4" maxlength="' + MAX_PROP + '" placeholder="Qué es + entre qué calles y carreras + qué incluye y qué no">' + esc(rev.propuesta || '') + '</textarea>' +
+        '<div class="rd-acc">' + (of.descripcion ? '<button type="button" class="boton secundario" data-rd-txt="copiar">📋 Copiar la oficial y corregirla</button>' : '') +
+        '<button type="button" class="boton secundario" data-rd-txt="borrar">🧽 Borrar el texto</button>' + DESHACER + '</div>' +
+        '<span class="mr-ayuda">Obligatoria si no coincide. Es una propuesta: no cambia la descripción oficial hasta que EMVARIAS la avale.</span></div>';
+}
+var DESHACER = '<button type="button" class="boton secundario" data-rd-deshacer hidden>↶ Deshacer</button>';
+// Dibujar: en el Mapa rápido, los lotes de la cuadrilla redibujada se dibujan en Manto Verde (enManto)
+function dibujo(of, enManto) {
+    return '<div class="mr-campo"' + (enManto ? ' data-seccion="manto"' : '') + '><span class="mr-et">Dibujo del lote</span>' + (enManto
+        ? '<div class="rd-acc"><a class="boton secundario" data-rd-manto href="manto_verde.html?mr=' + encodeURIComponent(of.mr) + '&revisar=' + encodeURIComponent(of.mr) + '">✏️ Dibujar o borrar en 🌱 Manto Verde</a></div>' +
+            '<span class="mr-ayuda">La cuadrilla ' + esc(of.cuadrilla) + ' ya está redibujada allá. Se abre esta misma revisión, con lo que lleva escrito.</span>'
+        : '<div data-mr="dibujo"></div>') + '</div>';
+}
+
+// Formulario. of: fila completa de lotes_desc_oficial; rev: lo que se va a mostrar (inicial() de revdesc.js); o.rev: lo guardado; o.enManto: se dibuja en Manto Verde
 export function htmlForm(of, rev, o) {
     var a = alertaDe(of.alerta), dif = difArea(of);
     return '<div class="rd-comp">' +
@@ -42,16 +59,17 @@ export function htmlForm(of, rev, o) {
             '</dl>' +
             (of.texto_mapa ? '<details class="rd-mapa"><summary>Texto del mapa (por polígono)</summary><p>' + esc(of.texto_mapa) + '</p></details>' : '') +
         '</div>' +
+        textos(of, rev) + dibujo(of, o.enManto) +
         (esPropuesta(o.rev) ? '<p class="rd-aviso">💡 Hay una <b>propuesta por confirmar</b> en Observaciones' + (o.rev.propuesta ? ' y en la descripción propuesta' : '') +
             '. Revísela y elija el ESTADO: al guardar queda confirmada.</p>' : '') +
+        '<span class="mr-ayuda">Toque otra vez una respuesta para desmarcarla.</span>' +
         grupo('dir_ok', '¿Dirección y calles coinciden?', rev.dir_ok) +
         grupo('area_ok', '¿Área coincide?', rev.area_ok, 'Más de ±20 % merece mirarse; puede estar bien si solo se dibujó el césped.') +
         grupo('mapa', '¿Mapa completo?', rev.mapa, 'El dibujo: ¿cubre todo lo que dice la descripción, ni más ni menos?') +
         grupo('claridad', '¿El texto es claro?', rev.claridad, 'Vaga = no dice qué se corta ni sus límites («Zona verde, lote», «alrededores»).') +
         grupo('estado', 'ESTADO de la descripción *', rev.estado, 'Califica solo el texto; el dibujo va en «¿Mapa completo?».') +
         '<label class="mr-campo"><span class="mr-et">Observaciones</span><textarea data-mr="obs" rows="3" maxlength="' + MAX_OBS + '" placeholder="Qué no cuadra, qué hay que dibujar, qué mirar en campo, cambios de uso…">' + esc(rev.obs || '') + '</textarea></label>' +
-        '<label class="mr-campo"><span class="mr-et">Descripción propuesta</span><textarea data-mr="propuesta" rows="3" maxlength="' + MAX_PROP + '" placeholder="Qué es + entre qué calles y carreras + qué incluye y qué no">' + esc(rev.propuesta || '') + '</textarea>' +
-            '<span class="mr-ayuda">Obligatoria si no coincide. Es una propuesta: no cambia la descripción oficial hasta que EMVARIAS la avale.</span></label>' +
+        '<div class="rd-acc"><button type="button" class="boton secundario" data-rd-limpiar>🧹 Limpiar respuestas y textos</button>' + DESHACER + '</div>' +
         (firma(o.rev) && !esPropuesta(o.rev) ? '<p class="rd-firma">' + esc(firma(o.rev)) + '</p>' : '');
 }
 

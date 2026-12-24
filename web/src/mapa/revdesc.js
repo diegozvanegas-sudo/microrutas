@@ -25,17 +25,22 @@ export function sinMarca(s) { return String(s == null ? '' : s).replace(MARCA, '
 export function esPropuesta(rev) { return !!rev && !rev.estado; }
 
 function valido(campo, v) { return v === '' || (OPC[campo] || []).some(function (x) { return x[0] === v; }); }
+// Mismo texto sin fijarse en mayúsculas ni espacios
+function igualTexto(a, b) { var n = function (s) { return limpio(s).replace(/\s+/g, ' ').toLowerCase(); }; return n(a) === n(b); }
 function limpio(v) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').trim(); }
 
-// d: lo del formulario { mr, dir_ok, area_ok, mapa, claridad, estado, obs, propuesta } → { fila } o { error, campo }
+// d: lo del formulario { mr, dir_ok, area_ok, mapa, claridad, estado, obs, propuesta, oficial } → { fila } o { error, campo }
 export function filaRevision(d) {
     var f = { mr: limpio(d.mr).toUpperCase(), dir_ok: limpio(d.dir_ok), area_ok: limpio(d.area_ok), mapa: limpio(d.mapa), claridad: limpio(d.claridad),
         estado: limpio(d.estado), obs: sinMarca(limpio(d.obs)), propuesta: sinMarca(limpio(d.propuesta)) };
+    // La oficial copiada y sin cambios no es una propuesta
+    var copiada = !!f.propuesta && igualTexto(f.propuesta, d.oficial);
+    if (copiada) f.propuesta = '';
     if (!f.mr) return { error: 'Falta la microrruta.', campo: 'estado' };
     for (var k of ['dir_ok', 'area_ok', 'mapa', 'claridad', 'estado']) if (!valido(k, f[k])) return { error: 'Opción no válida en ' + k + '.', campo: k };
     if (!f.estado) return { error: 'Elija el ESTADO de la descripción: 🟢 Coincide, 🔴 No coincide o 🟡 Ir a campo.', campo: 'estado' };
     if (f.claridad === 'vaga' && f.estado === 'coincide') return { error: 'Una descripción vaga no coincide: márquela 🔴 No coincide y escriba la descripción propuesta.', campo: 'estado' };
-    if (f.estado === 'no_coincide' && !f.propuesta) return { error: 'Si no coincide, escriba la descripción propuesta (qué es, entre qué calles, qué incluye y qué no).', campo: 'propuesta' };
+    if (f.estado === 'no_coincide' && !f.propuesta) return { error: copiada ? 'La descripción propuesta quedó igual a la oficial: corríjala (qué es, entre qué calles, qué incluye y qué no).' : 'Si no coincide, escriba la descripción propuesta (qué es, entre qué calles, qué incluye y qué no).', campo: 'propuesta' };
     if (f.estado === 'campo' && !f.obs) return { error: 'Diga en Observaciones qué hay que mirar en campo.', campo: 'obs' };
     if (f.obs.length > MAX_OBS) return { error: 'Las observaciones pasan de ' + MAX_OBS + ' caracteres.', campo: 'obs' };
     if (f.propuesta.length > MAX_PROP) return { error: 'La descripción propuesta pasa de ' + MAX_PROP + ' caracteres.', campo: 'propuesta' };

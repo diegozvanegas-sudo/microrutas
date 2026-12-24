@@ -288,8 +288,12 @@ function cuandoSeVea(fn) {
     var ir = function () { setTimeout(function () { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 1500 }); else fn(); }, 800); };
     if (document.readyState === 'complete') ir(); else window.addEventListener('load', ir, { once: true });
 }
-cuandoSeVea(deLaBase);
-window.addEventListener('mapa-modo', function (e) { if (e.detail !== 'aseo') deLaBase(); });
+// ✏️ Partes dibujadas de los lotes (en Manto Verde lo carga la página)
+function dibujosDelEquipo() {
+    if (!window.MantoVerde && window.MapaDibujo && leer('rapido_modo', 'todo') !== 'aseo') import('./manto_dibujo_ui.js').catch(function () { /* sin señal: se pide al revisar */ });
+}
+cuandoSeVea(function () { deLaBase(); dibujosDelEquipo(); });
+window.addEventListener('mapa-modo', function (e) { if (e.detail !== 'aseo') { deLaBase(); dibujosDelEquipo(); } });
 window.addEventListener('online', deLaBase);
 
 // La programación del mes (⭐ Especiales y «qué día le toca») sale de la base (programaciones, 0030): si llega una más

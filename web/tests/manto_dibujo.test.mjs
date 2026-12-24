@@ -1,7 +1,9 @@
 // ✏️ Dibujar parte en Manto Verde: áreas, dibujos que no sirven y permisos. Uso: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areaNeta, areaForma, falta, seCruza, insertar, deFilas, puedeCambiar, redondear, MAX_PUNTOS } from '../src/mapa/manto_dibujo.js';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { areaNeta, areaForma, falta, seCruza, insertar, deFilas, puedeCambiar, esDeManto, redondear, MAX_PUNTOS } from '../src/mapa/manto_dibujo.js';
 import { leerManto, areaPol } from '../tools/generar_manto_verde.mjs';
 
 const KY = 111194.9, KX = KY * Math.cos(6.28 * Math.PI / 180);
@@ -85,4 +87,11 @@ test('dibujar parte: cada uno corrige lo suyo y el administrador todo', () => {
     assert.equal(puedeCambiar({ usuario: 'a' }, 'b', true), true);
     assert.equal(puedeCambiar({ usuario: '' }, '', false), false);        // cuenta eliminada y sin sesión
     assert.equal(puedeCambiar({ usuario: '' }, 'b', true), true);
+});
+
+test('dibujar parte: las cuadrillas que se dibujan en Manto Verde son las que esa página redibuja', () => {
+    const w = {};
+    vm.runInNewContext(fs.readFileSync(new URL('../public/js/manto_verde.js', import.meta.url), 'utf8'), { window: w, document: {} });
+    for (let c = 1; c <= 11; c++) assert.equal(esDeManto(String(c)), w.MantoVerde.archivo('lotes_' + c) !== 'lotes_' + c, 'cuadrilla ' + c);
+    for (const v of ['', null, undefined, '14']) assert.equal(esDeManto(v), false);
 });

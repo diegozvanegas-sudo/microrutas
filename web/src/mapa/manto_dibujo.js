@@ -1,6 +1,9 @@
 // ✏️ Dibujar parte en 🌱 Manto Verde: las cuentas, sin mapa ni base (la pantalla está en manto_dibujo_ui.js).
 // Un punto es [lon, lat]. Un polígono es [borde, hueco, …]. Se prueba en tests/manto_dibujo.test.mjs.
 var KY = 111194.9, KX = KY * Math.cos(6.28 * Math.PI / 180);
+// Cuadrillas redibujadas en Manto Verde: sus dibujos parten de esa forma, no de la del Mapa rápido (igual que archivo() en manto_verde.js)
+var REDIBUJADAS = ['4'];
+export function esDeManto(cuad) { return REDIBUJADAS.indexOf(String(cuad == null ? '' : cuad)) !== -1; }
 export var MAX_PUNTOS = 200, MAX_AREA = 200000;   // m²: el triple de la parte más grande dibujada hoy
 
 function cortes(anillo, y) {
