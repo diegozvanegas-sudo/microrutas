@@ -158,6 +158,9 @@ Deno.serve(async (req) => {
   });
   const yo = await sb.auth.getUser();
   if (yo.error || !yo.data.user) return json({ error: 'Inicie sesión.' }, 401);
+  // Rutina usa las mismas cuentas: la sesión sola no basta para enviar desde este número (0025)
+  const entra = await sb.rpc('entra_microrutas');
+  if (entra.data !== true) return json({ error: 'Su cuenta no tiene acceso a Microrrutas.' }, 403);
 
   if (SOLO_ADMIN.has(p.accion)) {
     const admin = await sb.rpc('es_admin');

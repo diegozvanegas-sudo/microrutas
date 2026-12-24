@@ -7,6 +7,7 @@
 //   g.guardar(nuevos)   -> { reportes, donde, aviso }
 //   g.borrar(reporte)   -> { reportes, donde, aviso }
 import { unirReportes, claveReporte } from './cruce.js';
+import { porPartes } from '../delta.js';
 
 var CLAVE = 'cruce_reportes';
 export var SIN_TABLA = 'Los reportes se guardan solo en este equipo: falta aplicar la migración 0022_reportes_ejecucion.sql en Supabase para verlos también en el celular y el computador.';
@@ -18,6 +19,15 @@ function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST2
 function aFila(r) { return { fecha: r.fecha, cuadrilla: r.cuad, items: r.items, texto: r.texto || '', actualizado: new Date().toISOString() }; }
 function deFila(f) { return { fecha: f.fecha, cuad: String(f.cuadrilla), items: f.items || [], texto: f.texto || '' }; }
 
+// Todos los reportes de la base, del más viejo al más nuevo (Supabase entrega 1.000 por vez). Si la base responde un error, lo lanza
+export function leerReportesBase(supabase, columnas) {
+    return porPartes(async function (a, b) {
+        var r = await supabase.from('reportes_ejecucion').select(columnas).order('fecha').order('cuadrilla').range(a, b);
+        if (r.error) throw r.error;
+        return r.data;
+    });
+}
+
 export function crearGuardado(supabase, almacen) {
     almacen = almacen || (typeof localStorage !== 'undefined' ? localStorage : null);
     function local() { try { return JSON.parse(almacen.getItem(CLAVE)) || []; } catch (e) { return []; } }
@@ -28,9 +38,7 @@ export function crearGuardado(supabase, almacen) {
         var mios = local();
         if (!supabase) return { reportes: mios, donde: 'equipo', aviso: 'Sin base de datos: los reportes quedan en este equipo.' };
         try {
-            var res = await supabase.from('reportes_ejecucion').select('fecha, cuadrilla, items, texto').order('fecha');
-            if (res.error) return { reportes: mios, donde: 'equipo', aviso: motivo(res.error) };
-            var base = res.data.map(deFila), enBase = {};
+            var base = (await leerReportesBase(supabase, 'fecha, cuadrilla, items, texto')).map(deFila), enBase = {};
             base.forEach(function (r) { enBase[claveReporte(r)] = 1; });
             // Lo que se pegó sin base (o sin señal) se sube ahora
             var faltan = mios.filter(function (r) { return !enBase[claveReporte(r)] && r.pendiente; });
@@ -39,7 +47,7 @@ export function crearGuardado(supabase, almacen) {
                 if (!sub.error) base = unirReportes(base, faltan.map(function (r) { var c = Object.assign({}, r); delete c.pendiente; return c; }));
             }
             return { reportes: aLocal(base), donde: 'base', aviso: '' };
-        } catch (e) { return { reportes: mios, donde: 'equipo', aviso: SIN_BASE }; }
+        } catch (e) { return { reportes: mios, donde: 'equipo', aviso: motivo(e) }; }
     }
     async function guardar(nuevos) {
         var conMarca = nuevos.map(function (r) { return Object.assign({}, r, { pendiente: true }); });

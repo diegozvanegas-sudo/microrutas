@@ -5,6 +5,7 @@
 // 3) armar el reporte por microrruta. Los resultados se copian a Supabase (public.auditorias_zv, 0018) para verlos en el
 // celular, donde no hay motor: allí la ventana muestra lo guardado.
 import { esc } from './util.js';
+import { porPartes } from '../delta.js';
 import { $, toast, confirmar } from './ui.js';
 
 var API = '/api/zonas-verdes';
@@ -1202,7 +1203,14 @@ var guardadas = [];
 async function cargarGuardadas() {
     $('aud-guardadas').hidden = false;
     $('aud-g-tabla').innerHTML = '<p class="sub">Cargando…</p>';
-    var res = await sb.from('auditorias_zv').select('*').order('quincena').order('microrruta');
+    var res;
+    try {
+        res = { data: await porPartes(async function (a, b) {
+            var r = await sb.from('auditorias_zv').select('*').order('quincena').order('microrruta').order('id').range(a, b);
+            if (r.error) throw r.error;
+            return r.data;
+        }) };
+    } catch (e) { res = { error: e }; }
     if (res.error) {
         $('aud-g-tabla').innerHTML = '<p class="sub">' + esc(/auditorias_zv/.test(res.error.message) ? 'Aún no hay resultados guardados (falta la tabla en Supabase, migración 0018).' : 'Sin conexión: ' + res.error.message) + '</p>';
         return;

@@ -244,9 +244,13 @@ function descuentosDeLaBase(uid) {
 function auditoriasDeLaBase(uid) {
     var marca = leer('mapa_auditorias_marca', null), dia = hoy(), copia = leer('mapa_auditorias', null);
     var completo = pideCompleto(marca, uid, dia) || !Array.isArray(copia);
-    var q = supabase.from('auditorias_zv').select(COLS_AUD).order('actualizado', { ascending: false }).limit(TOPE_AUD);
-    if (!completo) q = q.gte('actualizado', marca.desde);
-    return q.then(function (r) {
+    // De a 1.000 (lo que entrega Supabase), de la más nueva a la más vieja, hasta TOPE_AUD
+    return porPartes(function (a, b) {
+        if (a >= TOPE_AUD) return [];
+        var q = supabase.from('auditorias_zv').select(COLS_AUD).order('actualizado', { ascending: false }).order('id').range(a, b);
+        if (!completo) q = q.gte('actualizado', marca.desde);
+        return q.then(function (r) { if (r.error) throw r.error; return r.data; });
+    }).then(function (filas) { return { data: filas }; }, function (e) { return { error: e }; }).then(function (r) {
         if (r.error) return r;
         var filas = completo ? r.data : mezclarAud(copia, r.data, TOPE_AUD);
         var guardada = true;

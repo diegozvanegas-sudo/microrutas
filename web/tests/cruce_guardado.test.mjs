@@ -13,7 +13,11 @@ function base(opciones) {
         from() {
             if (o.cae) throw new Error('Failed to fetch');
             return {
-                select: () => ({ order: async () => (o.error ? { error: o.error } : { data: o.filas.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)) }) }),
+                select: () => {
+                    const q = { order: () => q, range: async (a, b) => (o.error ? { error: o.error } :
+                        { data: o.filas.slice().sort((x, y) => x.fecha.localeCompare(y.fecha) || x.cuadrilla.localeCompare(y.cuadrilla)).slice(a, Math.min(b + 1, a + 1000)) }) };
+                    return q;
+                },
                 upsert: async (nuevas) => {
                     if (o.error) return { error: o.error };
                     nuevas.forEach((n) => { o.filas = o.filas.filter((f) => !(f.fecha === n.fecha && f.cuadrilla === n.cuadrilla)).concat([n]); });
@@ -39,6 +43,14 @@ test('guardado: con la base, queda en la base y en el equipo', async () => {
     assert.deepEqual(b.o.filas[0].cuadrilla, '4');
     assert.match(b.o.filas[0].actualizado, /^\d{4}-\d{2}-\d{2}T/);   // sin esto el mapa no ve el reporte corregido hasta el día siguiente
     assert.equal((await crearGuardado(b, almacen()).leer()).reportes[0].items.length, 3);   // otro equipo lo ve
+});
+
+test('guardado: con más de 1.000 reportes llegan todos, también los más recientes', async () => {
+    const filas = Array.from({ length: 2300 }, (_, i) => ({ fecha: new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 11))).toISOString().slice(0, 10), cuadrilla: String(i % 11 + 1), items: [], texto: '' }));
+    const r = await crearGuardado(base({ filas }), almacen()).leer();
+    assert.equal(r.reportes.length, 2300);
+    assert.equal(r.reportes.at(-1).fecha, filas.at(-1).fecha);
+    assert.equal(new Set(r.reportes.map((x) => x.fecha + x.cuad)).size, 2300);
 });
 
 test('guardado: sin la tabla (falta la migración) sirve en el equipo y lo dice; al aplicarla, se sube solo', async () => {

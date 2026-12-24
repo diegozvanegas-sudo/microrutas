@@ -11,6 +11,7 @@
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { valorItem, hoy } from '../subsanaciones/util.js';
 import { crearApi } from '../api.js';
+import { leerReportesBase } from '../cruce/guardado.js';
 import { candidatas, conReportes, atrasados, PLAZO_ATRASO, porCuadrilla, yaRequeridas, armar, armarArboles, hayArboles, plantillaPara, aTexto, textoPreaviso, PLAZO_REQ, AVISO, EVID_REPORTE, EVID_ENVIO } from './listos.js';
 import { crearAnexos, carpeta, carpetaReporte, seBorra, TIPOS } from './anexos.js';
 
@@ -43,9 +44,8 @@ export function iniciarListos(dep) {
         try { mios = JSON.parse(localStorage.getItem('cruce_reportes')) || []; } catch (e) { mios = []; }
         if (!dep.supabase) return mios;
         try {
-            var res = await dep.supabase.from('reportes_ejecucion').select('fecha, cuadrilla, items');
-            if (res.error) return mios;
-            var vistos = {}, todos = res.data.map(function (f) { return { fecha: f.fecha, cuad: String(f.cuadrilla), items: f.items || [] }; });
+            var filas = await leerReportesBase(dep.supabase, 'fecha, cuadrilla, items');
+            var vistos = {}, todos = filas.map(function (f) { return { fecha: f.fecha, cuad: String(f.cuadrilla), items: f.items || [] }; });
             todos.forEach(function (r) { vistos[r.fecha + '|' + r.cuad] = 1; });
             // Lo del equipo que todavía no se ha subido también cuenta
             return todos.concat(mios.filter(function (r) { return !vistos[r.fecha + '|' + r.cuad]; }));
