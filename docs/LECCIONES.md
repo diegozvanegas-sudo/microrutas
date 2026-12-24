@@ -1,5 +1,6 @@
 # Lecciones
 
+- 2026-12-24 · El verde `--ok` sobre `--ok-suave` no se lee en las pastillas de la ficha · «hecho» y «al día» van en `#14532d` sobre `#dcfce7`.
 - 2026-12-24 · En Chrome headless, después de emular `pointer: coarse` el mismo proceso no vuelve a `fine` · un Chrome nuevo por pasada, y primero las vistas con mouse.
 - 2026-12-24 · Cambiar el HTML del Mapa rápido deja a Manto Verde desfasado: `manto_html.mjs` busca el texto exacto y la prueba falla · actualizar ese `pon()` y regenerar solo con `escribirHtml()`. No correr `node tools/generar_manto_verde.mjs` si no cambiaron los dibujos.
 - 2026-12-24 · En el celular acostado el aviso fijo y el toast compartían el borde de abajo y el toast tapaba «Reintentar»; la columna no cabía encima de Capas · el toast sube con `--aviso-alto` y, solo si el alto es ≤ 500 px y el puntero es táctil, los controles de arriba van en dos columnas y el menú de Acciones se recorre.

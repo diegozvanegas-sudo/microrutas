@@ -96,7 +96,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 #leyenda .ley-nada { color: #92400e; font-weight: 600; }
 .ficha-lote .ruta-estado { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .ruta-estado.pendiente { color: var(--peligro); background: var(--peligro-suave); }
-.ruta-estado.hecho { color: var(--ok); background: var(--ok-suave); }
+.ruta-estado.hecho { color: #14532d; background: #dcfce7; } /* --ok sobre --ok-suave no se leía en el celular */
 .ruta-estado.cerrado { color: #334155; background: #e2e8f0; }
 .ficha-lote .linea-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
 .ficha-lote .linea-estado .ruta-estado { margin-top: 0; }
@@ -356,7 +356,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .chip.modo[aria-pressed="true"] { border-color: #7c3aed; background: #f3e8ff; outline: 1px solid #7c3aed; outline-offset: -2px; }
 .ficha-lote .ruta-estado.vencido { color: var(--peligro); background: var(--peligro-suave); }
 .ficha-lote .ruta-estado.pronto { color: var(--aviso); background: var(--aviso-suave); }
-.ficha-lote .ruta-estado.aldia { color: var(--ok); background: var(--ok-suave); }
+.ficha-lote .ruta-estado.aldia { color: #14532d; background: #dcfce7; }
 .ficha-lote .ruta-estado.visitado-q { color: #1e3a8a; background: #e0e7ff; }
 .ficha-lote .ruta-estado.prog { color: var(--marca); background: var(--marca-suave); }
 .ficha-lote .ruta-estado.prog-no { color: #475569; background: #f1f5f9; }
