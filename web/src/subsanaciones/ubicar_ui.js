@@ -20,6 +20,7 @@ function cargarScript(src) {
 // El mismo motor del mapa rápido (script clásico): se descarga la primera vez que se usa la herramienta
 async function cargarMotor() {
     if (!window.leerDireccion) await cargarScript('js/direcciones.js');
+    if (!window.placasOficiales) await cargarScript('js/placas.js').catch(function () {});   // sin él se ubica por cruces
     if (!window.crucesCalles) await cargarScript('data/rapido/cruces.js').catch(function () {});
 }
 
@@ -28,7 +29,7 @@ export function iniciarUbicar(dep) {
     var items = [], lugares = [], libretaError = '', turno = 0, ocupado = false, formAbierto = -1;
 
     function hayQueRevisar(it) {
-        return !!it.error || !it.lotes.length || /^cercana/.test(it.aprox) || it.sinAncla || (it.tipo === 'via' && it.otrosTramos > 0 && !it.lotes.length);
+        return !!it.error || !it.lotes.length || /^(cercana|junto)/.test(it.aprox) || it.sinAncla || (it.tipo === 'via' && it.otrosTramos > 0 && !it.lotes.length);
     }
     function distTxt(l) { return l.libreta ? 'libreta: «' + esc(l.libreta) + '»' : l.dist === 0 ? 'la dirección cae dentro' : 'a ' + l.dist + ' m'; }
     function urlLote(l) { return 'mapa_rapido.html?' + (l.lote ? 'lote=' + encodeURIComponent(l.lote) : 'mr=' + encodeURIComponent(l.mr)); }
@@ -58,7 +59,7 @@ export function iniciarUbicar(dep) {
             it.tipo === 'via' && it.otrosTramos ? 'Esta vía también existe en ' + it.otrosTramos + (it.otrosTramos === 1 ? ' sector más' : ' sectores más') + ': se tomó el más cercano a las otras direcciones.' : '';
         return '<article class="ud-item' + (revisar ? ' revisar' : '') + '">' +
             '<div class="ud-tit"><span class="ud-num">' + it.n + '</span><b>' + esc(titulo(it)) + '</b>' +
-                (it.aprox ? '<span class="ud-prec' + (/^cercana/.test(it.aprox) ? ' ojo' : '') + '">' + esc(it.aprox.replace(/, confírmela en el mapa$/, '')) + '</span>' : '') + '</div>' +
+                (it.aprox ? '<span class="ud-prec' + (/^(cercana|junto)/.test(it.aprox) ? ' ojo' : '') + '">' + esc(it.aprox.replace(/, confírmela en el mapa$/, '')) + '</span>' : '') + '</div>' +
             (it.texto !== titulo(it) ? '<div class="sub ud-orig">«' + esc(it.texto) + '»</div>' : '') +
             it.lotes.slice(0, 3).map(htmlLote).join('') +
             (it.lotes.length > 3 ? '<details class="ud-mas"><summary>Ver ' + (it.lotes.length - 3) + (it.lotes.length === 4 ? ' lote más lejano' : ' lotes más lejanos') + '</summary>' + it.lotes.slice(3).map(htmlLote).join('') + '</details>' : '') +

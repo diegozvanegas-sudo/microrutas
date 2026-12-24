@@ -190,7 +190,7 @@
     // (o no cargaron), con OpenStreetMap en línea (Overpass). caja: [sur, oeste, norte, este] donde buscar;
     // preferir(ll): true si el punto cae en la zona de los lotes (cuando el mismo cruce existe en dos municipios).
     // aviso(texto): opcional, para decir que se pasó a buscar en línea. Devuelve { lat, lng, aprox } o null.
-    // Con js/placas.js cargado (los mapas) manda la nomenclatura oficial: la placa exacta y, si no la hay, el cruce más
+    // Con js/placas.js cargado manda la nomenclatura oficial: la placa exacta y, si no la hay, el cruce más
     // cercano a esa cuadra. Sin ese archivo, o si sus datos no bajan, se ubica por cruces.
     window.ubicarDireccion = function (d, caja, preferir, aviso) {
         if (!window.placasOficiales) return porCruces(d, caja, preferir, aviso);

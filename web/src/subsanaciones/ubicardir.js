@@ -268,6 +268,6 @@ export function textoResumen(items, veredicto) {
         });
     });
     lin.push('');
-    lin.push('_Ubicación aproximada (cruce + metros de la placa): confirmar en el mapa._');
+    lin.push('_Ubicación por la placa oficial o, si no figura, aproximada: confirmar en el mapa._');
     return lin.join('\n');
 }

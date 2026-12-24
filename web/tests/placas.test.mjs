@@ -101,7 +101,8 @@ test('placas: una vía que no es de Medellín avisa; sin señal o sin js/placas.
     assert.equal((await m.ubicar('CL 80B # 90A-36')).exacta, true);
 });
 
-test('placas: el Mapa rápido y Manto Verde cargan js/placas.js', () => {
-    for (const p of ['mapa_rapido.html', 'manto_verde.html'])
+test('placas: los mapas, PQR, Descuentos y «Ubicar direcciones» cargan js/placas.js', () => {
+    assert.match(fs.readFileSync(new URL('../src/subsanaciones/ubicar_ui.js', import.meta.url), 'utf8'), /cargarScript\('js\/placas\.js'\)/);
+    for (const p of ['mapa_rapido.html', 'manto_verde.html', 'pqr.html', 'descuentos.html'])
         assert.match(fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8'), /js\/direcciones\.js"><\/script>\s*<script src="js\/placas\.js"/);
 });

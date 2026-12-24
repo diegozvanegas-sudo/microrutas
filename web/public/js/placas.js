@@ -1,6 +1,6 @@
 // Placas oficiales de Medellín (data/rapido/placas/, tools/generar_placas.mjs): con este archivo cargado, ubicarDireccion
-// (js/direcciones.js) pone la dirección justo en su placa y no confunde Medellín con Bello o Itagüí. Lo cargan los mapas;
-// las páginas que no lo cargan siguen ubicando solo por cruces. Lo prueba tests/placas.test.mjs.
+// (js/direcciones.js) pone la dirección justo en su placa y no confunde Medellín con Bello o Itagüí. Lo cargan el Mapa rápido,
+// Manto Verde, PQR, Descuentos y «Ubicar direcciones» de Subsanaciones; sin él se ubica solo por cruces. Lo prueba tests/placas.test.mjs.
 (function () {
     var TIPOS = { calle: ['CL', 'DG'], diagonal: ['DG', 'CL'], carrera: ['CR', 'TV'], transversal: ['TV', 'CR'], circular: ['CQ'] };
     var pedidos = {};
