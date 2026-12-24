@@ -2,6 +2,7 @@
 // (siempre después de generar_mapa_rapido.mjs y detalle_sector.mjs):   node tools/generar_manto_verde.mjs
 // Salidas: manto_verde.html, public/data/rapido/manto_4.js y manto_resumen.js. Los lotes sin revisar quedan idénticos a
 // lotes_4.js y ningún archivo del Mapa rápido se escribe. Los dibujos se arman con tools/manto_verde/.
+// Lo que pinta la interventoría va aparte, en datos/origen/manto_pintado.json, y se suma tal cual como parte nueva.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,6 +25,23 @@ export const decodificar = (r) => { let x = 0, y = 0; const o = []; for (let i =
 const areaAnillo = (r) => { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += (r[j][0] * r[i][1] - r[i][0] * r[j][1]) * KX * KY; return Math.abs(s) / 2; };
 export const areaPol = (pol) => areaAnillo(pol[0]) - pol.slice(1).reduce((a, h) => a + areaAnillo(h), 0);
 const centro = (r) => r.reduce((a, p) => [a[0] + p[0] / r.length, a[1] + p[1] / r.length], [0, 0]);
+
+// Suma lo pintado a mano a los dibujos: { <microrruta>: { nota, partes: [[[lon, lat], …], …] } }
+export function conPintado(manto, pintado) {
+  const microrrutas = { ...manto.microrrutas };
+  for (const [mr, p] of Object.entries(pintado)) {
+    const d = microrrutas[mr];
+    if (!d) throw new Error('manto_pintado.json: ' + mr + ' no está en manto_verde.json');
+    const partes = p.partes.map((r) => ({ nueva: 1, g: [r] }));
+    microrrutas[mr] = { ...d, nota: p.nota || d.nota, fuente: d.fuente + ' + pintado por la interventoría',
+      area: Math.round(d.area + partes.reduce((a, x) => a + areaPol(x.g), 0)), partes: [...d.partes, ...partes] };
+  }
+  return { ...manto, microrrutas };
+}
+export function leerManto() {
+  const lee = (n) => JSON.parse(fs.readFileSync(path.join(WEB, '..', 'datos', 'origen', n), 'utf8'));
+  return conPintado(lee('manto_verde.json'), lee('manto_pintado.json'));
+}
 
 export function armar(base, manto, programacion) {
   const mrs = manto.microrrutas, lotes = [], antes = [], revisadas = [], porMr = {};
@@ -56,7 +74,7 @@ export function escribirHtml() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = path.join(DATA, 'rapido');
-  const manto = JSON.parse(fs.readFileSync(path.join(WEB, '..', 'datos', 'origen', 'manto_verde.json'), 'utf8'));
+  const manto = leerManto();
   const r = armar(leerLotes(fs.readFileSync(path.join(dir, 'lotes_4.js'), 'utf8')), manto, leerData('direcciones_lotes.js', 'direccionesLotes'));
   fs.writeFileSync(path.join(dir, 'manto_4.js'), 'window.mantoAntes=' + JSON.stringify(r.antes) + ';\ncargarLotes("4",' + JSON.stringify(r.datos) + ');\n');
   fs.writeFileSync(path.join(dir, 'manto_resumen.js'), '// Generado con tools/generar_manto_verde.mjs, no editar a mano.\nvar mantoResumen = ' + JSON.stringify(r.resumen) + ';\n');

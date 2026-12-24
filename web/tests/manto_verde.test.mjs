@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { mantoHtml } from '../tools/manto_html.mjs';
-import { armar, leerLotes, decodificar, areaPol } from '../tools/generar_manto_verde.mjs';
+import { armar, conPintado, leerManto, leerLotes, decodificar, areaPol } from '../tools/generar_manto_verde.mjs';
 import { puede, clavePagina } from '../src/secciones.js';
 
 const lee = (r) => fs.readFileSync(new URL('../' + r, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const manto = JSON.parse(lee('../datos/origen/manto_verde.json'));
+const manto = leerManto();
 const base = leerLotes(lee('public/data/rapido/lotes_4.js'));
 function lotesManto() {
     const w = {}; let d;
@@ -96,6 +96,28 @@ test('manto verde: lo guardado tiene la misma forma que lo dibujado (error menor
         }));
         assert.ok(ls.every((l) => !l.u), mr + ': ya no es aproximado');
     }
+});
+
+test('manto verde: lo pintado por la interventoría se suma sin tocar lo ya dibujado', () => {
+    const cuadro = (x) => [[x, 6.27], [x + .0001, 6.27], [x + .0001, 6.2701], [x, 6.2701], [x, 6.27]];
+    const m = { cuadrilla: '4', microrrutas: { A: { estado: 'clara', nota: 'vieja', fuente: 'f', area: 100, partes: [{ nueva: 0, g: [cuadro(-75.55)] }] }, B: { area: 1, partes: [] } } };
+    const copia = plano(m), r = conPintado(m, { A: { partes: [cuadro(-75.56), cuadro(-75.57)] } });
+    assert.deepEqual(m, copia);
+    assert.equal(r.microrrutas.A.partes.length, 3);
+    assert.deepEqual(r.microrrutas.A.partes[0], m.microrrutas.A.partes[0]);
+    assert.ok(r.microrrutas.A.partes.slice(1).every((p) => p.nueva === 1));
+    assert.ok(Math.abs(r.microrrutas.A.area - 346) < 2, String(r.microrrutas.A.area));
+    assert.equal(r.microrrutas.A.nota, 'vieja');
+    assert.equal(r.microrrutas.B, m.microrrutas.B);
+    assert.deepEqual(conPintado(m, {}), m);
+    assert.throws(() => conPintado(m, { Z: { partes: [] } }), /Z no está/);
+});
+
+test('manto verde: El Pomar tiene el lote y las tres franjas que pintó la interventoría', () => {
+    const ls = lotesManto().d.lotes.filter((l) => l.m === 'Z1CC0089');
+    assert.equal(ls.length, 9);
+    assert.ok(Math.abs(manto.microrrutas.Z1CC0089.area - 10452) <= 5);
+    assert.ok(ls.slice(-4).every((l) => l.v.n === 1 && +l.a > 100));
 });
 
 test('manto verde: un lote que no existe se rechaza', () => {
