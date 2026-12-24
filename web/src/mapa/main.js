@@ -256,7 +256,7 @@ function auditoriasDeLaBase(uid) {
 var pedidaBase = false;
 async function deLaBase() {
     if (pedidaBase || !configurado || !supabase) return;
-    if (leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
+    if (!window.MantoVerde && leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
     pedidaBase = true;
     try {
         var s = await supabase.auth.getSession();

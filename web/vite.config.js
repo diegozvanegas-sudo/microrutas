@@ -2,11 +2,16 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { escribirHtml } from './tools/generar_manto_verde.mjs';
 
 // Raíz con la letra de la unidad en mayúscula: en Windows, si la consola entra a la carpeta como «c:\…» (VS Code, Git Bash),
 // vite guarda el <style> de index.html con una ruta y lo busca con otra («C:\…») y la compilación falla con
 // «No matching HTML proxy module found». Con la raíz fija sale igual desde cualquier consola.
 const raiz = dirname(fileURLToPath(import.meta.url)).replace(/^[a-z]:/, (u) => u.toUpperCase());
+
+// 🌱 manto_verde.html sale de mapa_rapido.html: se rearma al compilar para que tenga sus últimas mejoras. Si no se puede,
+// queda la versión anterior y lo demás compila igual (la prueba manto_verde.test.mjs sí lo marca como error)
+try { escribirHtml(); } catch (e) { console.warn('⚠ ' + e.message); }
 
 export default defineConfig({
   // Rutas relativas: funciona igual en la raíz de un dominio o en una subcarpeta (GitHub Pages)
@@ -17,7 +22,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       // Con ruta completa desde la raíz (ver «raiz» arriba)
-      input: Object.fromEntries(Object.entries({ index: 'index.html', mapa_rapido: 'mapa_rapido.html', subsanaciones: 'subsanaciones.html', contrato: 'contrato.html', usuarios: 'usuarios.html', pqr: 'pqr.html', pendientes: 'pendientes.html', informe: 'informe.html', horas: 'horas.html', horarios: 'horarios.html', whatsapp: 'whatsapp.html', revision: 'revision.html', despacho: 'despacho.html', pdf: 'pdf.html', buscar: 'buscar.html', diagnostico: 'diagnostico.html', requerimiento: 'requerimiento.html', radicar: 'radicar.html', cronogramas: 'cronogramas.html', programados: 'programados.html', cruce: 'cruce.html', optimizar: 'optimizar.html', descuentos: 'descuentos.html', espartillos: 'espartillos.html', preguntar: 'preguntar.html', instrumento: 'instrumento.html', tramos: 'tramos.html', criticos: 'criticos.html', analisis: 'analisis.html', base: 'base.html' }).map(([k, f]) => [k, resolve(raiz, f)])),
+      input: Object.fromEntries(Object.entries({ index: 'index.html', mapa_rapido: 'mapa_rapido.html', manto_verde: 'manto_verde.html', subsanaciones: 'subsanaciones.html', contrato: 'contrato.html', usuarios: 'usuarios.html', pqr: 'pqr.html', pendientes: 'pendientes.html', informe: 'informe.html', horas: 'horas.html', horarios: 'horarios.html', whatsapp: 'whatsapp.html', revision: 'revision.html', despacho: 'despacho.html', pdf: 'pdf.html', buscar: 'buscar.html', diagnostico: 'diagnostico.html', requerimiento: 'requerimiento.html', radicar: 'radicar.html', cronogramas: 'cronogramas.html', programados: 'programados.html', cruce: 'cruce.html', optimizar: 'optimizar.html', descuentos: 'descuentos.html', espartillos: 'espartillos.html', preguntar: 'preguntar.html', instrumento: 'instrumento.html', tramos: 'tramos.html', criticos: 'criticos.html', analisis: 'analisis.html', base: 'base.html' }).map(([k, f]) => [k, resolve(raiz, f)])),
     },
   },
   plugins: [

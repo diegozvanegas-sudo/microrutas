@@ -5,6 +5,7 @@ var SERVICIOS = [
     ['🌿', 'Zonas verdes', [
         ['subsanaciones.html', '📋 Subsanaciones', 'Visitas a los lotes, novedades y pre-rutas'],
         ['mapa_rapido.html', '🗺️ Mapa', 'Mapa principal de lotes, rutas y visitas'],
+        ['manto_verde.html', '🌱 Manto Verde', 'Solo zonas verdes, pintadas según la descripción de cada lote (por ahora, cuadrilla 4)'],
         ['pqr.html', '📝 PQR', 'Leer una queja y armar la respuesta'],
         ['radicar.html', '🏛️ Radicar PQR', 'Dejar lista una PQR para radicarla en el formulario de EMVARIAS'],
         ['subsanaciones.html#auditar', '🔍 Auditar ZIP', 'Subir el ZIP de fotos de una cuadrilla y que el motor del PC haga la auditoría'],

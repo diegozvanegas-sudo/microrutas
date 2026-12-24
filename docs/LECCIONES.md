@@ -1,5 +1,10 @@
 # Lecciones
 
+- 2026-12-23 · Al pedir 16 lotes a la vez (espacio público, catastro y ortofoto), el servidor de la Alcaldía empezó a cortar toda conexión de este PC · un lote a la vez, con pausas y copia en disco (`tools/manto_verde/candidatos.py` ya lo hace) y parar al primer corte.
+- 2026-12-23 · Detectar el verde por color en la ortofoto dibuja las copas de los árboles (tapan calle y casas) y las canchas sintéticas · partir del polígono de espacio público de la Alcaldía (`VC_SGVial_Espacio_Publico/1`) y usar el color solo como pista.
+- 2026-12-23 · Los círculos `APROX` pueden estar lejos: la cancha San Nicolás (Z1CC0141) estaba a unos 200 m · buscar el sitio por su nombre en la capa de espacio público antes de usar el cruce de calles.
+- 2026-12-23 · La ortofoto de la Alcaldía volvió a responder desde este PC con Node y Python; el `curl` de Git Bash se cae (Segmentation fault) · probar con `fetch` de Node, no con curl.
+
 - 2026-12-23 · En el celular «Ver todos en el mapa» salía sin estilos (barra partida y mapa en blanco): la página guardada apuntaba a un CSS que el despliegue ya había borrado, y Safari a veces no aplica un estilo con `crossorigin` · no usar esa copia si su CSS no está, y el CSS propio va sin `crossorigin`.
 - 2026-12-23 · En el celular el aviso del mapa (abajo, al centro) tapaba «Capas» y «Dónde estoy», y el menú de secciones se partía en tres filas sueltas · el aviso va encima de esos botones y el menú es una grilla de dos columnas.
 - 2026-12-23 · Una hora en cada parada de la pre-ruta no avisa un borrado: `guardar_ruta` borra la cuadrilla y la vuelve a crear, y la fila quitada ya no está. La hora que comparan el celular y el PC es `rutas_version`, una por usuario · no mezclar por id las paradas que llegaron.

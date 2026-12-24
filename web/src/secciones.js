@@ -12,10 +12,12 @@
 
 // contrato: además pide «Puede ver el contrato». dentro: se abre dentro de otra sección y sin ella no se ve.
 // enPagina: vive en esa página pero es de todos (🧰 Crear archivos): se abre aunque esa sección esté apagada
+// noInicio: no es la página a la que se manda a quien abre una sección apagada (igual que el mapa)
 // servicio: un servicio externo que usan varias páginas (sin página propia): apagado, sus botones no salen (data-seccion)
 export var SECCIONES = [
     { clave: 'subsanaciones', nombre: '📋 Subsanaciones', grupo: 'Zonas verdes', pagina: 'subsanaciones.html' },
     { clave: 'mapa', nombre: '🗺️ Mapa', grupo: 'Zonas verdes', pagina: 'mapa_rapido.html', otras: ['index.html'] },
+    { clave: 'manto', nombre: '🌱 Manto Verde', grupo: 'Zonas verdes', pagina: 'manto_verde.html', dentro: 'mapa', noInicio: true },
     { clave: 'pqr', nombre: '📝 PQR', grupo: 'Zonas verdes', pagina: 'pqr.html' },
     { clave: 'radicar', nombre: '🏛️ Radicar PQR', grupo: 'Zonas verdes', pagina: 'radicar.html' },
     { clave: 'auditar', nombre: '🔍 Auditar ZIP', grupo: 'Zonas verdes', pagina: 'subsanaciones.html', hash: '#auditar', dentro: 'subsanaciones' },
@@ -136,7 +138,7 @@ export function clavePagina(href) { return buscar(partes(href), false); }
 export function primeraPermitida(permisos) {
     for (var i = 0; i < SECCIONES.length; i++) {
         var s = SECCIONES[i];
-        if (s.pagina && !s.hash && !s.otras && puede(permisos, s.clave)) return s;
+        if (s.pagina && !s.hash && !s.otras && !s.noInicio && puede(permisos, s.clave)) return s;
     }
     return null;
 }

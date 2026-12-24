@@ -1,0 +1,2 @@
+// Generado con tools/generar_manto_verde.mjs, no editar a mano.
+var mantoResumen = {"cuadrilla":"4","total":143,"actualizado":"2026-12-23","revisadas":[{"m":"Z1CC0112","l":"122","e":"confirmar"},{"m":"Z1CC0050","l":"50","e":"clara"},{"m":"Z1CC0016","l":"16","e":"clara"},{"m":"Z1CC0134","l":"1158","e":"confirmar"},{"m":"Z1CC0046","l":"46","e":"clara"},{"m":"Z1CC0061","l":"67","e":"clara"},{"m":"Z1CC0045","l":"45","e":"confirmar"},{"m":"Z1CC0015","l":"15","e":"confirmar"},{"m":"Z1CC0142","l":"","e":"sin_dibujo"},{"m":"Z1CC0141","l":"","e":"confirmar"}]};

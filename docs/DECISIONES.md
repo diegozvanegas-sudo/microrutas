@@ -1,5 +1,10 @@
 # Decisiones de diseño
 
+## 2026-12-23 · Manto Verde se genera desde el Mapa rápido, no es una copia
+- **Qué:** `manto_verde.html` sale de `mapa_rapido.html` con unos cambios puntuales; cada uno debe encontrar su texto o falla la prueba. Las preferencias van aparte (`manto_…`).
+- **Por qué no una copia:** cada arreglo del mapa habría que hacerlo dos veces. Por qué no un modo más: habría que tocar el Mapa rápido.
+- **Dibujos:** parten del espacio público y el catastro de la Alcaldía, revisados a ojo sobre la ortofoto. 🟢 clara, 🟡 confirmar en campo, 🔴 la descripción no alcanza. No reemplazan la capa oficial.
+
 ## 2026-12-23 · La pre-ruta avisa con una hora en la base, en el celular y en el PC
 Cada parada de `rutas` lleva `actualizado`, y lo escribe la base al guardar. Quitar una cuadrilla borra esas filas, así que la fila ya no puede avisar: `rutas_version` guarda una hora por usuario y se mueve en cada alta, cambio o borrado (migración 0042). Si esa hora es la que ya tiene el equipo, no se vuelven a bajar las paradas. Si cambió, se bajan todas y el borrado se ve enseguida. La migración 0042 quedó aplicada en Supabase el 2026-12-23.
 
