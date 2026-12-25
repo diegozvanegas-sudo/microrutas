@@ -7,6 +7,7 @@
 //   api.leer({ desde })              -> visitas solo con actualizado >= desde (marca: el más nuevo de esas)
 //   api.leer({ rutasVersion })       -> si rutas_version sigue en esa hora, rutas es null (se queda la copia)
 //   api.enviar('crear', { registro, tipo })      -> { registro }
+//     con unaVez: true (cola sin señal), si ya hay una idéntica de la misma persona devuelve esa y no crea otra
 //   api.enviar('actualizar', { id, registro })   -> { registro }
 //   api.enviar('eliminar', { id })               -> { eliminado }
 //   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
@@ -33,6 +34,13 @@ var CAMPOS = {
     'EVIDENCIA': ['evidencia', function (v) { return String(v || '').split(/[\s,]+/).filter(Boolean); }],
     'REGISTRADO POR': ['registrado_por', texto],
 };
+
+// fila: la de la base; f: la que se va a crear
+export function mismaVisita(fila, f) {
+    var igual = function (k) { return String(fila[k] == null ? '' : fila[k]) === String(f[k] == null ? '' : f[k]); };
+    var orden = function (r) { return JSON.stringify(Object.keys(r || {}).filter(function (k) { return r[k]; }).sort().map(function (k) { return [k, r[k]]; })); };
+    return ['microrruta', 'lote', 'fecha_visita', 'fecha_ejecucion', 'observaciones'].every(igual) && orden(fila.respuestas) === orden(f.respuestas);
+}
 
 // ---------- Conversiones ----------
 function texto(v) { var s = String(v == null ? '' : v).trim(); return s === '' ? null : s; }
@@ -215,10 +223,23 @@ export function crearApi(supabase) {
         return f;
     }
 
-    async function crear(registro, tipoPagina) {
+    // Una visita que se quiso guardar y se quedó sin respuesta pudo haber entrado: antes de subirla otra vez desde la cola
+    // se busca una idéntica de esta misma persona (tipo, lote, fechas, respuestas y observación)
+    async function yaGuardada(f) {
+        if (!f.fecha_visita || !(f.microrruta || f.lote)) return null;
+        var u = (await supabase.auth.getUser()).data.user;
+        if (!u) return null;
+        var campo = f.microrruta ? 'microrruta' : 'lote';
+        var filas = revisar(await supabase.from('visitas').select('*').eq('tipo', f.tipo).eq('fecha_visita', f.fecha_visita).eq('creado_por', u.id).eq(campo, f[campo]));
+        return (filas || []).find(function (v) { return mismaVisita(v, f); }) || null;
+    }
+
+    async function crear(registro, tipoPagina, unaVez) {
         if (!nombres) await cargarItems();
         var tipo = tipoBase(tipoPagina || registro.TIPO), f = aFila(registro, tipo);
         f.tipo = tipo;
+        var ya = unaVez ? await yaGuardada(f) : null;
+        if (ya) return { registro: aRegistro(ya) };
         if (!f.registrado_por) {
             var u = (await supabase.auth.getUser()).data.user;
             if (u) f.registrado_por = u.email;
@@ -255,7 +276,7 @@ export function crearApi(supabase) {
 
     async function enviar(accion, datos) {
         try {
-            if (accion === 'crear') return await crear(datos.registro || {}, datos.tipo);
+            if (accion === 'crear') return await crear(datos.registro || {}, datos.tipo, datos.unaVez);
             if (accion === 'actualizar') return await actualizar(datos.id, datos.registro || {});
             if (accion === 'eliminar') return await eliminar(datos.id);
             if (accion === 'guardar_ruta') return await guardarRuta(datos.cuadrilla, datos.paradas);
