@@ -109,27 +109,36 @@ async function enviarProgramados() {
   const filas = (tomados.data || []) as any[];
   const resultado = { enviados: 0, errores: 0, reintentos: 0 };
   for (const f of filas) {
+    let pidio = false;   // ya se le pidió a Evolution: desde aquí el mensaje pudo salir
     try {
       const para = destino(f.para);
       if (f.archivo_ruta) {
         const bajado = await admin.storage.from('whatsapp-programados').download(f.archivo_ruta);
         if (bajado.error || !bajado.data) throw new Error('No se encontró el archivo adjunto (' + (f.archivo_nombre || f.archivo_ruta) + ').');
         const mime = String(f.archivo_mime || bajado.data.type || 'application/octet-stream');
+        const media = aBase64(new Uint8Array(await bajado.data.arrayBuffer()));
+        pidio = true;
         await evo('POST', '/message/sendMedia/' + INSTANCIA, {
-          number: para, mediatype: tipoMedio(mime), mimetype: mime, media: aBase64(new Uint8Array(await bajado.data.arrayBuffer())),
+          number: para, mediatype: tipoMedio(mime), mimetype: mime, media,
           fileName: String(f.archivo_nombre || 'archivo'), caption: String(f.texto || ''),
         });
       } else {
+        pidio = true;
         await evo('POST', '/message/sendText/' + INSTANCIA, { number: para, text: String(f.texto || '') });
       }
-      await admin.from('whatsapp_programados').update({ estado: 'enviado', enviado_en: new Date().toISOString(), error: '' }).eq('id', f.id);
-      // El archivo ya no hace falta (y puede traer datos personales)
-      if (f.archivo_ruta) await admin.storage.from('whatsapp-programados').remove([f.archivo_ruta]);
+      // Ya salió: lo que falle de aquí en adelante no puede volver a mandarlo
+      try {
+        await admin.from('whatsapp_programados').update({ estado: 'enviado', enviado_en: new Date().toISOString(), error: '' }).eq('id', f.id);
+        // El archivo ya no hace falta (y puede traer datos personales)
+        if (f.archivo_ruta) await admin.storage.from('whatsapp-programados').remove([f.archivo_ruta]);
+      } catch (e) { console.error('Enviado, pero no se pudo anotar:', (e as Error).message); }
       resultado.enviados++;
     } catch (e) {
-      const mensaje = (e as Error).message.slice(0, 500);
+      // Se cortó esperando la respuesta (o un intermediario cortó, 502-504): pudo haber salido. No se reintenta solo, para no repetirlo
+      const duda = pidio && (!(e instanceof ErrorEvo) || (e.status >= 502 && e.status <= 504));
+      const mensaje = (duda ? 'No se sabe si salió: mire el chat antes de enviarlo otra vez. ' : '') + (e as Error).message.slice(0, 400);
       // Destino mal escrito: no sirve reintentar
-      const definitivo = (e instanceof ErrorEvo && e.status === 400) || f.intentos >= REINTENTOS;
+      const definitivo = duda || (e instanceof ErrorEvo && e.status === 400) || f.intentos >= REINTENTOS;
       await admin.from('whatsapp_programados').update(definitivo ? { estado: 'error', error: mensaje }
         : { estado: 'pendiente', error: mensaje + ' (se reintenta)', enviar_en: new Date(Date.now() + 10 * 60000).toISOString() }).eq('id', f.id);
       if (definitivo) resultado.errores++; else resultado.reintentos++;
