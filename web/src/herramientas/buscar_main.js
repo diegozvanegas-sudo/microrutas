@@ -1,12 +1,18 @@
-// buscar.html: una sola búsqueda por ruta, lote, radicado o texto en visitas, revisiones, PQR y pendientes.
+// buscar.html: una sola búsqueda por ruta, lote, radicado o texto en visitas, revisiones, PQR, pendientes, tramos, puntos críticos,
+// descuentos y recordatorios.
 // Cada quien encuentra lo que puede ver (las reglas de la base), y cada resultado lleva a su sección.
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { esc, nombreDia } from '../diario/comun.js';
-import { filtroContiene, esNumeroLote, sinCeros } from './buscar.js';
+import { filtroContiene, esNumeroLote, sinCeros, descuentosCon, criticosCon } from './buscar.js';
+import { fijosDeArchivo, listaCompleta } from '../criticos/lista.js';
+import { deFilaCritico } from '../mapa/criticos.js';
+import { nombreTipo } from '../tramos/tramos.js';
+import { textoMotivo } from '../mapa/recordatorios.js';
+import { tipo as tipoDescuento } from '../descuentos/tipos.js';
 import { TIPOS, nombreRevision, tieneNovedad } from '../revision/comun.js';
 import { buscarEnDocumentos, documentoCitas } from '../contrato/busqueda.js';
 
@@ -26,10 +32,12 @@ async function documentosContrato() {
     docsContrato = d;
     return d;
 }
+var SIN_CONTRATO = '<section class="tarjeta"><h2>📜 Contrato y guía</h2><div class="aviso-error">No se pudo buscar aquí. Revise la conexión.</div></section>';
 async function grupoContrato(q) {
     var d = await documentosContrato();
-    if (!d) return '';
+    if (!d) return SIN_CONTRATO;
     var r = buscarEnDocumentos(d, q, NOMBRES, Object.keys(NOMBRES)), n = 0;
+    if (!r.total) return '';
     var filas = [];
     r.grupos.forEach(function (g) { g.secciones.forEach(function (s) { s.items.forEach(function (it) { if (n++ < 12) filas.push({ g: g, s: s, it: it }); }); }); });
     return '<section class="tarjeta"><h2>📜 Contrato y guía <span class="sub">' + r.total + '</span></h2>' +
@@ -52,11 +60,38 @@ function consultas(q) {
         supabase.from('pendientes').select('id, texto, fecha, hecho').ilike('texto', '%' + String(q).replace(/[\\%_]/g, '\\$&') + '%').order('creado', { ascending: false }).limit(TOPE + 1)
     ];
 }
+// Puntos críticos: los 117 del plano (archivo) más lo de la base. Descuentos: pocos y con el lote dentro de las filas
+async function criticos(q) {
+    var r = await Promise.all([fetch('data/rapido/capa_puntos_criticos.js').then(function (x) { return x.ok ? x.text() : ''; }).catch(function () { return ''; }),
+        supabase.from('puntos_criticos').select('id, nombre, direccion, zona, descripcion, lat, lon, origen, quitado, actualizado').limit(5000)]);
+    if (r[1].error) return r[1];
+    var base = {};
+    r[1].data.forEach(function (x) { base[x.id] = deFilaCritico(x); });
+    return { data: criticosCon(listaCompleta(fijosDeArchivo(r[0]), base), q).slice(0, TOPE + 1) };
+}
+async function descuentos(q) {
+    var r = await supabase.from('descuentos').select('id, tipo, fecha, sector, campos, textos, filas, estado').order('fecha', { ascending: false }).limit(1000);
+    return r.error ? r : { data: descuentosCon(r.data, q).slice(0, TOPE + 1) };
+}
+var NADA = Promise.resolve({ data: [], fuera: true });
+var vacios = [];   // secciones donde no hubo nada: van juntas en un renglón al final
+// Lo que la persona no puede abrir no se busca ni sale
+function otras(q) {
+    var num = esNumeroLote(q), rec = supabase.from('lotes_recordatorios').select('id, lote_id, mr, lote, motivo, texto, fecha_limite, estado').order('creado', { ascending: false }).limit(TOPE + 1);
+    return [
+        permitida('tramos') ? supabase.from('tramos_revisar').select('id, fecha, zona, tramo, tipo, estado').eq('quitado', false).or(filtroContiene(['tramo', 'nota', 'zona'], q)).order('fecha', { ascending: false }).limit(TOPE + 1) : NADA,
+        permitida('criticos') ? criticos(q) : NADA,
+        permitida('descuentos') ? descuentos(q) : NADA,
+        permitida('mapa') ? (num ? rec.or('lote.eq.' + sinCeros(q) + ',lote.eq.' + q) : rec.or(filtroContiene(['mr', 'lote', 'texto'], q))) : NADA
+    ];
+}
 function grupo(titulo, res, fila) {
+    if (res.fuera) return '';
     if (res.error) return '<section class="tarjeta"><h2>' + titulo + '</h2><div class="aviso-error">No se pudo buscar aquí: ' + esc(res.error.message) + '</div></section>';
     var d = res.data || [];
+    if (!d.length) { vacios.push(titulo); return ''; }
     return '<section class="tarjeta"><h2>' + titulo + ' <span class="sub">' + (d.length > TOPE ? 'Más de ' + TOPE : d.length) + '</span></h2>' +
-        (d.length ? d.slice(0, TOPE).map(fila).join('') : '<div class="sub">Sin resultados.</div>') +
+        d.slice(0, TOPE).map(fila).join('') +
         (d.length > TOPE ? '<div class="sub">Se ven los primeros ' + TOPE + '. Escriba algo más exacto.</div>' : '') + '</section>';
 }
 function renglon(href, titulo, detalle, marca) {
@@ -69,11 +104,12 @@ async function buscar() {
     if (q.length < 2 && !esNumeroLote(q)) { $('resultados').innerHTML = ''; $('estado').textContent = 'Escriba al menos 2 letras, o un número de lote.'; return; }
     if (!configurado) { $('estado').textContent = 'Falta la conexión con Supabase (.env).'; return; }
     $('estado').textContent = 'Buscando…';
-    var r = await Promise.all(consultas(q)), contrato = conContrato ? await grupoContrato(q).catch(function () { return ''; }) : '';
+    var r = await Promise.all(consultas(q).concat(otras(q))), contrato = conContrato ? await grupoContrato(q).catch(function () { return SIN_CONTRATO; }) : '';
     if (este !== pedido) return;
     var total = r.reduce(function (s, x) { return s + (x.data ? Math.min(x.data.length, TOPE) : 0); }, 0);
     var fallos = r.filter(function (x) { return x.error; }).length;
     $('estado').textContent = fallos === r.length ? 'No se pudo buscar. Revise la conexión.' : total + (total === 1 ? ' resultado' : ' resultados') + ' para «' + q + '»';
+    vacios = conContrato && !contrato ? ['📜 Contrato y guía'] : [];
     $('resultados').innerHTML = contrato +
         grupo('📋 Visitas', r[0], function (v) {
             return renglon('subsanaciones.html?ver=' + encodeURIComponent(v.id), v.lote ? 'Lote ' + v.lote : v.microrruta || v.id,
@@ -87,7 +123,21 @@ async function buscar() {
         }) +
         grupo('📌 Pendientes', r[3], function (x) {
             return renglon('pendientes.html', x.texto, x.fecha ? nombreDia(x.fecha) : '', x.hecho ? 'Hecho' : 'Pendiente');
-        });
+        }) +
+        grupo('🚶 Tramos a revisar', r[4], function (t) {
+            return renglon('mapa_rapido.html?tramo=' + encodeURIComponent(t.id), t.tramo || t.zona || 'Tramo', [nombreTipo(t.tipo), t.zona, t.fecha && nombreDia(t.fecha)].filter(Boolean).join(' · '), t.estado === 'revisado' ? 'Revisado' : 'Pendiente');
+        }) +
+        grupo('🗑 Puntos críticos', r[5], function (p) {
+            return renglon('mapa_rapido.html?critico=' + encodeURIComponent(p.id), p.nombre || p.direccion || 'Punto crítico', [p.direccion !== p.nombre ? p.direccion : '', p.zona, p.descripcion].filter(Boolean).join(' · '), '');
+        }) +
+        grupo('📐 Descuentos y adiciones', r[6], function (d) {
+            var lotes = (d.filas || []).map(function (f) { return f.lote || f.mr; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+            return renglon('descuentos.html?ver=' + encodeURIComponent(d.id), (lotes.length ? (lotes.length === 1 ? 'Lote ' : 'Lotes ') + lotes.slice(0, 6).join(', ') + (lotes.length > 6 ? '…' : '') : 'Lote nuevo'),
+                [tipoDescuento(d.tipo).nombre, d.sector, d.fecha && nombreDia(d.fecha)].filter(Boolean).join(' · '), d.estado === 'emitido' ? 'Emitido' : 'Borrador');
+        }) +
+        grupo('🔔 Recordatorios', r[7], function (x) {
+            return renglon('mapa_rapido.html?lote=' + encodeURIComponent(x.lote_id), x.lote ? 'Lote ' + x.lote : x.mr || x.lote_id, [textoMotivo(x.motivo), x.texto, x.fecha_limite && nombreDia(x.fecha_limite)].filter(Boolean).join(' · '), x.estado === 'hecho' ? 'Hecho' : 'Pendiente');
+        }) + (vacios.length ? '<p class="sub">Sin resultados en: ' + vacios.map(esc).join(' · ') + '.</p>' : '');
 }
 
 async function arrancar() {

@@ -1034,5 +1034,8 @@ async function arrancar() {
     if (d.filas.length) abrirDibujo(0);
     cargarFotosGuardadas();
     donde(await guardado.leer());
+    // Desde 🔎 Buscar en todo: abre ese documento para verlo, sin tocar el borrador
+    var ver = new URLSearchParams(location.search).get('ver');
+    if (ver && historial.some(function (h) { return h.id === ver; })) verHistorial(ver);
 }
 arrancar();

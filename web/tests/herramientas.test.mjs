@@ -36,3 +36,18 @@ test('buscar: lo escrito no cambia la consulta', () => {
     assert.ok(!esNumeroLote('Z7'));
     assert.equal(sinCeros('045'), '45');
 });
+
+test('buscar en todo: descuentos por lote exacto o por texto', async () => {
+    const { descuentosCon } = await import('../src/herramientas/buscar.js');
+    const l = [{ id: 1, sector: 'San Antonio de Prado', filas: [{ lote: '0532', mr: 'Z1CC0105' }] }, { id: 2, campos: { lugar: 'Calle 10' }, filas: [{ lote: '1532' }] }, { id: 3 }];
+    assert.deepEqual(descuentosCon(l, '532').map((x) => x.id), [1]);
+    assert.deepEqual(descuentosCon(l, 'z1cc0105').map((x) => x.id), [1]);
+    assert.deepEqual(descuentosCon(l, 'CALLE 10').map((x) => x.id), [2]);
+    assert.deepEqual(descuentosCon(null, 'x'), []);
+});
+
+test('buscar en todo: puntos críticos sin tildes y sin los quitados', async () => {
+    const { criticosCon } = await import('../src/herramientas/buscar.js');
+    const l = [{ id: 'a', nombre: 'Estación Tricentenario' }, { id: 'b', nombre: 'Estacion vieja', quitado: true }, { id: 'c', descripcion: 'junto a la estación' }];
+    assert.deepEqual(criticosCon(l, 'estacion').map((x) => x.id), ['a', 'c']);
+});
