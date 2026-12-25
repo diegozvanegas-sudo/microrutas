@@ -429,7 +429,7 @@ async function cargarPlantillas() {
     if (!r.error) guardar(CACHE, r.data);
     if (!filas || !filas.length) {
         $('estado').innerHTML = r.error ? 'No se pudieron cargar las plantillas: ' + esc(r.error.message) :
-            'Todavía no están cargadas las plantillas de requerimiento. En el computador del proyecto corra <code>npm run guia</code> (sube <code>datos/contrato/requerimientos.json</code>).';
+            'Todavía no están cargadas las plantillas de requerimiento. Pídale al administrador de la app que las cargue.<br><span class="sub">Para quien la administra: en el computador del proyecto, <code>npm run guia</code> (sube <code>datos/contrato/requerimientos.json</code>).</span>';
         return false;
     }
     P = leerPlantillas(filas);

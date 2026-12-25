@@ -59,7 +59,7 @@ async function cargar() {
     if (!filas || !filas.length) {
         $('estado').hidden = false;
         $('estado').innerHTML = r.error ? 'No se pudieron cargar los cronogramas: ' + esc(r.error.message) + '. Revise la conexión y use ↻ Actualizar cronogramas.' :
-            'Todavía no hay cronogramas cargados. En el computador del proyecto corra <code>npm run guia -- --doc CRONOGRAMAS</code> (sube <code>datos/contrato/cronogramas.json</code>).';
+            'Todavía no hay cronogramas cargados. Pídale al administrador de la app que los cargue.<br><span class="sub">Para quien la administra: en el computador del proyecto, <code>npm run guia -- --doc CRONOGRAMAS</code> (sube <code>datos/contrato/cronogramas.json</code>).</span>';
         return false;
     }
     crons = leerCronogramas(filas);
