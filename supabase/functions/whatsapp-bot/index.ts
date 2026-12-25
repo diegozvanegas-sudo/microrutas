@@ -74,9 +74,10 @@ Deno.serve(async (req) => {
       for (const l of lotes) if (l.microrruta) LOTES[String(l.microrruta).toUpperCase()] = { lote: String(l.no_lote || ''), cuad: String(l.cuadrilla || '') };
       const res = reportesDe(m.texto, LOTES);
       if (res.reportes.length) {
-        // Un reporte por fecha y cuadrilla: el nuevo reemplaza al anterior (igual que al pegarlo en 📊 Cruce)
+        // Un reporte por fecha y cuadrilla: el nuevo reemplaza al anterior (igual que al pegarlo en 📊 Cruce). Con la hora del cambio:
+        // sin ella, el mapa y el Cruce, que bajan solo lo que cambió, no veían la corrección hasta el otro día
         const sub = await admin.from('reportes_ejecucion').upsert(res.reportes.map((r: { fecha: string; cuad: string; items: unknown; texto: string }) =>
-          ({ fecha: r.fecha, cuadrilla: r.cuad, items: r.items, texto: r.texto || '' })), { onConflict: 'fecha,cuadrilla' });
+          ({ fecha: r.fecha, cuadrilla: r.cuad, items: r.items, texto: r.texto || '', actualizado: new Date().toISOString() })), { onConflict: 'fecha,cuadrilla' });
         if (sub.error) throw new Error('No se pudo guardar el reporte: ' + sub.error.message);
       }
       if (grupo) return json({ ok: true, guardados: res.reportes.length });
