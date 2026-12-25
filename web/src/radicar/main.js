@@ -9,6 +9,7 @@ import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
+import { iniciarBarraMas } from '../barra_mas.js';
 import { URL_RADICAR, URL_CONSULTAR, OPCIONES, LETRAS, armarDireccion, leerDireccion, CONTENIDOS, faltantes } from './datos.js';
 import { datosMarcador, enlaceMarcador } from './marcador.js';
 
@@ -282,6 +283,7 @@ function eventos() {
 
 async function arrancar() {
     iniciarEncabezado();
+    iniciarBarraMas(document.querySelector('.rad-barra'));
     eventos();
     $('btn-abrir').href = URL_RADICAR;
     $('lnk-consultar').href = URL_CONSULTAR;

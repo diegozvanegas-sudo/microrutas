@@ -51,6 +51,19 @@ main.req label input[type="checkbox"], #dlg-config label input[type="checkbox"] 
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(15, 45, 35, .08); }
 .req-barra .sub { margin-right: auto; color: #9a3412; font-weight: 650; }
 .req-barra button { min-height: 40px; }
+/* Celular (parado o acostado): a la vista las dos acciones principales y el aviso en un renglón; «⋯ Más» muestra el resto (src/barra_mas.js) */
+.barra-mas { display: none; }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+    .req-barra, .rad-barra { gap: 6px 8px; padding-top: 6px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+    .barra-mas { display: block; }
+    .rad-largo { display: none; }
+    :is(.req-barra, .rad-barra) .extra { display: none; }
+    :is(.req-barra, .rad-barra).abierta .extra { display: block; }
+    :is(.req-barra, .rad-barra) > button, .rad-barra > .boton { flex: 1 1 auto; text-align: center; padding: 8px 10px; }
+    :is(.req-barra, .rad-barra).abierta .extra { flex: 1 1 45%; }
+    :is(.req-barra, .rad-barra) .sub { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-size: 13px; }
+    :is(.req-barra, .rad-barra).abierta .sub { white-space: normal; max-height: 30dvh; overflow-y: auto; }
+}
 /* Listado */
 .req-tabla-caja { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
 .req-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -71,12 +84,9 @@ main.req label input[type="checkbox"], #dlg-config label input[type="checkbox"] 
 .req-membrete .sub { flex-basis: 100%; }
 #dlg-config textarea { width: 100%; font-size: 13.5px; }
 @media (max-width: 640px) {
-    main.req { padding: 10px 10px 170px; }
+    main.req { padding: 10px 10px 130px; }
     .req-panel { padding: 14px; }
     .req-sol { grid-template-columns: 1fr; }
-    .req-barra { justify-content: stretch; }
-    .req-barra button { flex: 1 1 45%; }
-    .req-barra .sub { flex-basis: 100%; }
     .req-tabla thead { display: none; }
     .req-tabla, .req-tabla tbody, .req-tabla tr, .req-tabla td { display: block; width: 100%; }
     .req-tabla tr { border-top: 1px solid var(--line); padding: 8px 4px; }

@@ -9,6 +9,7 @@ import { supabase, configurado } from '../supabase.js';
 import { crearProgBase } from '../programacion_base.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
+import { iniciarBarraMas } from '../barra_mas.js';
 import { leerPlantillas, firma, rellenar, pendientes, fechaEvento, TIPOS_NOVEDAD, leerFilasNovedades, gruposEvidencia, filasArboles, rellenarArboles, aFilaArboles } from './plantillas.js';
 import { armarPdf } from './pdf.js';
 import { armarDocx, prepararFormato } from './word.js';
@@ -723,6 +724,7 @@ function desdeUrl() {
 
 async function arrancar() {
     iniciarEncabezado();
+    iniciarBarraMas(document.querySelector('.req-barra'));
     eventos();
     if (!configurado) { $('estado').textContent = 'Falta la conexión con Supabase (.env).'; return; }
     var usuario = await asegurarSesion(supabase);
