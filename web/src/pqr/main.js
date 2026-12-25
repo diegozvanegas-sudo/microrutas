@@ -84,6 +84,13 @@ function pintarLista() {
         n.className = 'n';
         n.textContent = todos.filter(function (p) { return enFiltro(p, b.dataset.estado); }).length;
     });
+    $('filtro-cel').innerHTML = Array.prototype.map.call(document.querySelectorAll('.filtro'), function (b) {
+        return '<option value="' + b.dataset.estado + '"' + (b.dataset.estado === filtro ? ' selected' : '') + '>' + esc(b.firstChild.textContent.trim() + ' (' + b.querySelector('.n').textContent + ')') + '</option>';
+    }).join('');
+    // Con fechas puestas el botón lo dice, aunque estén plegadas
+    var conFechas = !$('fe-quitar').hidden;
+    $('fe-abrir').textContent = conFechas ? '📅 Fechas puestas' : '📅 Fechas';
+    $('fe-abrir').classList.toggle('activo', conFechas);
     $('estado').hidden = !!vis.length;
     // Si la lectura falló, no se dice «no hay»: se dice que no se pudo leer y se ofrece reintentar
     if (!vis.length && !pqrs.length && falloLectura) $('estado').innerHTML = '⚠ No se pudieron leer los PQR: ' + esc(falloLectura) + '.<br><button type="button" class="secundario" data-reintentar>↻ Reintentar</button>';
@@ -1275,13 +1282,17 @@ async function arrancar() {
         pagina = +b.dataset.pag; pintarLista();
         $('vista-lista').scrollIntoView({ block: 'start' });
     };
+    function elegirFiltro(estado) {
+        filtro = estado; pagina = 1;
+        document.querySelectorAll('.filtro').forEach(function (x) { x.classList.toggle('activo', x.dataset.estado === estado); });
+        pintarLista();
+    }
     document.querySelector('.filtros').onclick = function (ev) {
         var b = ev.target.closest('[data-estado]');
-        if (!b) return;
-        filtro = b.dataset.estado; pagina = 1;
-        document.querySelectorAll('.filtro').forEach(function (x) { x.classList.toggle('activo', x === b); });
-        pintarLista();
+        if (b) elegirFiltro(b.dataset.estado);
     };
+    $('filtro-cel').onchange = function () { elegirFiltro(this.value); };
+    $('fe-abrir').onclick = function () { this.setAttribute('aria-expanded', $('fe-rango').classList.toggle('abierto')); };
     $('lista').onclick = function (ev) {
         var b = ev.target.closest('[data-id]');
         if (!b || ev.target.closest('a')) return;   // 🗺️ Ver en el mapa abre su propia pestaña
