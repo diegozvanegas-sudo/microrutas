@@ -59,13 +59,15 @@ export function crearGuardado(supabase, almacen) {
             // Lo corregido sin señal manda sobre lo de la base, salvo que otra persona lo haya cambiado después
             var faltan = mios.filter(function (d) {
                 if (!d.pendiente) return false;
-                if (!deBase[d.id] || !(Date.parse(deBase[d.id].actualizado) > Date.parse(d.actualizado))) return true;
+                var b = deBase[d.id];
+                // visto: la hora de la base cuando se abrió. Compararla no depende del reloj de este equipo
+                if (!b || (d.visto ? Date.parse(b.actualizado) === Date.parse(d.visto) : !(Date.parse(b.actualizado) > Date.parse(d.actualizado)))) return true;
                 aviso = CAMBIO_OTRO;
                 return false;
             });
             if (faltan.length) {
                 var sub = await supabase.from('descuentos').upsert(faltan.map(aFila), { onConflict: 'id' });
-                faltan.forEach(function (d) { var c = Object.assign({}, d); if (!sub.error) delete c.pendiente; base = unir(base, c); });
+                faltan.forEach(function (d) { var c = Object.assign({}, d); if (!sub.error) { delete c.pendiente; delete c.visto; } base = unir(base, c); });
                 if (sub.error) aviso = motivo(sub.error);
             }
             pudoGuardar = true;
@@ -76,6 +78,9 @@ export function crearGuardado(supabase, almacen) {
     }
     async function guardar(d) {
         var fila = aFila(d), copia = Object.assign(deFila(fila), { creado: d.creado || new Date().toISOString() });
+        var antes = local().find(function (x) { return x.id === d.id; });
+        var visto = antes && (antes.pendiente ? antes.visto : antes.actualizado);
+        if (visto) copia.visto = visto;
         if (supabase) {
             try {
                 var res = await supabase.from('descuentos').upsert(fila, { onConflict: 'id' }).select().single();
@@ -83,6 +88,7 @@ export function crearGuardado(supabase, almacen) {
                 return { lista: aLocal(unir(local(), Object.assign(copia, { pendiente: true }))), donde: 'equipo', aviso: motivo(res.error) };
             } catch (e) { return { lista: aLocal(unir(local(), Object.assign(copia, { pendiente: true }))), donde: 'equipo', aviso: SIN_BASE }; }
         }
+        delete copia.visto;
         return { lista: aLocal(unir(local(), copia)), donde: 'equipo', aviso: '' };
     }
     async function borrar(id) {

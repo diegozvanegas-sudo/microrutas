@@ -1,5 +1,16 @@
 // PQR guardados sin señal: son borradores marcados con «subir» (borrador.js). Aquí, qué se hace con cada uno al volver la señal.
 // La base manda: si el radicado ya existe, o el PQR cambió después de abrirlo, NO se sube; queda de borrador con su aviso.
+// La base pone su propia hora (0045): una edición ya subida se reconoce porque quedó con lo mismo que se mandó
+function plano(v) {
+    if (v == null || v === '') return null;
+    if (Array.isArray(v)) return v.map(plano);
+    if (typeof v !== 'object') return String(v);
+    return Object.keys(v).sort().map(function (k) { return [k, plano(v[k])]; }).filter(function (p) { return p[1] !== null; });
+}
+function quedoIgual(suyo, fila) {
+    var k = Object.keys(fila).filter(function (x) { return x !== 'actualizado'; });
+    return k.length > 0 && k.every(function (x) { return JSON.stringify(plano(suyo[x])) === JSON.stringify(plano(fila[x])); });
+}
 function numero(r) { return String(r == null ? '' : r).replace(/\D/g, ''); }
 // b: borrador · base: PQR leídos de la base → 'crear' | 'actualizar' | 'ya' (una subida anterior sí llegó) | { aviso }
 export function queHacer(b, base) {
@@ -12,6 +23,7 @@ export function queHacer(b, base) {
     }
     if (!suyo) return { aviso: 'Este PQR ya no está en la base: no se subió.' };
     if (suyo.actualizado === b.fila.actualizado) return 'ya';
+    if (suyo.actualizado !== b.desde && quedoIgual(suyo, b.fila)) return 'ya';
     if (suyo.actualizado !== b.desde) return { aviso: 'Este PQR cambió en la base después de que usted lo abrió: no se subió. Revíselo.' };
     return 'actualizar';
 }

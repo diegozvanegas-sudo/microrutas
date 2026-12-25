@@ -97,9 +97,9 @@ function programarGuardado() {
 // -> true si la base lo guardó. Si se siguió escribiendo mientras subía, el día sigue pendiente
 async function subirDia(f, lista) {
     var t = sinSubir[f], ahora = new Date().toISOString();
-    var res = await supabase.from('informes').upsert({ usuario: usuario.id, fecha: f, actividades: lista, actualizado: ahora }, { onConflict: 'usuario,fecha' });
+    var res = await supabase.from('informes').upsert({ usuario: usuario.id, fecha: f, actividades: lista, actualizado: ahora }, { onConflict: 'usuario,fecha' }).select('actualizado').single();
     if (res.error) return false;
-    marcarVisto(f, ahora);
+    marcarVisto(f, res.data.actualizado);   // la hora que puso la base (0045)
     if (sinSubir[f] === t) marcarSinSubir(f, null);
     return true;
 }

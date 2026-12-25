@@ -37,6 +37,12 @@ test('qué hacer: nuevo, repetido, ya subido, y uno que cambió en la base', () 
     assert.match(queHacer(ed('0', '2'), base).aviso, /cambió/);
     assert.match(queHacer({ ...ed('1', '2'), id: 'z' }, base).aviso, /ya no está/);
 });
+test('con la hora puesta por la base: la edición que sí había llegado no avisa; si otro la cambió, sí', () => {
+    const base = [{ id: 'a', radicado: '1', queja: 'Pasto alto', respuesta: null, visita: { fecha: '2026-12-20', zona: 2 }, actualizado: '9' }];
+    const ed = (fila) => ({ id: 'a', desde: '1', fila: { actualizado: '2', ...fila } });
+    assert.equal(queHacer(ed({ radicado: '1', queja: 'Pasto alto', respuesta: '', visita: { zona: 2, fecha: '2026-12-20' } }), base), 'ya');
+    assert.match(queHacer(ed({ radicado: '1', queja: 'Otra cosa' }), base).aviso, /cambió/);
+});
 test('subir: sale lo que entra, el repetido queda de borrador con aviso y sin señal no se pierde nada', async () => {
     const a = almacen(), b = crearBorradores(a), subidos = [];
     b.poner('n1', { radicado: '500' }, '', { nuevo: true, subir: true });
