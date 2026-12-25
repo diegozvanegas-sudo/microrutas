@@ -106,6 +106,8 @@ export function crearRapido(supabase, configurado) {
         dlg.addEventListener('cancel', function (ev) { if (ocupado) ev.preventDefault(); });
         dlg.addEventListener('click', function (ev) { if (ev.target === dlg && !ocupado) dlg.close(); });
         dlg.addEventListener('close', function () {
+            // El navegador avisa del cierre un momento después: si ya se abrió otra encima, ese aviso es de la anterior y la vaciaría
+            if (dlg.open) return;
             var f = alCerrar;
             alCerrar = null; ocupado = false;
             el('cont').innerHTML = ''; el('pie').innerHTML = ''; el('sub').textContent = ''; estado('');
@@ -125,6 +127,8 @@ export function crearRapido(supabase, configurado) {
     function abrir(o) {
         ventana();
         if (dlg.open) { alCerrar = null; dlg.close(); }
+        else if (alCerrar) { var f = alCerrar; alCerrar = null; f(); }   // la anterior se acaba de cerrar y su aviso no ha llegado
+        ocupado = false; estado('');
         dlg.querySelector('h2').textContent = o.titulo;
         el('sub').textContent = o.sub || '';
         el('sub').hidden = !o.sub;
