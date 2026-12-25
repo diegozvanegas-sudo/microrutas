@@ -15,6 +15,7 @@ import { iniciarLlenar } from './llenar_ui.js';
 import { iniciarDetalle } from './detalle_ui.js';
 import { iniciarCierreMes } from './cierre_mes_ui.js';
 import { textoError } from '../errores.js';
+import { lluviaDias, traerJson, textoMm, LLUVIA_FUERTE } from '../lluvia.js';
 
 var PROG_CACHE = 'programacion_cache';
 var LOTES = window.direccionesLotes || {};
@@ -63,6 +64,25 @@ function vistaDia() {
             '</article>';
     }).join('') + '</div>';
 }
+// ---------- Lluvia de cada día (llega después de pintar; sin conexión no sale la fila) ----------
+var lluvia = {}, lluviaDe = '';
+function filaLluvia() {
+    if (!res.dias.some(function (d) { return lluvia[d] != null; })) return '';
+    return '<tr class="cz-lluvia"><th title="Lluvia del día (mm)">🌧</th>' + res.dias.map(function (d) {
+        return '<td' + (lluvia[d] >= LLUVIA_FUERTE ? ' class="fuerte"' : '') + '>' + (lluvia[d] == null ? '·' : textoMm(lluvia[d])) + '</td>';
+    }).join('') + '</tr>';
+}
+function pedirLluvia() {
+    var clave = res.dias[0] + res.dias[res.dias.length - 1];
+    if (vista !== 'cal' || !res.dias.length || lluviaDe === clave) return;
+    lluviaDe = clave;
+    lluviaDias(res.dias[0], res.dias[res.dias.length - 1], { almacen: localStorage, traer: traerJson, hoy: hoy() }).then(function (l) {
+        if (lluviaDe !== clave) return;
+        lluvia = l;
+        if (!Object.keys(l).length) { lluviaDe = ''; return; }   // sin conexión: se intenta la próxima vez
+        if (vista === 'cal') pintar();
+    });
+}
 // ---------- Calendario de la quincena: programados y hechos por día ----------
 function vistaCal() {
     return '<p class="sub">Cada casilla: <b>hechos / programados</b> de ese día (aunque se hayan hecho otro día). Abajo, cuántos <b>reportó</b> ese día. Toque un día para poner ahí el corte.</p>' +
@@ -73,7 +93,8 @@ function vistaCal() {
                 var clase = !d.prog ? 'vacio' : d.hechos === d.prog ? 'bien' : d.fecha < res.fecha ? 'mal' : d.fecha === res.fecha ? 'hoy' : 'falta';
                 return '<td class="' + clase + (d.fecha === res.fecha ? ' corte' : '') + '">' + (d.prog ? '<b>' + d.hechos + '/' + d.prog + '</b>' : '<b>·</b>') + (d.reportados ? '<small>reportó ' + d.reportados + '</small>' : '') + '</td>';
             }).join('') + '</tr>';
-        }).join('') + '</tbody></table></div>' +
+        }).join('') + filaLluvia() + '</tbody></table></div>' +
+        (Object.keys(lluvia).length ? '<p class="sub">🌧 Lluvia del día en Medellín, en mm (desde ' + LLUVIA_FUERTE + ' es fuerte). Es un estimado para toda la ciudad, no una medición en el lote. Datos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>' : '') +
         '<div class="cz-leyenda"><span class="bien">completo</span><span class="mal">faltan y ya pasó</span><span class="hoy">día de corte</span><span class="falta">por venir</span></div>';
 }
 // ---------- Listado: todos los lotes de la quincena con lo programado y lo real ----------
@@ -189,6 +210,7 @@ function pintar() {
         ['mal', c.atrasado, 'atrasados'], ['ojo', c.tarde, 'hechos tarde'], ['', c.antes, 'adelantados'], ['', c.total, 'lotes en la quincena']
     ].map(function (x) { return '<div class="cz-dato ' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join('');
     pintarAvisos();
+    pedirLluvia();
     $('cz-pestanas').querySelectorAll('[data-vista]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.vista === vista); });
     $('cz-vista').innerHTML = !res.cuadrillas.length ? '<p class="sub cz-vacio">' + (act.length ? 'Las cuadrillas elegidas no tienen lotes en la quincena ' + res.q + '. Toque «Todas» arriba.' : 'La programación no tiene lotes en la quincena ' + res.q + '.') + '</p>' : vista === 'cal' ? vistaCal() : vista === 'lista' ? vistaLista() : vistaDia();
 }

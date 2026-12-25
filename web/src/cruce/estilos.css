@@ -81,6 +81,8 @@
 .cz-cal td.hoy { background: #fff7ed; color: #9a3412; }
 .cz-cal td.falta { background: #fff; color: #475569; }
 .cz-cal td.vacio { background: #f8fafc; color: #cbd5e1; }
+.cz-cal tr.cz-lluvia th, .cz-cal tr.cz-lluvia td { background: #eff6ff; color: #1e3a8a; }
+.cz-cal tr.cz-lluvia td.fuerte { background: #1d4ed8; color: #fff; font-weight: 700; }
 .cz-cal td.corte { box-shadow: inset 2px 0 0 var(--brand), inset -2px 0 0 var(--brand); }
 .cz-leyenda { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; margin-top: 8px; }
 .cz-leyenda span { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); }
