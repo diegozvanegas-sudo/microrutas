@@ -124,6 +124,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 }
 /* PQR de hoy: marca naranja y borde a la izquierda */
 .badge.hoy { background: #ffedd5; color: #c2410c; }
+.pqr-plazo { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.pqr-plazo.pronto { color: #92400e; }
+.pqr-plazo.hoy, .pqr-plazo.vencido { color: #b91c1c; }
 .item-pqr.de-hoy { border-color: #fdba74; box-shadow: inset 4px 0 0 #f97316; }
 .filtro.hoy.activo { border-color: #f97316; color: #c2410c; background: #fff7ed; }
 #btn-recorrido[aria-pressed="true"] { background: var(--brand); color: #fff; }

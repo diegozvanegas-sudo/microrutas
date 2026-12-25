@@ -53,6 +53,6 @@ test('PQR: el más viejo primero y con tope de filas', () => {
     const b = dePqr(Array.from({ length: 9 }, (_, i) => ({ radicado: String(i), fecha_pqr: '2026-12-' + String(10 + i) })), HOY);
     assert.equal(b.total, 9);
     assert.equal(b.filas.length, TOPE);
-    assert.equal(b.filas[0].detalle, 'Lleva 14 días');
-    assert.equal(dePqr([{ nombre: 'Ana', fecha_pqr: HOY }], HOY).filas[0].detalle, 'Llegó hoy');
+    assert.equal(b.filas[0].detalle, 'Lleva 14 días · vence el 04/01');
+    assert.equal(dePqr([{ nombre: 'Ana', fecha_pqr: HOY }], HOY).filas[0].detalle.split(' · ')[0], 'Llegó hoy');
 });

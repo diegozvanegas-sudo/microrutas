@@ -15,6 +15,10 @@ function diasDespacho(almacen) {
     try { for (var i = 0; i < almacen.length; i++) if (/^despacho_.+_sin_enviar$/.test(almacen.key(i))) n++; } catch (e) { /* sin almacén */ }
     return n;
 }
+function pqrEnCola(almacen) {
+    var t = leer(almacen, 'pqr_borradores') || {};
+    return Object.keys(t).filter(function (k) { return t[k] && t[k].subir; }).length;
+}
 // → [{ n, texto, href }] solo con lo que falta
 export function sinSubir(almacen) {
     var c = function (k) { return cuantos(leer(almacen, k)); };
@@ -22,6 +26,7 @@ export function sinSubir(almacen) {
         [c('subsanaciones_visitas_cola'), 'visita', 'visitas', 'subsanaciones.html'],
         [c('revisiones_cola'), 'revisión de LV o RyT', 'revisiones de LV o RyT', 'revision.html'],
         [diasDespacho(almacen), 'reporte de despacho', 'reportes de despacho', 'despacho.html'],
+        [pqrEnCola(almacen), 'PQR', 'PQR', 'pqr.html'],
         [c('informes_sin_subir'), 'informe diario', 'informes diarios', 'informe.html'],
         [c('tramos_locales'), 'tramo', 'tramos', 'tramos.html'],
         [c('tramos_geo_pend'), 'tramo dibujado', 'tramos dibujados', 'mapa_rapido.html?modo=aseo'],

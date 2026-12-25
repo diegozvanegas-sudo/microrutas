@@ -13,6 +13,9 @@ import { revisarRespuesta, huecosDe } from './validar.js';
 import { borrarFila } from '../borrar.js';
 import { camposDe } from './campos.js';
 import { crearBorradores, cambio as cambioFila, hayAlgo } from './borrador.js';
+import { subirCola } from './cola.js';
+import { plazoPqr, porVencer } from './plazo.js';
+import { esErrorDeRed } from '../subsanaciones/cola_visitas.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
@@ -65,7 +68,11 @@ function buscados() {
         return (!q || plano([p.radicado, p.direccion, p.barrio, p.nombre, p.queja].join(' ')).indexOf(q) >= 0) && enFechas(p, campo, desde, hasta);
     });
 }
-function visibles() { return buscados().filter(function (p) { return enFiltro(p, filtro); }); }
+// En «Abiertos», los que vencen primero van arriba; en los demás filtros, los más recientes
+function visibles() {
+    var v = buscados().filter(function (p) { return enFiltro(p, filtro); });
+    return filtro === 'abierto' ? v.sort(porVencer) : v;
+}
 // Páginas: tamaño guardado en el equipo; la página vuelve a la 1 al cambiar el filtro o la búsqueda
 var PAG = 'pqr_por_pagina', pagina = 1, porPagina = 10;
 try { porPagina = +localStorage.getItem(PAG) || 10; } catch (e) {}
@@ -97,13 +104,14 @@ function pintarLista() {
         }).join('') +
         '<button type="button" class="secundario pequeno" data-pag="' + (pagina + 1) + '"' + (pagina === total ? ' disabled' : '') + ' aria-label="Página siguiente">›</button>';
     $('lista').innerHTML = vis.slice(desde, hasta).map(function (p) {
-        var res = p.visita && RESULTADOS[p.visita.resultado];
+        var res = p.visita && RESULTADOS[p.visita.resultado], pl = plazoPqr(p, hoy());
         // Tarjeta con ✏️ Editar y 🗑 Borrar (borrar pide un segundo toque: «¿Borrar? Sí»)
         return '<div class="item-pqr' + (esHoy(p) ? ' de-hoy' : '') + '" data-id="' + esc(p.id) + '" role="button" tabindex="0">' +
             '<span class="cab"><b>' + esc(p.radicado ? 'ID ' + p.radicado : 'Sin ID') + '</b>' +
             (esHoy(p) ? '<span class="badge hoy">🆕 Hoy</span>' : '') +
             '<span class="badge ' + esc(p.estado) + '">' + (ESTADOS[p.estado] || 'Abierto') + '</span>' +
-            (p.fecha_pqr ? '<span class="sub">' + esc(fechaCorta(p.fecha_pqr) || p.fecha_pqr) + '</span>' : '') + '</span>' +
+            (p.fecha_pqr ? '<span class="sub">' + esc(fechaCorta(p.fecha_pqr) || p.fecha_pqr) + '</span>' : '') +
+            (pl ? '<span class="pqr-plazo ' + pl.nivel + '">⏳ ' + esc(pl.texto) + '</span>' : '') + '</span>' +
             '<span class="dir">' + esc([p.direccion, p.barrio].filter(Boolean).join(' · ') || 'Sin dirección') + '</span>' +
             '<span class="sub">' + esc((p.queja || '').slice(0, 140)) + (p.queja && p.queja.length > 140 ? '…' : '') + '</span>' +
             (res ? '<span class="sub">Visita: ' + esc(res) + '</span>' : '') +
@@ -243,6 +251,7 @@ async function cargar() {
         else if (!guardo) localStorage.removeItem(MARCA_PQR);
     } catch (e) { /* sin espacio: la próxima vez se baja todo */ }
     pintarLista();
+    subirPendientes();
 }
 
 // ---------- Un PQR ----------
@@ -250,11 +259,15 @@ var CAMPOS = { 'f-id': 'radicado', 'f-fecha': 'fecha_pqr', 'f-nombre': 'nombre',
 
 // Lo escrito y sin guardar queda en este equipo (borrador.js): al volver a la lista, recargar o quedarse sin batería no se pierde
 var borradores = crearBorradores(localStorage), alAbrir = null, esperaBorrador = null;
+// Del borrador abierto: el id que tendrá un PQR nuevo guardado sin señal y el estado con que se guardó
+var idNuevo = '', estadoCola = '';
+function claveBorrador() { return actual ? actual.id : idNuevo; }
 function guardarBorrador() {
     clearTimeout(esperaBorrador); esperaBorrador = null;
     if (!alAbrir || $('vista-pqr').hidden || esAjeno(actual)) return true;
-    var f = fila(), id = actual && actual.id;
-    if (cambioFila(alAbrir, f) && hayAlgo(f)) return borradores.poner(id, f, actual && actual.actualizado);
+    var f = fila(), id = claveBorrador(), ya = borradores.de(id);
+    if (ya && ya.subir && !cambioFila(ya.fila, f)) return true;   // guardado sin señal y sin tocar: sigue esperando para subir
+    if (cambioFila(alAbrir, f) && hayAlgo(f)) return borradores.poner(id, f, actual && actual.actualizado, { nuevo: !actual, estado: estadoCola });
     borradores.quitar(id);
     return true;
 }
@@ -264,22 +277,51 @@ function pintarBorradores() {
     $('borradores').hidden = !lista.length;
     $('borradores').innerHTML = lista.map(function (b) {
         var f = b.fila, que = f.radicado ? 'ID ' + f.radicado : (f.direccion || f.queja || f.nombre || 'sin datos').slice(0, 60);
-        return '<div class="borrador-pqr"><span>📝 <b>' + (b.id ? 'Cambios sin guardar' : 'PQR sin terminar') + '</b> · ' + esc(que) + '</span>' +
-            '<span class="borrador-bot"><button type="button" class="primario" data-seguir="' + esc(b.id) + '">Seguir</button>' +
+        return '<div class="borrador-pqr"><span>' + (b.subir ? '📴 <b>Guardado en este equipo' : '📝 <b>' + (b.id && !b.nuevo ? 'Cambios sin guardar' : 'PQR sin terminar')) + '</b> · ' + esc(que) +
+            (b.subir ? '<br>Se sube solo al volver la señal.' : b.aviso ? '<br>⚠ ' + esc(b.aviso) : '') + '</span>' +
+            '<span class="borrador-bot"><button type="button" class="primario" data-seguir="' + esc(b.id) + '">' + (b.subir ? 'Abrir' : 'Seguir') + '</button>' +
             '<button type="button" class="secundario" data-descartar="' + esc(b.id) + '">Descartar</button></span></div>';
     }).join('');
 }
-function abrir(p) {
+// Lo guardado sin señal: sube solo al volver el internet (cola.js decide). Después de leer la lista, para comparar con la base
+var subiendo = false;
+async function subirPendientes() {
+    if (subiendo || falloLectura || !borradores.lista().some(function (b) { return b.subir; })) return;
+    subiendo = true;
+    try {
+        // El que está abierto en pantalla no se sube: la persona lo está mirando o cambiando
+        var abierto = $('vista-pqr').hidden ? null : claveBorrador();
+        var r = await subirCola(Object.assign({}, borradores, { lista: function () { return borradores.lista().filter(function (b) { return b.id !== abierto; }); } }), {
+            base: pqrs.slice(), esRed: esErrorDeRed, texto: textoError,
+            crear: async function (f) {
+                var res = await supabase.from('pqrs').insert(f).select().single();
+                if (res.error) throw res.error;
+                return res.data;
+            },
+            actualizar: async function (id, f) {
+                var res = await supabase.from('pqrs').update(f).eq('id', id).select().single();
+                if (res.error) throw res.error;
+            }
+        });
+        pintarBorradores();
+        if (r.avisos) toast('⚠ ' + (r.avisos === 1 ? 'Un PQR no se subió' : r.avisos + ' PQR no se subieron') + ': mire el aviso arriba de la lista.');
+        else if (r.subidos) toast('✓ ' + (r.subidos === 1 ? 'Se subió el PQR' : 'Se subieron ' + r.subidos + ' PQR') + ' que estaba' + (r.subidos === 1 ? '' : 'n') + ' en este equipo.');
+        if (r.subidos) cargar();
+    } finally { subiendo = false; }
+}
+function abrir(p, borrador) {
     clearTimeout(esperaBorrador); alAbrir = null;
     actual = p || null;
+    idNuevo = !p && borrador ? borrador.id : ''; estadoCola = '';
     p = p || { visita: {} };
     ponerFormulario(p);
     alAbrir = fila();
-    var b = esAjeno(actual) ? null : borradores.de(actual && actual.id);
+    var b = esAjeno(actual) ? null : borradores.de(claveBorrador());
     if (!b) return;
+    estadoCola = b.subir ? b.fila.estado : b.estado || '';
     ponerFormulario(Object.assign({}, p, b.fila));
     toast(actual && b.desde !== actual.actualizado ? '⚠ Se recuperó lo que escribió sin guardar, pero este PQR cambió después en la base: revíselo antes de guardar.'
-        : 'Se recuperó lo que había escrito sin guardar.');
+        : b.subir ? 'Está guardado en este equipo: se sube solo al volver la señal.' : 'Se recuperó lo que había escrito sin guardar.');
 }
 function ponerFormulario(p) {
     var v = p.visita || {};
@@ -882,7 +924,7 @@ function fila(estado) {
         radicado: $('f-id').value.trim(), fecha_pqr: $('f-fecha').value || null, nombre: $('f-nombre').value.trim(),
         telefono: $('f-telefono').value.trim(), direccion: $('f-direccion').value.trim(), barrio: $('f-barrio').value.trim(),
         queja: $('texto').value.trim(), visita: datos(), respuesta: $('respuesta').value.trim(),
-        estado: estado || (actual && actual.estado) || 'abierto', actualizado: new Date().toISOString(),
+        estado: estado || estadoCola || (actual && actual.estado) || 'abierto', actualizado: new Date().toISOString(),
     };
 }
 async function guardar(estado) {
@@ -902,11 +944,22 @@ async function guardar(estado) {
     // El día en que se atendió (FECHA ATENCIÓN del Excel): la primera vez que se responde o se traslada
     if ((estado === 'respondido' || estado === 'trasladado' || estado === 'trasladopoda') && !f.visita.fechaCierre) f.visita.fechaCierre = hoy();
     ['btn-guardar', 'btn-respondido', 'btn-trasladado', 'btn-poda'].forEach(function (id) { $(id).disabled = true; });
-    var res = actual ? await supabase.from('pqrs').update(f).eq('id', actual.id).select().single()
-                     : await supabase.from('pqrs').insert(f).select().single();
+    // El id lo pone el equipo: si se corta la señal a la mitad y se repite, la base no lo crea dos veces
+    var clave = claveBorrador(), idFila = clave || crypto.randomUUID(), res;
+    try {
+        res = actual ? await supabase.from('pqrs').update(f).eq('id', actual.id).select().single()
+                     : await supabase.from('pqrs').insert(Object.assign({ id: idFila }, f)).select().single();
+    } catch (e) { res = { error: e }; }
     ['btn-guardar', 'btn-respondido', 'btn-trasladado', 'btn-poda'].forEach(function (id) { $(id).disabled = false; });
+    if (res.error && (esErrorDeRed(res.error) || navigator.onLine === false)) {
+        if (!borradores.poner(idFila, f, actual && actual.actualizado, { nuevo: !actual, subir: true })) return toast('No se guardó: no hay señal y este equipo no tiene espacio.');
+        if (clave !== idFila) borradores.quitar(clave);
+        alAbrir = null;
+        toast('📴 Sin señal: quedó en este equipo y se sube solo al volver el internet.');
+        return cerrarPqr();
+    }
     if (res.error) return toast('No se guardó: ' + textoError(res.error) + '.');
-    borradores.quitar(actual && actual.id);
+    borradores.quitar(clave);
     alAbrir = null;
     actual = res.data;
     pqrs = [actual].concat(pqrs.filter(function (p) { return p.id !== actual.id; }));
@@ -1170,19 +1223,19 @@ async function arrancar() {
     };
     $('btn-volver').onclick = function () {
         if (!guardarBorrador() && !confirm('Este equipo no tiene espacio para guardar el borrador. Si vuelve a la lista se pierde lo que no ha guardado. ¿Volver?')) return;
-        var quedo = borradores.de(actual && actual.id);
+        var quedo = borradores.de(claveBorrador());
         alAbrir = null;
         cerrarPqr();
-        if (quedo) toast('Quedó como borrador en este equipo: toque «Seguir» para terminarlo.');
+        if (quedo && !quedo.subir) toast('Quedó como borrador en este equipo: toque «Seguir» para terminarlo.');
     };
     ['input', 'change', 'click'].forEach(function (ev) { $('vista-pqr').addEventListener(ev, programarBorrador); });
     window.addEventListener('pagehide', guardarBorrador);
     $('borradores').onclick = function (ev) {
         var s = ev.target.closest('[data-seguir]'), d = ev.target.closest('[data-descartar]');
         if (s) {
-            var id = s.dataset.seguir, p = id && pqrs.find(function (x) { return x.id === id; });
-            if (id && !p) return toast('Ese PQR no está en la lista: toque ↻ Actualizar e intente de nuevo.');
-            abrir(p || null);
+            var id = s.dataset.seguir, p = id && pqrs.find(function (x) { return x.id === id; }), b = borradores.de(id);
+            if (id && !p && !(b && b.nuevo)) return toast('Ese PQR no está en la lista: toque ↻ Actualizar e intente de nuevo.');
+            abrir(p || null, b);
         }
         if (d && confirm('¿Descartar lo escrito sin guardar? No se puede deshacer.')) { borradores.quitar(d.dataset.descartar); pintarBorradores(); }
     };
@@ -1273,6 +1326,7 @@ async function arrancar() {
     aplicarPermisos(supabase, usuario).then(cargarContrato);
     pintarBorradores();
     cargar();
+    window.addEventListener('online', cargar);
 }
 
 arrancar();

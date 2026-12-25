@@ -1,7 +1,8 @@
 // ☀️ Mi día: qué mostrar de cada sección, sin pantalla ni base (tests/midia.test.mjs). Los plazos son los de cada sección:
-// visitas en subsanaciones/estado.js y recordatorios en mapa/recordatorios.js.
+// visitas en subsanaciones/estado.js, recordatorios en mapa/recordatorios.js y PQR en pqr/plazo.js.
 import { vencimientos, textoPlazo } from '../subsanaciones/vencimientos.js';
 import { ordenar, textoMotivo } from '../mapa/recordatorios.js';
+import { plazoPqr } from '../pqr/plazo.js';
 
 export var TOPE = 6;
 function dias(desde, hasta) { return Math.round((Date.parse(hasta + 'T00:00:00Z') - Date.parse(desde + 'T00:00:00Z')) / 864e5); }
@@ -55,10 +56,10 @@ export function dePreruta(paradas, visitas) {
     return bloque('🗺️ Pre-ruta', 'subsanaciones.html', filas, filas.length ? Object.keys(por).reduce(function (t, c) { return t + por[c].faltan.length; }, 0) : 0,
         (paradas || []).length ? 'Todos los lotes de la pre-ruta están revisados.' : 'No hay pre-ruta cargada.');
 }
-// Los más viejos primero. Dice cuántos días lleva abierto, no cuándo vence: ese plazo no está definido en la app
+// Los más viejos primero: son los que vencen antes
 export function dePqr(filas, hoy) {
     return bloque('📝 PQR abiertos', 'pqr.html', (filas || []).slice().sort(function (a, b) { return String(a.fecha_pqr || '9').localeCompare(String(b.fecha_pqr || '9')); }).map(function (p) {
-        var d = p.fecha_pqr ? dias(p.fecha_pqr, hoy) : null;
-        return { texto: (p.radicado ? 'PQR ' + p.radicado : p.nombre || 'PQR') + (p.direccion ? ' · ' + p.direccion : ''), detalle: d == null ? 'Sin fecha' : d <= 0 ? 'Llegó hoy' : 'Lleva ' + d + (d === 1 ? ' día' : ' días'), href: 'pqr.html?buscar=' + encodeURIComponent(p.radicado || p.direccion || p.nombre || '') };
+        var pl = plazoPqr(p, hoy);
+        return { texto: (p.radicado ? 'PQR ' + p.radicado : p.nombre || 'PQR') + (p.direccion ? ' · ' + p.direccion : ''), detalle: pl ? pl.texto : 'Sin fecha', urgente: !!pl && pl.resta <= 1, href: 'pqr.html?buscar=' + encodeURIComponent(p.radicado || p.direccion || p.nombre || '') };
     }), null, 'No tiene PQR abiertos.');
 }
