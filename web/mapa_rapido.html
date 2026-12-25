@@ -1741,7 +1741,16 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     function finProceso(b) { delete b.dataset.guardando; b.classList.remove('guardando'); if (b.dataset.texto) b.innerHTML = b.dataset.texto; }
     // Lo guardado desde la ficha (visitas, subsanado, pre-ruta) ya está en la copia del equipo: colores y ficha al día
     window.addEventListener('subs-cambio', function () { copiaSubs = null; ultimas = null; repintarLotes(); refrescarFicha(); });
-    window.addEventListener('tramos-cambio', function (e) { sincronizarTramos(e.detail).then(refrescarFichaTramo); });
+    window.addEventListener('tramos-cambio', function (e) {
+        // Sin señal: el marcado «Sin novedad» queda en el equipo y ya no sale como pendiente
+        if (window.TramosRevisar && window.TramosRevisar.enCola(e.detail)) {
+            trLista = trLista.filter(function (t) { return t.id !== e.detail; });
+            guardar('tramos_mapa', trLista); map.closePopup(); pintarTramos(); pintarChips();
+            return;
+        }
+        sincronizarTramos(e.detail).then(refrescarFichaTramo);
+    });
+    window.addEventListener('tramo-devuelto', function (e) { trLista = trLista.concat(e.detail); guardar('tramos_mapa', trLista); pintarTramos(); pintarChips(); });
     // 🔔 Recordatorios de lote (src/mapa/rapido.js → MapaRapido.recordatorios): bloque en la ficha, 🔔 sobre cada lote con
     // pendientes (roja si venció o es para hoy; tocarla abre el lote) y la cuenta en el chip de Herramientas
     function bloqueRevDesc(p) {

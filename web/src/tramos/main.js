@@ -3,6 +3,7 @@
 // queda pendiente y se sube al volver. La última lectura de la base queda en «tramos_base» para abrir sin señal.
 // El dibujo (geo) lo pone el 🗺️ Mapa rápido (mapa_rapido.html?tramo=<id>); esta página no lo toca.
 // Preferencias del equipo («tramos_pref»): el filtro y los últimos compañeros y menciones usados.
+import { subirSN } from '../mapa/cola_sn.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -330,12 +331,12 @@ async function arrancar() {
     });
     async function actualizar() {
         $('btn-recargar').disabled = true;
-        try { await traer(); await subir(); } catch (e) { avisoBase('Sin conexión: se muestra lo guardado en este equipo.'); }
+        try { await subirSN(localStorage, supabase, usuarioId); await traer(); await subir(); } catch (e) { avisoBase('Sin conexión: se muestra lo guardado en este equipo.'); }
         $('btn-recargar').disabled = false;
         pintar();
     }
     $('btn-recargar').onclick = actualizar;
-    window.addEventListener('online', subir);
+    window.addEventListener('online', async function () { var r = await subirSN(localStorage, supabase, usuarioId); if (r.subidas.length) await traer(); subir(); });
     // Al volver a la página (p. ej. desde el mapa, donde se dibujó) se lee otra vez la base
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') actualizar(); });
     await actualizar();

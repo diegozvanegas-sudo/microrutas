@@ -8,6 +8,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { borrarFila } from '../borrar.js';
 import { esc, hoy, nombreDia } from '../diario/comun.js';
+import { subirSN } from '../mapa/cola_sn.js';
 import { esFestivo } from '../horas/distribucion.js';
 import { respaldoGuardar, respaldoBorrar, respaldoTodo, fallaLocalStorage } from '../almacen.js';
 import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
@@ -271,7 +272,16 @@ function verMensaje(r) {
     pintarMensaje();
     $('dlg-msg').showModal();
 }
+// ✅ Sin novedad de LV/RyT tocado en el mapa sin señal (mapa/cola_sn.js)
+async function subirDelMapa() {
+    var r = await subirSN(localStorage, supabase, usuarioId), n = r.subidas.filter(function (s) { return s.que === 'rev'; }).map(function (s) { return s.fila; });
+    if (!n.length) return;
+    revisiones = revisiones.filter(function (x) { return !n.some(function (y) { return y.id === x.id; }); }).concat(n);
+    escribir(CACHE, revisiones); pintarLista();
+    toast('Se ' + (n.length === 1 ? 'envió 1 revisión marcada' : 'enviaron ' + n.length + ' revisiones marcadas') + ' en el mapa sin señal.');
+}
 async function sincronizar() {
+    subirDelMapa();
     var pendientes = valoresCola();
     if (!pendientes.length) return;
     var enviadas = 0;

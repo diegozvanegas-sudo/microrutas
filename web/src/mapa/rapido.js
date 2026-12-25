@@ -11,6 +11,7 @@ import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillas
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
 import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSinNovedad } from './revisar.js';
 import { aFilaTramo } from '../tramos/tramos.js';
+import { ponerSN, quitarSN, filasSN, enSN, subirSN } from './cola_sn.js';
 import { nombreRevision } from '../revision/comun.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
 import { filaNueva, cambioHecho, REABRIR, ordenar, cuentas, pendientesDe, textoMotivo, resumen, plazo } from './recordatorios.js';
@@ -485,7 +486,7 @@ export function crearRapido(supabase, configurado) {
         if (!(await usuario())) return { abrir: true };
         var h = hoy(), hora = new Date().getHours();
         var r = revisionSinNovedad({ id: crypto.randomUUID(), tipo: d.tipo, ruta: d.ruta, hoy: h, hora: hora, turno: leer('revision_turno_' + h, '') });
-        var cola = leer('revisiones_cola', {}), lista = leer('revisiones_cache', []).concat(Object.keys(cola).map(function (k) { return cola[k]; }));
+        var cola = leer('revisiones_cola', {}), lista = leer('revisiones_cache', []).concat(Object.keys(cola).map(function (k) { return cola[k]; }), filasSN(localStorage, 'rev'));
         var rep = repetidaDe(lista, r), titulo = '✅ ' + (r.tipo === 'ryt' ? 'RyT' : 'LV') + ' sin novedad · ' + nombreRevision(r);
         if (!rep) return guardarRevision(r, titulo);
         abrir({
@@ -497,19 +498,24 @@ export function crearRapido(supabase, configurado) {
         return { abierta: true };
     }
     async function guardarRevision(r, titulo) {
-        var res;
+        var res, enCola = false;
         try {
             res = await supabase.from('revisiones').upsert(filaRevision(r)).select().single();
             if (res.error) throw res.error;
-        } catch (e) { avisar('No se guardó la revisión: ' + mensajeError(e) + '. Intente de nuevo o regístrela en ✅ Revisión.'); if (dlg && dlg.open) dlg.close(); return { error: true }; }
+        } catch (e) {
+            enCola = esErrorDeRed(e) && ponerSN(localStorage, 'rev', filaRevision(r));
+            if (enCola) res = { data: r };
+            else { avisar('No se guardó la revisión: ' + mensajeError(e) + '. Intente de nuevo o regístrela en ✅ Revisión.'); if (dlg && dlg.open) dlg.close(); return { error: true }; }
+        }
         var hecha = res.data;
-        guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }).concat(hecha));
+        if (!enCola) guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }).concat(hecha));
         var hora = new Date().getHours();
         abrir({
             titulo: titulo,
-            html: H.htmlMensaje({ aviso: '✓ Revisión guardada con todo en OK (verificación en operación, turno ' + H.esc(hecha.turno || r.turno) + ').', texto: mensajeRevision(hecha, leer('revision_msg_formato_' + r.tipo, ''), hora) }),
+            html: H.htmlMensaje({ aviso: (enCola ? '📴 Sin señal: quedó en este equipo y se sube sola al volver. ' : '✓ Revisión guardada con todo en OK ') + '(verificación en operación, turno ' + H.esc(hecha.turno || r.turno) + ').', texto: mensajeRevision(hecha, leer('revision_msg_formato_' + r.tipo, ''), hora) }),
             foco: false,
             acciones: accionesMensaje(async function () {
+                if (enSN(localStorage, 'rev', hecha.id)) { quitarSN(localStorage, 'rev', hecha.id); dlg.close(); return avisar('↶ Deshecho: esa revisión no se sube.'); }
                 trabajando(true);
                 var b = await supabase.from('revisiones').delete().eq('id', hecha.id);
                 trabajando(false);
@@ -528,14 +534,17 @@ export function crearRapido(supabase, configurado) {
         var u = await usuario();
         if (!u) return { abrir: true };
         var antes = Object.assign({}, t), n = tramoSinNovedad(t, leer('tramos_pref', {}), hoy(), new Date().getHours());
-        var r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(n), { usuario: u.id }), { onConflict: 'id' });
-        if (r.error) { avisar('No se guardó el tramo: ' + mensajeError(r.error) + '. Intente de nuevo o regístrelo en 🚶 Tramos.'); return { error: true }; }
+        var r, enCola = false;
+        try { r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(n), { usuario: u.id }), { onConflict: 'id' }); } catch (e) { r = { error: e }; }
+        if (r.error) enCola = esErrorDeRed(r.error) && ponerSN(localStorage, 'tramo', aFilaTramo(n));
+        if (r.error && !enCola) { avisar('No se guardó el tramo: ' + mensajeError(r.error) + '. Intente de nuevo o regístrelo en 🚶 Tramos.'); return { error: true }; }
         cambio('tramos-cambio', n.id);
         abrir({
             titulo: '✅ Tramo revisado sin novedades',
-            html: H.htmlMensaje({ aviso: '✓ ' + H.esc(n.tramo || 'Tramo') + ' quedó revisado, sin novedades.', texto: n.mensaje }),
+            html: H.htmlMensaje({ aviso: (enCola ? '📴 Sin señal: ' : '✓ ') + H.esc(n.tramo || 'Tramo') + ' quedó revisado, sin novedades' + (enCola ? ', en este equipo. Se sube solo al volver la señal.' : '.'), texto: n.mensaje }),
             foco: false,
             acciones: accionesMensaje(async function () {
+                if (enSN(localStorage, 'tramo', n.id)) { quitarSN(localStorage, 'tramo', n.id); cambio('tramo-devuelto', antes); dlg.close(); return avisar('↶ Deshecho: el tramo vuelve a estar pendiente.'); }
                 trabajando(true);
                 var b = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(Object.assign({}, antes, { hora: Date.now() })), { usuario: u.id }), { onConflict: 'id' });
                 trabajando(false);
@@ -767,6 +776,19 @@ export function crearRapido(supabase, configurado) {
     }
     window.addEventListener('online', subirColaMapa);
     subirColaMapa();
+    // ✅ Sin novedad de LV/RyT y tramos guardados sin señal (cola_sn.js)
+    async function subirSinNovedad() {
+        var u = await usuario();
+        if (!u) return;
+        var r = await subirSN(localStorage, supabase, u.id);
+        r.subidas.forEach(function (s) {
+            if (s.que === 'rev') guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== s.fila.id; }).concat(s.fila));
+        });
+        if (r.subidas.length) avisar('✓ Se ' + (r.subidas.length === 1 ? 'subió 1 «Sin novedad»' : 'subieron ' + r.subidas.length + ' «Sin novedad»') + ' que estaba' + (r.subidas.length === 1 ? '' : 'n') + ' en este equipo.');
+        if (r.error) avisar('⚠ Un «Sin novedad» guardado en este equipo no se pudo subir: ' + r.error);
+    }
+    window.addEventListener('online', subirSinNovedad);
+    subirSinNovedad();
 
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
         recordatorios: recordatorios, revdesc: revdesc, reintentarCola: subirColaMapa,

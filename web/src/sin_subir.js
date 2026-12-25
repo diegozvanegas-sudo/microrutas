@@ -28,6 +28,7 @@ export function sinSubir(almacen) {
         [diasDespacho(almacen), 'reporte de despacho', 'reportes de despacho', 'despacho.html'],
         [pqrEnCola(almacen), 'PQR', 'PQR', 'pqr.html'],
         [c('informes_sin_subir'), 'informe diario', 'informes diarios', 'informe.html'],
+        [c('mapa_sn_cola'), '«Sin novedad» del mapa', '«Sin novedad» del mapa', 'mapa_rapido.html'],
         [c('tramos_locales'), 'tramo', 'tramos', 'tramos.html'],
         [c('tramos_geo_pend'), 'tramo dibujado', 'tramos dibujados', 'mapa_rapido.html?modo=aseo'],
         [c('criticos_locales'), 'punto crítico', 'puntos críticos', 'criticos.html'],
