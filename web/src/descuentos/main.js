@@ -17,6 +17,7 @@ import { TIPOS_DESCUENTO, TIPOS_ADICION, tipo, esAdicion } from './tipos.js';
 import { descuentoDeVisita } from './visita.js';
 import { fijarItems } from '../subsanaciones/estado.js';
 import { crearApi } from '../api.js';
+import { activarHistorial, abrirHistorial as abrirCambios } from '../cambios_ui.js';
 import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
     nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
@@ -731,6 +732,7 @@ function pintarHistorial() {
             '<div class="sub">' + esc(aTexto(x.fecha) || 'sin fecha') + ' · ' + m2(totales(x.filas).descontar) + ' m² ' + (esAdicion(x.tipo) ? 'a adicionar' : 'a descontar') + (x.sector ? ' · ' + esc(x.sector) : '') + (contarFotos(x.filas) ? ' · 📷 ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + (x.pendiente ? ' · solo en este equipo' : '') + '</div>' +
             '<div class="dz-fila"><button type="button" class="secundario pequeno" data-ver="' + esc(x.id) + '">👁 Ver</button>' +
             '<button type="button" class="secundario pequeno" data-abrir="' + esc(x.id) + '">✏️ Abrir y editar</button>' +
+            '<button type="button" class="secundario pequeno" data-historial="' + esc(x.id) + '">🕘 Historial</button>' +
             '<button type="button" class="secundario pequeno" data-duplicar="' + esc(x.id) + '">⧉ Duplicar</button>' +
             '<button type="button" class="secundario pequeno" data-borrar="' + esc(x.id) + '">✕ Borrar</button></div></article>';
     }).join('') : '<p class="sub">' + (historial.length ? 'Nada con esos filtros.' : 'Aún no hay descuentos ni adiciones guardados.') + '</p>';
@@ -868,6 +870,7 @@ async function arrancar() {
         $('btn-salir').title = 'Cerrar sesión de ' + usuario.email;
         $('btn-salir').onclick = function () { cerrarSesion(supabase); };
         aplicarPermisos(supabase, usuario);
+        activarHistorial(supabase);
     }
     guardado = crearGuardado(configurado ? supabase : null);
     var b = leer(BORRADOR, null);
@@ -1033,6 +1036,11 @@ async function arrancar() {
     $('dz-membrete-quitar').onclick = function () { quitar(MEMBRETE); pintarMembrete(); };
     $('dz-lista').addEventListener('click', async function (ev) {
         var ab = ev.target.closest('[data-abrir]'), bo = ev.target.closest('[data-borrar]'), vr = ev.target.closest('[data-ver]'), du = ev.target.closest('[data-duplicar]');
+        var hi = ev.target.closest('[data-historial]');
+        if (hi) {
+            var cual = historial.find(function (h) { return h.id === hi.dataset.historial; });
+            abrirCambios(supabase, 'descuentos', hi.dataset.historial, cual ? tipo(cual.tipo).nombre + ' · ' + (textoLotes(cual.filas) || 'sin lotes') : 'descuento');
+        }
         if (ab) abrirHistorial(ab.dataset.abrir);
         if (vr) verHistorial(vr.dataset.ver);
         if (du) duplicar(du.dataset.duplicar);

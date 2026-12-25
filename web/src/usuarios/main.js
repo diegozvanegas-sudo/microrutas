@@ -6,6 +6,7 @@ import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast, aviso, confirmar } from '../subsanaciones/ui.js';
+import { activarHistorial, abrirPapelera } from '../cambios_ui.js';
 import { SECCIONES, GRUPOS, seccion, puede, enInstalacion } from '../secciones.js';
 
 var usuarios = [], yo = null, editando = null;
@@ -436,6 +437,8 @@ async function arrancar() {
     $('btn-nuevo').hidden = false;
     $('filtros').hidden = false;
     $('btn-instalacion').hidden = false;
+    $('btn-papelera').onclick = function () { abrirPapelera(supabase, toast); };
+    activarHistorial(supabase).then(function (si) { $('btn-papelera').hidden = !si; });
     $('btn-instalacion').onclick = function () { $('btn-instalacion').closest('details').open = false; abrirInstalacion(); };
     $('inst-x').onclick = $('inst-cerrar').onclick = function () { $('dlg-inst').close(); };
     $('inst-lista').addEventListener('change', ajustarInst);

@@ -4,6 +4,7 @@ import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { esc, norm, valorItem, hoy, aInput, aTexto, dias, claveFecha, claveRegistro, textoDias, marca, textoCarga, cargaDeTexto, horaCarga, metros, textoDist } from './util.js';
 import { $, toast, aviso, confirmar } from './ui.js';
 import { ofrecerDeshacer } from '../deshacer.js';
+import { abrirHistorial } from '../cambios_ui.js';
 import { permitida } from '../sesion.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
@@ -476,7 +477,8 @@ export function iniciar(api, CFG) {
             // De una: abre Requerimientos con esta visita y la deja armada (no espera los 8 días hábiles de «Listos»)
             (paraRequerimiento(r) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" href="requerimiento.html?visita=' + encodeURIComponent(r.ID) + '" title="Armar el requerimiento de esta visita (con sus pantallazos guardados)">📨 Crear requerimiento</a>' : '') +
             (paraDescuento(r) && !esOp(r) && !esLocal(r.ID) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" data-seccion="descuentos" href="descuentos.html?visita=' + encodeURIComponent(r.ID) + '" title="Abrir el descuento ya lleno con el lote, la fecha y las novedades de esta visita">📐 Pasar a Descuentos</a>' : '') +
-            (conEditar ? '' : ' <button type="button" class="peligro pequeno" data-eliminar="' + esc(r.ID) + '" style="margin-top:8px">🗑 Eliminar</button>') + '</div>';
+            (conEditar ? '' : ' <button type="button" class="peligro pequeno" data-eliminar="' + esc(r.ID) + '" style="margin-top:8px">🗑 Eliminar</button>') +
+            (esLocal(r.ID) ? '' : ' <button type="button" class="secundario' + (conEditar ? '' : ' pequeno') + '" data-historial="' + esc(r.ID) + '">🕘 Historial</button>') + '</div>';
     }
 
     // Pide confirmación y borra la fila de la hoja. Devuelve true si se eliminó.
@@ -2899,6 +2901,8 @@ export function iniciar(api, CFG) {
         if (st) return subsanarLista(st);
         var w = ev.target.closest('[data-wa]');
         if (w) return mostrarWhatsapp(registros.find(function (r) { return r.ID === w.dataset.wa; }));
+        var hi = ev.target.closest('[data-historial]');
+        if (hi) return abrirHistorial(supabase, 'visitas', hi.dataset.historial, 'visita ' + hi.dataset.historial);
         var el = ev.target.closest('[data-eliminar]');
         if (el) {
             el.disabled = true;
