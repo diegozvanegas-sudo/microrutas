@@ -149,13 +149,15 @@ async function copiar(texto, nombre) {
 
 // ---------- Listado de PQR (en este equipo) ----------
 function historial() { return leer(HISTORIAL, []); }
+// -> la fila guardada, o null si el equipo no tiene espacio
+var SIN_ESPACIO = 'NO quedó en el listado: este equipo no tiene espacio. No cierre la página y quite PQR viejas del listado.';
 function guardarEnHistorial(f) {
     var h = historial(), ahora = new Date().toISOString();
     if (!f.id) f.id = 'P' + Date.now().toString(36);
     var i = h.findIndex(function (x) { return x.id === f.id; }), fila = Object.assign({}, f, { modificado: ahora, estado: f.radicado ? 'Radicada' : 'Sin radicar' });
     if (i === -1) { fila.creado = ahora; h.unshift(fila); } else { fila.creado = h[i].creado; h[i] = fila; }
-    if (!guardar(HISTORIAL, h.slice(0, 300))) toast('No se pudo guardar en este equipo (sin espacio).');
     editandoId = f.id;
+    if (!guardar(HISTORIAL, h.slice(0, 300))) return null;
     return fila;
 }
 function nombreSolicitante(x) { return x.tipoSolicitante === 'Anónimo' ? 'Anónimo' : [x.primerNombre, x.primerApellido].filter(Boolean).join(' '); }
@@ -234,10 +236,10 @@ function eventos() {
         var f = datos(), falta = faltantes(f), d = datosMarcador(f);
         window.postMessage({ tipo: 'PQR-EMVARIAS', datos: d }, location.origin);
         try { navigator.clipboard.writeText(d); } catch (e) { /* si no deja, el marcador pide pegarlos */ }
-        guardarEnHistorial(f);
-        if (falta.length) toast('Ojo, falta: ' + falta.join(', ') + '. EMVARIAS lo va a pedir.');
+        if (!guardarEnHistorial(f)) toast(SIN_ESPACIO);
+        else if (falta.length) toast('Ojo, falta: ' + falta.join(', ') + '. EMVARIAS lo va a pedir.');
     };
-    $('btn-guardar').onclick = function () { var f = guardarEnHistorial(datos()); localStorage.removeItem(BORRADOR); $('f-titulo').textContent = 'PQR ' + (f.radicado || 'sin radicar'); toast(f.radicado ? 'Guardada como radicada: ' + f.radicado + '.' : 'Guardada. Cuando EMVARIAS le dé el número, escríbalo en «Número de radicado».'); };
+    $('btn-guardar').onclick = function () { var f = guardarEnHistorial(datos()); if (!f) return toast(SIN_ESPACIO); localStorage.removeItem(BORRADOR); $('f-titulo').textContent = 'PQR ' + (f.radicado || 'sin radicar'); toast(f.radicado ? 'Guardada como radicada: ' + f.radicado + '.' : 'Guardada. Cuando EMVARIAS le dé el número, escríbalo en «Número de radicado».'); };
     $('btn-nueva').onclick = function () { localStorage.removeItem(BORRADOR); verForm({}); };
     $('btn-volver').onclick = function () { verListado(); };
     $('h-buscar').oninput = pintarHistorial;

@@ -354,13 +354,16 @@ function textosCorreo(d, destino, anexos) {
 
 // ---------- Historial en este equipo (sin fotos) ----------
 function historial() { return leer(HISTORIAL, []); }
+// -> la fila guardada, o null si el equipo no tiene espacio (quien llama lo dice y no borra el borrador)
+var SIN_ESPACIO = 'este equipo no tiene espacio. No cierre la página: descargue el Word y quite requerimientos viejos del listado.';
 function guardarEnHistorial(d, estado) {
     var h = historial(), ahora = new Date().toISOString();
     if (!d.id) d.id = 'R' + Date.now().toString(36);
     var i = h.findIndex(function (x) { return x.id === d.id; }), fila = Object.assign({}, d, { estado: estado || (i !== -1 ? h[i].estado : 'Borrador'), modificado: ahora });
     if (i === -1) { fila.creado = ahora; h.unshift(fila); } else { fila.creado = h[i].creado; h[i] = fila; }
-    if (!guardar(HISTORIAL, h.slice(0, 200))) toast('No se pudo guardar en este equipo (sin espacio).');
-    editandoId = d.id; cambios = false;
+    editandoId = d.id;
+    if (!guardar(HISTORIAL, h.slice(0, 200))) return null;
+    cambios = false;
     return fila;
 }
 function pintarHistorial() {
@@ -413,7 +416,7 @@ async function abrirAutomatico(d, plantilla, archivos) {
         } catch (e) { toast('No se pudo leer el pantallazo ' + archivos[i].file.name + '.'); }
     }
     pintarFotos();
-    guardarEnHistorial(datosForm());
+    if (!guardarEnHistorial(datosForm())) return toast('Requerimiento armado, pero NO quedó guardado: ' + SIN_ESPACIO);
     localStorage.removeItem(BORRADOR);
     toast('Requerimiento armado y guardado como borrador: elija el tipo de falencia si falta, revise y ponga el radicado.');
 }
@@ -535,7 +538,7 @@ function eventos() {
         if (cambios && !(await confirmar('¿Volver sin guardar?', 'Los cambios quedan como borrador en este equipo, pero no se agregan al listado.', 'Volver', 'Seguir editando'))) return;
         verListado();
     };
-    $('btn-guardar').onclick = function () { var f = guardarEnHistorial(datosForm()); localStorage.removeItem(BORRADOR); $('f-titulo').textContent = 'Requerimiento ' + (f.radicado || 'sin radicado'); toast('Guardado en este equipo.'); };
+    $('btn-guardar').onclick = function () { var f = guardarEnHistorial(datosForm()); if (!f) return toast('NO se guardó: ' + SIN_ESPACIO); localStorage.removeItem(BORRADOR); $('f-titulo').textContent = 'Requerimiento ' + (f.radicado || 'sin radicado'); toast('Guardado en este equipo.'); };
     $('btn-vista').onclick = async function () {
         var b = this; b.disabled = true;
         try {
@@ -549,13 +552,13 @@ function eventos() {
     $('dlg-vista').addEventListener('close', function () { var u = $('vista-pdf').src; $('vista-pdf').removeAttribute('src'); if (u && u.indexOf('blob:') === 0) setTimeout(function () { URL.revokeObjectURL(u); }, 1000); });
     $('btn-pdf').onclick = async function () {
         var b = this; b.disabled = true;
-        try { var r = await generar(true); if (r) { descargar(r.bytes, r.nombre); guardarEnHistorial(r.d); toast('PDF descargado y guardado en el listado.'); } }
+        try { var r = await generar(true); if (r) { descargar(r.bytes, r.nombre); toast(guardarEnHistorial(r.d) ? 'PDF descargado y guardado en el listado.' : 'PDF descargado, pero NO quedó en el listado: ' + SIN_ESPACIO); } }
         catch (e) { toast('No se pudo generar el PDF: ' + e.message); }
         finally { b.disabled = false; }
     };
     $('btn-word').onclick = async function () {
         var b = this; b.disabled = true;
-        try { var r = await generar(true, 'docx'); if (r) { descargar(r.bytes, r.nombre, r.tipo); guardarEnHistorial(r.d); toast('Word descargado y guardado en el listado.'); } }
+        try { var r = await generar(true, 'docx'); if (r) { descargar(r.bytes, r.nombre, r.tipo); toast(guardarEnHistorial(r.d) ? 'Word descargado y guardado en el listado.' : 'Word descargado, pero NO quedó en el listado: ' + SIN_ESPACIO); } }
         catch (e) { toast('No se pudo generar el Word: ' + e.message); }
         finally { b.disabled = false; }
     };
