@@ -228,3 +228,4 @@ div.rl-cuad-cab { cursor: default; }
 .an-img button { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(15, 23, 42, .75); color: #fff; }
 .an-estado:empty { display: none; }
 .an-estado { margin-top: 6px; color: #9a3412; }
+.req-quien { display: block; margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }

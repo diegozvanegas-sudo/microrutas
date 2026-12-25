@@ -33,6 +33,7 @@ export function sinSubir(almacen) {
         [c('tramos_geo_pend'), 'tramo dibujado', 'tramos dibujados', 'mapa_rapido.html?modo=aseo'],
         [c('criticos_locales'), 'punto crítico', 'puntos críticos', 'criticos.html'],
         [pendientesDe(almacen, 'descuentos_lista'), 'descuento o adición', 'descuentos o adiciones', 'descuentos.html'],
+        [pendientesDe(almacen, 'req_historial'), 'requerimiento', 'requerimientos', 'requerimiento.html'],
         [pendientesDe(almacen, 'cruce_reportes'), 'reporte del Cruce', 'reportes del Cruce', 'cruce.html']
     ].filter(function (x) { return x[0]; }).map(function (x) { return { n: x[0], texto: x[0] + ' ' + x[x[0] === 1 ? 1 : 2], href: x[3] }; });
 }

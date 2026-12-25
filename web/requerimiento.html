@@ -65,7 +65,7 @@
         <input type="file" id="rl-archivo" accept="image/*" multiple hidden>
     </section>
 
-    <!-- Requerimientos guardados en este equipo: abrir, duplicar, descargar, eliminar -->
+    <!-- Requerimientos guardados: abrir, duplicar, descargar, eliminar -->
     <section class="panel req-panel" id="req-historial" hidden>
         <div class="req-cab">
             <h2>📚 Requerimientos guardados</h2>
@@ -73,7 +73,7 @@
             <button type="button" class="primario" id="btn-nuevo">+ Nuevo requerimiento</button>
         </div>
         <div class="req-tabla-caja"><table class="req-tabla" id="h-tabla"></table></div>
-        <p class="sub">Se guardan en este equipo (sin las fotos). Para enviarlos, descargue el PDF o use «Enviar por correo».</p>
+        <p class="sub" id="h-donde"></p>
     </section>
 
     <form id="form-req" class="req-form" hidden autocomplete="off" onsubmit="return false">

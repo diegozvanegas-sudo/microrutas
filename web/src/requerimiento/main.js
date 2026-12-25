@@ -14,6 +14,8 @@ import { leerPlantillas, firma, rellenar, pendientes, fechaEvento, TIPOS_NOVEDAD
 import { armarPdf } from './pdf.js';
 import { armarDocx, prepararFormato } from './word.js';
 import { iniciarListos } from './listos_ui.js';
+import { crearListado, idNuevo } from './listado.js';
+import { textoError } from '../errores.js';
 import { EVID_ENVIO } from './listos.js';
 
 var CACHE = 'req_plantillas_cache', BORRADOR = 'req_borrador', HISTORIAL = 'req_historial', CONFIG = 'req_config', MEMBRETE = 'req_membrete', FIRMAS_IMG = 'req_firmas_img', FORMATO = 'req_formato';
@@ -353,36 +355,47 @@ function textosCorreo(d, destino, anexos) {
     return { asunto: rellenar(cfg('correo_asunto') || 'Requerimiento de interventoría {radicado}', datos), cuerpo: cuerpo };
 }
 
-// ---------- Historial en este equipo (sin fotos) ----------
-function historial() { return leer(HISTORIAL, []); }
+// ---------- Listado: en la base, con copia en este equipo (sin fotos) ----------
+var listado = crearListado({ supabase: configurado ? supabase : null, leer: function () { return leer(HISTORIAL, []); }, guardar: function (v) { return guardar(HISTORIAL, v); } });
+function historial() { return listado.lista(); }
+// Sube lo de este equipo y trae lo de los demás; el listado se repinta solo si está a la vista
+async function sincronizarListado() {
+    var r = await listado.sincronizar();
+    if (!$('req-historial').hidden) { pintarHistorial(); if (listos) listos.pintar(); }
+    if (r.avisos) toast('⚠ Alguien más cambió ' + (r.avisos === 1 ? 'un requerimiento' : r.avisos + ' requerimientos') + ' que usted corrigió: quedaron los dos, el suyo como «Copia de este equipo».');
+}
 // -> la fila guardada, o null si el equipo no tiene espacio (quien llama lo dice y no borra el borrador)
 var SIN_ESPACIO = 'este equipo no tiene espacio. No cierre la página: descargue el Word y quite requerimientos viejos del listado.';
 function guardarEnHistorial(d, estado) {
     var h = historial(), ahora = new Date().toISOString();
-    if (!d.id) d.id = 'R' + Date.now().toString(36);
+    if (!d.id) d.id = idNuevo();
     var i = h.findIndex(function (x) { return x.id === d.id; }), fila = Object.assign({}, d, { estado: estado || (i !== -1 ? h[i].estado : 'Borrador'), modificado: ahora });
-    if (i === -1) { fila.creado = ahora; h.unshift(fila); } else { fila.creado = h[i].creado; h[i] = fila; }
+    fila.creado = i === -1 ? ahora : h[i].creado;
     editandoId = d.id;
-    if (!guardar(HISTORIAL, h.slice(0, 200))) return null;
+    if (!listado.poner(fila)) return null;
     cambios = false;
+    sincronizarListado();
     return fila;
 }
 function pintarHistorial() {
     var q = $('h-buscar').value.trim().toLowerCase(), h = historial().filter(function (x) {
         return !q || [x.radicado, x.asunto, x.ruta, x.tipo].join(' ').toLowerCase().indexOf(q) !== -1;
     });
+    var falta = historial().filter(function (x) { return x.pendiente; }).length;
+    $('h-donde').textContent = (listado.donde() === 'base' ? 'Los ve todo el equipo con permiso de contrato, en el computador y en el celular' + (falta ? ' · ' + falta + ' sin subir: se ' + (falta === 1 ? 'sube' : 'suben') + ' al volver la señal' : '')
+        : 'Se guardan en este equipo') + '. Las fotos no se guardan: para enviarlos, descargue el PDF o use «Enviar por correo».';
     $('h-tabla').innerHTML = '<thead><tr><th>Radicado</th><th>Fecha</th><th>Tipo</th><th>Asunto</th><th>Ruta</th><th>Plazo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' +
         (h.length ? h.map(function (x) {
             return '<tr><td data-et="Radicado"><b>' + esc(x.radicado || '—') + '</b></td><td data-et="Fecha">' + esc(aTexto(x.fecha)) + '</td><td data-et="Tipo">' + esc(x.tipo) + '</td>' +
                 '<td data-et="Asunto">' + esc((x.asunto || '').slice(0, 140)) + '</td><td data-et="Ruta">' + esc(x.ruta) + '</td><td data-et="Plazo">' + esc(x.plazo) + ' días háb.</td>' +
-                '<td data-et="Estado"><span class="req-est ' + (x.estado === 'Enviado' ? 'enviado' : x.estado === 'En revisión' ? 'revision' : 'borrador') + '">' + esc(x.estado) + '</span></td>' +
+                '<td data-et="Estado"><span class="req-est ' + (x.estado === 'Enviado' ? 'enviado' : x.estado === 'En revisión' ? 'revision' : 'borrador') + '">' + esc(x.estado) + '</span>' + (x.quien ? '<span class="sub req-quien">' + esc(x.quien) + '</span>' : '') + '</td>' +
                 '<td class="acc"><button type="button" class="secundario pequeno" data-h="abrir" data-id="' + esc(x.id) + '" title="Abrir y editar">✎ Abrir</button>' +
                 '<button type="button" class="secundario pequeno" data-h="duplicar" data-id="' + esc(x.id) + '" title="Crear uno nuevo a partir de este">⧉</button>' +
                 '<button type="button" class="secundario pequeno" data-h="pdf" data-id="' + esc(x.id) + '" title="Descargar el PDF (sin las fotos)">⬇ PDF</button>' +
                 '<button type="button" class="secundario pequeno" data-h="word" data-id="' + esc(x.id) + '" title="Descargar el Word (sin las fotos)">⬇ Word</button>' +
                 '<button type="button" class="secundario pequeno" data-h="enviado" data-id="' + esc(x.id) + '" title="' + (x.estado === 'Enviado' ? 'Volver a borrador' : 'Marcar como enviado') + '">' + (x.estado === 'Enviado' ? '↺' : '✉️✓') + '</button>' +
                 '<button type="button" class="secundario pequeno" data-h="eliminar" data-id="' + esc(x.id) + '" title="Eliminar">🗑</button></td></tr>';
-        }).join('') : '<tr><td colspan="8" class="sub">' + (q ? 'Nada con «' + esc(q) + '».' : 'Todavía no hay requerimientos guardados en este equipo. Use «+ Nuevo requerimiento».') + '</td></tr>') + '</tbody>';
+        }).join('') : '<tr><td colspan="8" class="sub">' + (q ? 'Nada con «' + esc(q) + '».' : 'Todavía no hay requerimientos guardados. Use «+ Nuevo requerimiento».') + '</td></tr>') + '</tbody>';
 }
 function verListado() {
     $('form-req').hidden = true; $('req-historial').hidden = false; $('req-listos').hidden = false;
@@ -601,7 +614,7 @@ function eventos() {
     $('h-tabla').onclick = async function (ev) {
         var b = ev.target.closest('[data-h]');
         if (!b) return;
-        var h = historial(), i = h.findIndex(function (x) { return x.id === b.dataset.id; }), x = h[i];
+        var x = historial().find(function (y) { return y.id === b.dataset.id; });
         if (!x) return;
         if (b.dataset.h === 'abrir') verForm(x);
         else if (b.dataset.h === 'duplicar') verForm(Object.assign({}, x, { id: null, radicado: '', fecha: hoy() }));
@@ -609,10 +622,14 @@ function eventos() {
             try { descargar(await armarPdf(datosPdf(x), { membrete: membrete() }), nombreArchivo(x)); } catch (e) { toast('No se pudo generar: ' + e.message); }
         } else if (b.dataset.h === 'word') {
             try { descargar(await armarDocx(datosPdf(x), opcionesWord()), nombreArchivo(x, 'docx'), DOCX); } catch (e) { toast('No se pudo generar: ' + e.message); }
-        } else if (b.dataset.h === 'enviado') { x.estado = x.estado === 'Enviado' ? 'Borrador' : 'Enviado'; h[i] = x; guardar(HISTORIAL, h); pintarHistorial(); }
+        } else if (b.dataset.h === 'enviado') {
+            if (!listado.poner(Object.assign({}, x, { estado: x.estado === 'Enviado' ? 'Borrador' : 'Enviado' }))) return toast('NO se guardó: ' + SIN_ESPACIO);
+            pintarHistorial(); sincronizarListado();
+        }
         else if (b.dataset.h === 'eliminar') {
-            if (!(await confirmar('¿Eliminar el requerimiento ' + (x.radicado || 'sin radicado') + '?', 'Se borra de este equipo. No se puede deshacer.', '🗑 Eliminar'))) return;
-            h.splice(i, 1); guardar(HISTORIAL, h); pintarHistorial();
+            if (!(await confirmar('¿Eliminar el requerimiento ' + (x.radicado || 'sin radicado') + '?', (x.visto ? 'Se borra para todo el equipo.' : 'Se borra de este equipo.') + ' No se puede deshacer.', '🗑 Eliminar'))) return;
+            try { await listado.quitar(x.id); } catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
+            pintarHistorial();
         }
     };
     // Configuración: membrete, firmantes, copias y correos
@@ -748,6 +765,8 @@ async function arrancar() {
         prepararImagen: async function (file) { var f = await prepararFoto(file); URL.revokeObjectURL(f.url); return { blob: new Blob([f.bytes], { type: 'image/jpeg' }) }; }
     });
     var carga = listos.cargar();
+    sincronizarListado();
+    window.addEventListener('online', sincronizarListado);
     // ?visita=SUB-00042 (📨 Crear requerimiento de la visita en Subsanaciones): se arma de una con esa visita
     var visita = new URLSearchParams(location.search).get('visita');
     if (visita) {
