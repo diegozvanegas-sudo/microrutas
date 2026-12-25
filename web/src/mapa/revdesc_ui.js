@@ -6,6 +6,7 @@ import { filaRevision, inicial, cuentas, cuadrillas, filtrar, COLUMNAS, filasExc
 import * as H from './revdesc_html.js';
 import { esc } from './rapido_html.js';
 import { esDeManto } from './manto_dibujo.js';
+import { hoy } from '../subsanaciones/util.js';
 
 var LIGERA = 'mr, cuadrilla, lote, alerta, motivo, npol', PREF = 'rapido_revdesc_filtro', PAGINA = 1000;
 var OPCIONES = ['dir_ok', 'area_ok', 'mapa', 'claridad', 'estado'], BORRADOR = 'revdesc_borrador';   // borrador: lo escrito, al pasar a Manto Verde a dibujar
@@ -230,7 +231,7 @@ export function crearRevDesc(x) {
                 var blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
                 var a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
-                a.download = 'Revision descripciones' + (f.cuad ? ' Cuadrilla ' + f.cuad : '') + ' - ' + new Date().toISOString().slice(0, 10) + '.xlsx';
+                a.download = 'Revision descripciones' + (f.cuad ? ' Cuadrilla ' + f.cuad : '') + ' - ' + hoy() + '.xlsx';
                 document.body.appendChild(a); a.click(); a.remove();
                 setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
                 x.estado('Excel listo: ' + filas.length + ' microrrutas.', 'ok');

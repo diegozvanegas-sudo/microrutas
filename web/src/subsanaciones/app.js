@@ -3328,12 +3328,12 @@ export function iniciar(api, CFG) {
     $('fotos-rotulo').addEventListener('input', function () {
         var r = rotuloFotos();
         $('fotos-rotulo-ver').textContent = r ? 'En cada foto, en grande: ' + r : '';
-        if (r) $('fotos-nombre').value = r.replace(/ · /g, ' ') + ' ' + new Date().toISOString().slice(0, 10);
+        if (r) $('fotos-nombre').value = r.replace(/ · /g, ' ') + ' ' + hoy();
     });
     $('btn-fotos').onclick = function () {
         if (!fotosOcupado) {
             fotosElegidas = []; $('fotos-archivos').value = ''; $('fotos-rotulo').value = ''; $('fotos-rotulo-ver').textContent = '';
-            $('fotos-nombre').value = 'Fotos ' + new Date().toISOString().slice(0, 10); listarFotos();
+            $('fotos-nombre').value = 'Fotos ' + hoy(); listarFotos();
         }
         $('dlg-fotos').showModal();
     };
@@ -3383,7 +3383,7 @@ export function iniciar(api, CFG) {
     $('ocr-descargar').onclick = function () {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([$('ocr-texto').value], { type: 'text/plain;charset=utf-8' }));
-        a.download = 'Texto de imágenes ' + new Date().toISOString().slice(0, 10) + '.txt';
+        a.download = 'Texto de imágenes ' + hoy() + '.txt';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     };
@@ -4285,7 +4285,7 @@ export function iniciar(api, CFG) {
             if (!f.manual) f.rotulo = rotuloLote(f.ubic);
         }
         var r1 = flFotos.map(function (f) { return f.rotulo; }).filter(Boolean);
-        $('fl-nombre').value = (r1.length && r1.every(function (r) { return r === r1[0]; }) ? r1[0].replace(/ · /g, ' ') : 'Fotos con lote') + ' ' + new Date().toISOString().slice(0, 10);
+        $('fl-nombre').value = (r1.length && r1.every(function (r) { return r === r1[0]; }) ? r1[0].replace(/ · /g, ' ') : 'Fotos con lote') + ' ' + hoy();
     }
     // Volver a empezar: al cerrar la ventana queda vacía para la próxima vez (las opciones elegidas se conservan)
     // Lote en el nombre del .zip o de la carpeta de cada foto (118.zip, carpeta «Lote 118»). Si todas vienen del mismo, va arriba
@@ -4332,7 +4332,7 @@ export function iniciar(api, CFG) {
         $('fl-lote-ver').textContent = r ? 'Todas las fotos van con: ' + r : 'Se pone a todas las fotos (antes o después de elegirlas). Cada una se puede cambiar abajo.';
         if (r) {
             flFotos.forEach(function (f) { f.rotulo = r; f.manual = true; f.deArriba = true; });
-            $('fl-nombre').value = r.replace(/ · /g, ' ') + ' ' + new Date().toISOString().slice(0, 10);
+            $('fl-nombre').value = r.replace(/ · /g, ' ') + ' ' + hoy();
         }
     }
     function limpiarFotoLote() {
@@ -4342,7 +4342,7 @@ export function iniciar(api, CFG) {
         ['fl-fotos', 'fl-carpeta', 'fl-zip'].forEach(function (id) { $(id).value = ''; });
         $('fl-todas').value = '';
         $('fl-solo').checked = false;
-        $('fl-nombre').value = 'Fotos con lote ' + new Date().toISOString().slice(0, 10);
+        $('fl-nombre').value = 'Fotos con lote ' + hoy();
         listarFotoLote();
     }
     async function cargarFotoLote(archivos) {
@@ -4405,7 +4405,7 @@ export function iniciar(api, CFG) {
         var b = this, lista = fotosPorLote(), op = { diseno: $('fl-diseno').value, reducir: $('fl-reducir').checked };
         b.disabled = $('fl-convertir').disabled = true;
         try {
-            var { default: JSZip } = await import('jszip'), salida = new JSZip(), grupos = {}, orden = [], fecha = new Date().toISOString().slice(0, 10), hechas = 0;
+            var { default: JSZip } = await import('jszip'), salida = new JSZip(), grupos = {}, orden = [], fecha = hoy(), hechas = 0;
             lista.forEach(function (f) { var k = f.rotulo || 'Sin lote'; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(f); });
             for (var g = 0; g < orden.length; g++) {
                 var k = orden[g], carpeta = k.replace(/ · /g, ' ').replace(/[\\/:*?"<>|]+/g, '-'), base = carpeta.replace(/\s+/g, '_');
@@ -4457,7 +4457,7 @@ export function iniciar(api, CFG) {
                 // Un PDF por lote, con el nombre del lote; las fotos sin lote van en "Sin lote"
                 var grupos = {}, orden = [];
                 lista.forEach(function (f) { var k = f.rotulo || 'Sin lote'; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(f); });
-                var hechos = [], fecha = new Date().toISOString().slice(0, 10);
+                var hechos = [], fecha = hoy();
                 for (var i = 0; i < orden.length; i++) {
                     var x = await fotosAPdf(grupos[orden[i]], Object.assign({}, op, { nombre: orden[i].replace(/ · /g, ' ') + ' ' + fecha, devolver: true }), function (h, t) {
                         b.textContent = 'Lote ' + (i + 1) + ' de ' + orden.length + ' · foto ' + h + ' de ' + t + '…';

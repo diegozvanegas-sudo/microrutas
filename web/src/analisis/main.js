@@ -11,7 +11,7 @@ import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { $, toast } from '../subsanaciones/ui.js';
-import { esc } from '../subsanaciones/util.js';
+import { esc, hoy } from '../subsanaciones/util.js';
 import { UMBRALES, ESTADOS, NOMBRE_ESTADO, ICONO, REVISIONES, MOTIVOS, MOTIVO_ESTADO, limites, clasificar, estadoDe, filtrar, contar,
     porGrupo, histograma, distanciaPrincipal, percentiles, porMicrorruta, filasExcel, areaComparada, fueraDeLaCiudad, MARCAS, marcaDe, contarMarcas } from './analisis.js';
 import { COLOR, leyenda, barrasApiladas, barrasMotivos, histogramaDistancia, dispersionArea, escalaDispersion, cajasAncho } from './graficos.js';
@@ -432,7 +432,7 @@ async function descargarExcel() {
         var blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'analisis_lotes_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+        a.download = 'analisis_lotes_' + hoy() + '.xlsx';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         toast('Excel listo: ' + n(filas.length) + ' polígonos.');
