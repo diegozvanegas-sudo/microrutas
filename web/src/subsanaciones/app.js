@@ -474,6 +474,7 @@ export function iniciar(api, CFG) {
             (enNo.length ? '<button type="button" class="wa' + (conEditar ? ' wa-btn' : ' pequeno') + '" data-wa="' + esc(r.ID) + '">Resumen WhatsApp</button>' : '') +
             // De una: abre Requerimientos con esta visita y la deja armada (no espera los 8 días hábiles de «Listos»)
             (paraRequerimiento(r) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" href="requerimiento.html?visita=' + encodeURIComponent(r.ID) + '" title="Armar el requerimiento de esta visita (con sus pantallazos guardados)">📨 Crear requerimiento</a>' : '') +
+            (paraDescuento(r) && !esOp(r) && !esLocal(r.ID) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" data-seccion="descuentos" href="descuentos.html?visita=' + encodeURIComponent(r.ID) + '" title="Abrir el descuento ya lleno con el lote, la fecha y las novedades de esta visita">📐 Pasar a Descuentos</a>' : '') +
             (conEditar ? '' : ' <button type="button" class="peligro pequeno" data-eliminar="' + esc(r.ID) + '" style="margin-top:8px">🗑 Eliminar</button>') + '</div>';
     }
 

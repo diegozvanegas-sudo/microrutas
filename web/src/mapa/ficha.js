@@ -15,7 +15,7 @@
 import { fijarItems, itemsEnNo, plazoVisita, plazoNovedad, esOp } from '../subsanaciones/estado.js';
 import { frase } from '../subsanaciones/util.js';
 
-export var TIPOS_DESCUENTO = { cerramiento: 'Cerramiento', predio_privado: 'Predio privado', obra: 'Construcción u obra', zona_dura: 'Zona dura', inaccesible: 'Inaccesible o riesgo',
+export var TIPOS_DESCUENTO = { cerramiento: 'Cerramiento', predio_privado: 'Predio privado', obra: 'Construcción u obra', zona_dura: 'Zona dura', no_subsanado: 'Novedad no subsanada', inaccesible: 'Inaccesible o riesgo',
     adicion_zona_nueva: 'Zona verde nueva', adicion_ampliacion: 'Ampliación del lote' };
 // Adición (suma área): mismo criterio que esAdicion() de src/descuentos/tipos.js
 export function esAdicion(tipo) { return /^adicion_/.test(texto(tipo)); }
@@ -79,7 +79,7 @@ export function infoLote(lote, fuentes, hoy) {
     (fuentes.descuentos || []).forEach(function (d) {
         var ad = esAdicion(d.tipo);
         (d.filas || []).filter(function (f) { return !f.nuevo && esDe(lote, f.mr, f.lote); }).forEach(function (f) {
-            (ad ? adic : desc).push({ id: d.id, tipo: TIPOS_DESCUENTO[d.tipo] || d.tipo || (ad ? 'Adición' : 'Descuento'), fecha: iso(d.fecha), estado: d.estado || 'borrador', area: Math.round(Number(f.areaDescontar) || 0), base: Number(f.areaBase) || 0 });
+            (ad ? adic : desc).push({ id: d.id, clave: texto(d.tipo), tipo: TIPOS_DESCUENTO[d.tipo] || d.tipo || (ad ? 'Adición' : 'Descuento'), fecha: iso(d.fecha), estado: d.estado || 'borrador', area: Math.round(Number(f.areaDescontar) || 0), base: Number(f.areaBase) || 0 });
         });
     });
     desc.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
@@ -108,7 +108,7 @@ export function infoLote(lote, fuentes, hoy) {
     // Día propuesto por cercanía
     var prop = fuentes.propuesta && fuentes.propuesta.lotes ? (fuentes.propuesta.lotes[lote.mr + '|' + (lote.lote || 'NA')] || fuentes.propuesta.lotes[lote.mr + '|' + lote.lote] || []) : [];
     // areaBase: la del lote completo en el descuento o la adición (el polígono tocado en el mapa puede ser solo una parte del lote)
-    return { lote: lote, pendientes: pendientes, visitas: ultimas, reporte: reporte, reportes: todos.sort(), enPreruta: enPreruta, descuentos: desc, areaDescontada: desc.reduce(function (s, x) { return s + x.area; }, 0),
+    return { lote: lote, pendientes: pendientes, visitas: ultimas, reporte: reporte, reportes: todos.sort(), enPreruta: enPreruta, descuentos: desc, areaDescontada: desc.filter(function (x) { return x.clave !== 'no_subsanado'; }).reduce(function (s, x) { return s + x.area; }, 0),
         adiciones: adic, areaAdicionada: adic.reduce(function (s, x) { return s + x.area; }, 0),
         areaBase: desc.concat(adic).reduce(function (m, x) { return Math.max(m, x.base || 0); }, 0),
         auditoria: auditoria, requerimientos: reqs, pqrs: pqrs, propuesta: prop, mesPropuesta: fuentes.propuesta ? fuentes.propuesta.mes : '' };

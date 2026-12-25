@@ -13,6 +13,9 @@ import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
 import { TIPOS_DESCUENTO, TIPOS_ADICION, tipo, esAdicion } from './tipos.js';
+import { descuentoDeVisita } from './visita.js';
+import { fijarItems } from '../subsanaciones/estado.js';
+import { crearApi } from '../api.js';
 import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
     nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
@@ -828,6 +831,29 @@ async function empezarOtro() {
     pintarTodo(); pintarHistorial();
 }
 
+// 📐 Pasar a Descuentos (visita vencida en Subsanaciones): abre el formulario lleno. Si había otro sin terminar, pregunta
+async function abrirDeVisita(id) {
+    var v, r;
+    try {
+        v = await crearApi(supabase).leer();
+    } catch (e) {
+        v = leer('subsanaciones_cache', null);
+        if (!v || !v.registros) return toast('No se pudo leer la visita: ' + e.message + '.');
+    }
+    fijarItems(v.items || [], v.itemsOperacion || []);
+    r = (v.registros || []).find(function (x) { return x.ID === id; });
+    if (!r) return toast('La visita ' + id + ' no está en la base.');
+    var x = descuentoDeVisita(r, LOTES, vacio());
+    if (x.error) return toast(x.error);
+    if (d.filas.length && !(await confirmar('Hay un documento sin terminar', 'En el formulario está ' + textoLotes(d.filas) + '. Si sigue, se reemplaza por el de la visita ' + id + ' (lo guardado en el historial no cambia).', 'Reemplazar'))) return;
+    d = x.descuento; medios = [{ fotos: [] }]; activa = -1; vezFotos++;
+    pintarTodo();
+    await abrirDibujo(0);
+    var f = d.filas[0], c = centroAnillos(geometrias[f.mr + '|' + f.lote]), n = c ? comunaDe(c[0], c[1], await cargarComunas()) : '';
+    if (n) $('dz-sector').value = textoSector(n);
+    rearmar(); pintarFilas();
+    toast('Lleno con la visita ' + id + '. Falta el área: dibújela en el mapa.');
+}
 async function arrancar() {
     iniciarEncabezado();
     if (configurado) {
@@ -1035,7 +1061,11 @@ async function arrancar() {
     cargarFotosGuardadas();
     donde(await guardado.leer());
     // Desde 🔎 Buscar en todo: abre ese documento para verlo, sin tocar el borrador
-    var ver = new URLSearchParams(location.search).get('ver');
+    var q = new URLSearchParams(location.search), ver = q.get('ver'), deVisita = q.get('visita');
+    if (deVisita) {
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* sigue en el enlace */ }
+        return abrirDeVisita(deVisita);
+    }
     if (ver && historial.some(function (h) { return h.id === ver; })) verHistorial(ver);
 }
 arrancar();
