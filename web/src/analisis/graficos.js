@@ -107,8 +107,17 @@ export function dispersionArea(id, titulo, ayuda, puntos, u) {
         '<line x1="' + X(lo) + '" y1="' + Y(lo) + '" x2="' + X(hi) + '" y2="' + Y(hi) + '" class="al-diag"/>';
     // Primero los que cumplen (quedan debajo), encima los que hay que revisar
     var orden = { ok: 0, nd: 0, duda: 1, mal: 2 };
-    puntos.slice().sort(function (a, b) { return orden[a.e] - orden[b.e]; }).forEach(function (p) {
-        svg += '<circle cx="' + X(p.ac).toFixed(1) + '" cy="' + Y(p.a).toFixed(1) + '" r="3.2" fill="' + COLOR[p.e] + '" class="al-punto" data-i="' + p.i + '"/>';
+    // Un solo trazo por color (cada punto es una raya de largo 0 con punta redonda): con un círculo por polígono, casi 8.000,
+    // la página se trababa. Los que caen en el mismo sitio se dibujan una vez; el toque busca el más cercano (main.js)
+    var trazos = {}, vistos = {};
+    puntos.forEach(function (p) {
+        var m = 'M' + X(p.ac).toFixed(1) + ' ' + Y(p.a).toFixed(1) + 'h0';
+        if (vistos[p.e + m]) return;
+        vistos[p.e + m] = 1;
+        trazos[p.e] = (trazos[p.e] || '') + m;
+    });
+    Object.keys(trazos).sort(function (a, b) { return orden[a] - orden[b]; }).forEach(function (e) {
+        svg += '<path d="' + trazos[e] + '" fill="none" stroke="' + COLOR[e] + '" stroke-width="6.4" stroke-linecap="round" class="al-puntos"/>';
     });
     svg += '<text x="' + (ml + iw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" class="al-eje">área de campo (m²)</text>' +
         '<text transform="translate(14 ' + (mt + ih / 2) + ') rotate(-90)" text-anchor="middle" class="al-eje">área dibujada (m²)</text>';
