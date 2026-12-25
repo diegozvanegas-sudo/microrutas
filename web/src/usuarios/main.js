@@ -19,6 +19,8 @@ function esc(s) {
 function plano(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 var fechaHora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function cuando(v) { return v ? fechaHora.format(new Date(v)) : 'Nunca'; }
+// Celular y tableta: solo el día («24/12/26»); la hora completa queda en el título
+var diaCorto = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: '2-digit' });
 
 // Mensajes de la base en palabras de la página
 function mensaje(e) {
@@ -75,7 +77,7 @@ function pintar() {
                 '<td data-label="Rol">' + (tieneApp(u, 'microrutas') ? '<span class="rol rol-' + esc(u.rol) + '">' + (u.rol === 'admin' ? 'Administrador' : 'Interventor') + '</span>'
                     : '<span class="sub">— (no entra a Microrrutas)</span>') + '</td>' +
                 '<td data-label="Estado"><span class="estado ' + (u.activo ? 'e-SUBSANADO">Activo' : 'e-CERRADO">Desactivado') + '</span></td>' +
-                '<td data-label="Último ingreso">' + esc(cuando(u.ultimo_ingreso)) + '</td>' +
+                '<td data-label="Último ingreso">' + (u.ultimo_ingreso ? '<span class="us-largo">' + esc(cuando(u.ultimo_ingreso)) + '</span><span class="us-corto" title="' + esc(cuando(u.ultimo_ingreso)) + '">' + esc(diaCorto.format(new Date(u.ultimo_ingreso))) + '</span>' : 'Nunca') + '</td>' +
                 '<td data-label="Visitas">' + u.visitas + ' registradas<div class="sub">' + u.subsanadas + ' subsanadas</div></td>' +
                 '<td data-label="Contrato">' + (u.ver_contrato ? '📜 Puede verlo' : '<span class="sub">No</span>') + '</td>' +
                 '<td data-label="Secciones">' + (tieneApp(u, 'microrutas') ? resumenSecciones(u) : '<span class="sub">—</span>') + '</td>' +
