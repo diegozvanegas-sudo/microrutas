@@ -539,6 +539,8 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
     .pie { position: sticky; bottom: 0; margin: 16px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
     .pie button { padding: 11px 16px; }
 }
+/* Hasta 560 px el margen interno es de 14 px: con 16 el pie se salía y la ventana se corría de lado */
+@media (max-width: 560px) { dialog > .cuerpo .pie { margin-left: -14px; margin-right: -14px; } }
 @media (max-width: 400px) {
     .parada .btns { flex-wrap: nowrap; gap: 4px; }
     .parada .btns > * { flex: 1 1 auto; padding: 9px 5px; font-size: 12px; text-align: center; white-space: nowrap; }
