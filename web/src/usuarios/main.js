@@ -289,13 +289,17 @@ async function cambiarActivo(u) {
     } catch (e) { toast(e.message); }
 }
 
+// ¿La base ya conserva el trabajo de la cuenta eliminada (0046)? Si no contesta, se avisa lo más grave
+async function seConserva() {
+    try { var r = await supabase.rpc('trabajo_se_conserva'); return !r.error && r.data === true; } catch (e) { return false; }
+}
 async function eliminar(u) {
-    var quien = u.nombre || u.correo;
+    var quien = u.nombre || u.correo, queda = await seConserva();
     // Con la cuenta se va en cascada lo que tiene su usuario (0009 a 0036). Primero se ofrece desactivar, que no borra nada
     if (u.activo) {
         var pregunta = confirmar('¿Desactivar a ' + quien + ' en vez de eliminar la cuenta?',
             'Desactivar: no puede entrar y todo su trabajo se conserva. Se puede activar de nuevo.\n' +
-            'Eliminar: se borra también trabajo que usa todo el equipo, y no se puede deshacer.', 'Desactivar', 'Eliminar…');
+            (queda ? 'Eliminar: su trabajo queda sin dueño, y no se puede deshacer.' : 'Eliminar: se borra también trabajo que usa todo el equipo, y no se puede deshacer.'), 'Desactivar', 'Eliminar…');
         $('conf-si').className = 'primario';
         var mejor = await pregunta;
         $('conf-si').className = 'peligro-fuerte';
@@ -303,13 +307,15 @@ async function eliminar(u) {
         if (mejor) return cambiarActivo(u);
         await new Promise(function (r) { setTimeout(r, 60); });   // que termine de cerrar la primera ventana
     }
-    var si = await confirmar('¿Eliminar a ' + quien + ' y su trabajo?',
+    var rutina = tieneApp(u, 'rutina') ? '\nTambién se borra su cuenta de Rutina, con todo lo que tiene guardado allá.' : '';
+    var si = queda ? await confirmar('¿Eliminar a ' + quien + '?',
+        'Su trabajo se queda, sin dueño: visitas, PQR, informes, revisiones, programaciones, tramos y puntos críticos.\n' +
+        'Se borran para siempre sus pendientes, recordatorios, pre-rutas y preferencias.' + rutina, 'Eliminar') : await confirmar('¿Eliminar a ' + quien + ' y su trabajo?',
         'Se borran para siempre, junto con el usuario:\n' +
         '• Sus PQR, informes diarios, pendientes, revisiones de LV y RyT, despachos y auditorías de ZIP.\n' +
         '• Lo que usa todo el equipo y quedó a su nombre: programaciones del mes, tramos, puntos críticos, sitios guardados y revisiones de lotes.\n' +
         '• Sus pre-rutas y recordatorios.\n' +
-        'Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.' +
-        (tieneApp(u, 'rutina') ? '\nTambién se borra su cuenta de Rutina, con todo lo que tiene guardado allá.' : ''), 'Eliminar todo');
+        'Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.' + rutina, 'Eliminar todo');
     if (!si) return;
     try {
         await llamar('admin_eliminar_usuario', { usuario: u.id });
