@@ -277,7 +277,9 @@ async function activar(u) {
             (tieneApp(u, 'rutina') ? '\nTambién queda por fuera de Rutina (es la misma cuenta). Para quitarle solo una aplicación, use Editar.' : '')
             : 'Podrá ingresar de nuevo con su contraseña, a las aplicaciones que tenga.',
         u.activo ? 'Desactivar' : 'Activar');
-    if (!si) return;
+    if (si) cambiarActivo(u);
+}
+async function cambiarActivo(u) {
     try {
         await llamar('admin_editar_usuario', { usuario: u.id, activo: !u.activo });
         toast(u.activo ? 'Usuario desactivado' : 'Usuario activado');
@@ -286,10 +288,26 @@ async function activar(u) {
 }
 
 async function eliminar(u) {
-    var si = await confirmar('¿Eliminar a ' + (u.nombre || u.correo) + '?',
-        'Se borra el usuario y no se puede deshacer. Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.\n' +
-        (tieneApp(u, 'rutina') ? 'También se borra su cuenta de Rutina, con todo lo que tiene guardado allá.\n' : '') +
-        'Si solo quiere que no entre, mejor desactívelo.', 'Eliminar');
+    var quien = u.nombre || u.correo;
+    // Con la cuenta se va en cascada lo que tiene su usuario (0009 a 0036). Primero se ofrece desactivar, que no borra nada
+    if (u.activo) {
+        var pregunta = confirmar('¿Desactivar a ' + quien + ' en vez de eliminar la cuenta?',
+            'Desactivar: no puede entrar y todo su trabajo se conserva. Se puede activar de nuevo.\n' +
+            'Eliminar: se borra también trabajo que usa todo el equipo, y no se puede deshacer.', 'Desactivar', 'Eliminar…');
+        $('conf-si').className = 'primario';
+        var mejor = await pregunta;
+        $('conf-si').className = 'peligro-fuerte';
+        if (mejor === null) return;
+        if (mejor) return cambiarActivo(u);
+        await new Promise(function (r) { setTimeout(r, 60); });   // que termine de cerrar la primera ventana
+    }
+    var si = await confirmar('¿Eliminar a ' + quien + ' y su trabajo?',
+        'Se borran para siempre, junto con el usuario:\n' +
+        '• Sus PQR, informes diarios, pendientes, revisiones de LV y RyT, despachos y auditorías de ZIP.\n' +
+        '• Lo que usa todo el equipo y quedó a su nombre: programaciones del mes, tramos, puntos críticos, sitios guardados y revisiones de lotes.\n' +
+        '• Sus pre-rutas y recordatorios.\n' +
+        'Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.' +
+        (tieneApp(u, 'rutina') ? '\nTambién se borra su cuenta de Rutina, con todo lo que tiene guardado allá.' : ''), 'Eliminar todo');
     if (!si) return;
     try {
         await llamar('admin_eliminar_usuario', { usuario: u.id });
