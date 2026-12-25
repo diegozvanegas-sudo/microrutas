@@ -10,6 +10,7 @@ import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { revisarRespuesta, huecosDe } from './validar.js';
+import { camposDe } from './campos.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
@@ -275,6 +276,7 @@ function abrir(p) {
     $('btn-eliminar').hidden = !actual;
     $('ocr').hidden = true;
     yaLeido = '';
+    automaticos = {};
     posLista = window.scrollY;
     $('vista-lista').hidden = true;
     $('vista-pqr').hidden = false;
@@ -595,8 +597,10 @@ function elegirClausula(k, si) {
 // Texto de la queja -> campos (cada vez que cambia el texto; después se pueden corregir a mano)
 // En un PQR nuevo, si la queja leída (foto o texto pegado) es de un ID ya guardado no se copia nada: queda solo el
 // aviso y el formulario limpio para leer la siguiente. -> false si era repetida
+// escribiendo: se corrige la queja a mano; en un PQR ya guardado eso no toca los demás campos (campos.js)
+var automaticos = {};   // lo que se llenó solo con el texto: sigue al texto mientras no se corrija a mano
 var yaLeido = '';   // ID de la última queja repetida, para que el aviso no se borre al limpiar
-function leerTexto() {
+function leerTexto(escribiendo) {
     var r = leerPqr($('texto').value);
     yaLeido = '';
     var ya = !actual && r.id && pqrs.find(function (p) { return String(p.radicado || '').replace(/\D/g, '') === r.id; });
@@ -606,13 +610,19 @@ function leerTexto() {
             '<button type="button" class="secundario pequeno" data-abrir-repetido="' + esc(ya.id) + '">Abrir el guardado</button>';
         $('texto').value = '';
         Object.keys(CAMPOS).forEach(function (id) { $(id).value = ''; });
+        automaticos = {};
         actualizar();
         return false;
     }
-    $('f-id').value = r.id; $('f-fecha').value = r.fecha; $('f-nombre').value = r.nombre;
-    $('f-telefono').value = r.telefono; $('f-direccion').value = r.direccion; $('f-barrio').value = r.barrio;
-    $('v-cobro').checked = hablaDeCobro(r.queja);
-    $('v-barrido').checked = hablaDeBarrido(r.queja);
+    var ids = { id: 'f-id', fecha: 'f-fecha', nombre: 'f-nombre', telefono: 'f-telefono', direccion: 'f-direccion', barrio: 'f-barrio' }, hay = {};
+    Object.keys(ids).forEach(function (k) { hay[k] = $(ids[k]).value; });
+    var q = camposDe(r, hay, automaticos, { guardado: !!actual, escribiendo: !!escribiendo });
+    automaticos = q.automaticos;
+    Object.keys(ids).forEach(function (k) { if (q.valores[k] !== hay[k]) $(ids[k]).value = q.valores[k]; });
+    if (!actual || !escribiendo) {
+        $('v-cobro').checked = hablaDeCobro(r.queja);
+        $('v-barrido').checked = hablaDeBarrido(r.queja);
+    }
     actualizar();
     return true;
 }
@@ -1033,7 +1043,7 @@ async function arrancar() {
     var SIN_ACTUALIZAR = { respuesta: 1, foto: 1, 'contrato-buscar': 1, 'tr-precoodes': 1, 'tr-grupo': 1, 'tr-poda': 1 };
     $('vista-pqr').addEventListener('input', function (ev) {
         if (ev.target.id === 'v-zona') delete ev.target.dataset.auto;   // escrita a mano: ya no se cambia con la dirección
-        if (ev.target.id === 'texto') leerTexto(); else if (!SIN_ACTUALIZAR[ev.target.id]) actualizar();
+        if (ev.target.id === 'texto') leerTexto(true); else if (!SIN_ACTUALIZAR[ev.target.id]) actualizar();
     });
     $('vista-pqr').addEventListener('change', function (ev) { if (!SIN_ACTUALIZAR[ev.target.id]) actualizar(); });
     // Va antes que el de vista-pqr (está más adentro): la cláusula queda elegida antes de rehacer las respuestas
