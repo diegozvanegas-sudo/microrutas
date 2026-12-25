@@ -39,7 +39,7 @@ import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId, elegirCarpeta as driveElegirCarpeta, cancelarSelector as driveCancelarSelector } from '../drive.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, tomar, subirPendientes as subirCola } from './cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola } from './cola_visitas.js';
 import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
@@ -182,6 +182,7 @@ export function iniciar(api, CFG) {
         columnasOp = d.columnasOperacion || [];
         if (d.recordatorios) recordatorios = d.recordatorios;
         // La lectura que salió antes de un cambio de este equipo no lo pisa. Con la copia, se conserva toda la cola.
+        colaVisitas = leerCola();   // el mapa u otra pestaña pudo dejar una visita
         var mezcla = mezclar((d.registros || []).map(canonico), colaVisitas, desdeCache ? null : desde);
         registros = mezcla.registros.map(canonico);
         if (!desdeCache) { colaVisitas = mezcla.cola; try { persistirCola(); } catch (e) { /* se reintenta al guardar */ } }
@@ -217,10 +218,18 @@ export function iniciar(api, CFG) {
     }
     function persistirCola() { localStorage.setItem(CLAVE_COLA, JSON.stringify(colaVisitas)); }
     var colaVisitas = leerCola(), subiendoVisitas = false;
+    // Todo cambio parte de la cola guardada, no de la memoria: así no se borra lo que dejó el mapa u otra pestaña
+    function cambiarCola(cambio) { colaVisitas = cambio(leerCola()); persistirCola(); }
+    window.addEventListener('storage', function (ev) {
+        if (ev.key !== CLAVE_COLA || !cargado) return;
+        colaVisitas = leerCola();
+        ponerColaEnLista();
+        pintar();
+    });
     function enviarOp(op) {
         if (op.accion === 'eliminar') return enviar('eliminar', { id: op.id }).then(function () { return {}; });
         if (op.accion === 'actualizar') return enviar('actualizar', { id: op.id, registro: op.registro });
-        return enviar('crear', { registro: op.registro, tipo: op.tipo });
+        return enviar('crear', { registro: op.registro, tipo: op.tipo, unaVez: true });
     }
     function ponerColaEnLista() {
         var m = mezclar(registros, colaVisitas, null);
@@ -228,13 +237,14 @@ export function iniciar(api, CFG) {
         ordenarRegistros();
     }
     function subirVisitas() {
-        if (subiendoVisitas || !colaVisitas.some(function (op) { return op.pendiente; })) return;
+        if (subiendoVisitas) return;
+        colaVisitas = leerCola();
+        if (!colaVisitas.some(function (op) { return op.pendiente; })) return;
         subiendoVisitas = true;
         var marca = Date.now(), tomada = tomar(colaVisitas, marca);
         try { colaVisitas = tomada; persistirCola(); } catch (e) { subiendoVisitas = false; return; }
         subirCola(tomada, marca, enviarOp).then(function (res) {
-            colaVisitas = res.cola;
-            try { persistirCola(); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
+            try { cambiarCola(function (c) { return fusionar(c, tomada, res.subidas); }); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
             res.subidas.forEach(function (s) {
                 if (!s.ok) { if (!s.red) toast('No se subió ' + s.id + ': ' + ((s.error && s.error.message) || 'la base la rechazó') + '. Sigue en este equipo.'); return; }
                 if (!s.registro) { registros = registros.filter(function (x) { return x.ID !== s.id; }); return; }
@@ -242,7 +252,7 @@ export function iniciar(api, CFG) {
                 registros = registros.filter(function (x) { return x.ID !== s.id && x.ID !== nuevo.ID; });
                 registros.unshift(nuevo);
             });
-            ordenarRegistros();
+            ponerColaEnLista();
             guardarCache();
             pintar();
             var ok = res.subidas.filter(function (s) { return s.ok; });
@@ -480,8 +490,7 @@ export function iniciar(api, CFG) {
         pintar();
     }
     function dejarBajaEnCola(id) {
-        colaVisitas = encolar(colaVisitas, { accion: 'eliminar', id: id, t: Date.now() });
-        persistirCola();
+        cambiarCola(function (c) { return encolar(c, { accion: 'eliminar', id: id, t: Date.now() }); });
         quitarDeLaLista(id);
     }
     function borrar(id) {
@@ -492,8 +501,7 @@ export function iniciar(api, CFG) {
         }
         toast('Eliminando ' + id + '…');
         return enviar('eliminar', { id: id }).then(function () {
-            colaVisitas = confirmarCola(colaVisitas, id, null);
-            try { persistirCola(); } catch (e) { /* la fila ya no está; se limpia al leer */ }
+            try { cambiarCola(function (c) { return confirmarCola(c, id, null); }); } catch (e) { /* la fila ya no está; se limpia al leer */ }
             quitarDeLaLista(id);
             toast('Eliminado ' + id);
             return true;
@@ -875,16 +883,14 @@ export function iniciar(api, CFG) {
         itemsSubsanables(r).forEach(function (it) { cambio[it] = 'SI'; });   // la afectación a árboles se queda en NO
         return enviar('actualizar', { id: r.ID, registro: cambio }).then(function (d) {
             var nuevo = canonico(d.registro);
-            colaVisitas = confirmarCola(colaVisitas, r.ID, nuevo);
-            try { persistirCola(); } catch (e) { /* sigue en memoria */ }
+            try { cambiarCola(function (c) { return confirmarCola(c, r.ID, nuevo); }); } catch (e) { /* sigue en memoria */ }
             registros = registros.filter(function (x) { return x.ID !== r.ID && x.ID !== nuevo.ID; });
             registros.unshift(nuevo);
             return nuevo;
         }).catch(function (err) {
             if (!esErrorDeRed(err)) throw err;
             var completo = Object.assign({}, r, cambio);
-            colaVisitas = encolar(colaVisitas, { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO, t: Date.now() });
-            try { persistirCola(); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
+            try { cambiarCola(function (c) { return encolar(c, { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO, t: Date.now() }); }); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
             ponerColaEnLista();
             return registros.find(function (x) { return x.ID === r.ID; }) || completo;
         });
@@ -1007,8 +1013,7 @@ export function iniciar(api, CFG) {
         var peticion = era && !local ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
         peticion.then(function (d) {
             var nuevo = canonico(d.registro);
-            colaVisitas = confirmarCola(colaVisitas, era ? era.ID : nuevo.ID, nuevo);
-            try { persistirCola(); } catch (e) { /* la visita ya está en la base */ }
+            try { cambiarCola(function (c) { return confirmarCola(c, era ? era.ID : nuevo.ID, nuevo); }); } catch (e) { /* la visita ya está en la base */ }
             registros = registros.filter(function (x) { return x.ID !== nuevo.ID && (!era || x.ID !== era.ID); });
             registros.unshift(nuevo);
             ordenarRegistros();
@@ -1019,8 +1024,7 @@ export function iniciar(api, CFG) {
             var t = Date.now(), id = era ? era.ID : idLocal(t);
             var reg = Object.assign({}, r, { ID: id, TIPO: tipoForm === OP ? OP : EJ });
             try {
-                colaVisitas = encolar(colaVisitas, { accion: !era || local ? 'crear' : 'actualizar', id: id, registro: reg, tipo: tipoForm, t: t });
-                persistirCola();
+                cambiarCola(function (c) { return encolar(c, { accion: !era || local ? 'crear' : 'actualizar', id: id, registro: reg, tipo: tipoForm, t: t }); });
             } catch (e) {
                 toast('No se guardó: el almacenamiento del equipo está lleno. Libere espacio y vuelva a intentar.');
                 return;

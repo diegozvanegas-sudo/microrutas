@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fijarItems } from '../src/subsanaciones/estado.js';
 import {
-    esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar, filaPendiente, pendientes, tomar, subirPendientes
+    esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar, filaPendiente, pendientes, tomar, subirPendientes, fusionar
 } from '../src/subsanaciones/cola_visitas.js';
 
 fijarItems(['PLATEO', 'BORDEO'], []);
@@ -96,4 +96,26 @@ test('cola: subir confirma la que sale bien y deja pendiente la que la base rech
     assert.equal(rej.subidas[0].red, false);
     assert.equal(rej.cola[0].pendiente, true);
     assert.equal(rej.cola[0].registro.ID, 'SUB-00003');
+});
+
+test('cola: subir no borra lo que el mapa u otra pestaña dejó mientras tanto (F-003)', () => {
+    const a = { accion: 'crear', id: 'LOCAL-1', registro: { LOTE: '1' }, t: 10, pendiente: true, subiendo: 50 };
+    const b = { accion: 'crear', id: 'LOCAL-2', registro: { LOTE: '2' }, t: 20, pendiente: true, subiendo: 0 };
+    const q = fusionar([a, b], [a], [{ id: 'LOCAL-1', ok: true, registro: { ID: 'SUB-9', LOTE: '1' } }]);
+    assert.deepEqual(q.map((o) => [o.id, o.pendiente]), [['SUB-9', false], ['LOCAL-2', true]]);
+    // Sin señal: la que se intentó queda libre para el próximo intento
+    assert.equal(fusionar([a, b], [a], [{ id: 'LOCAL-1', ok: false, red: true }])[0].subiendo, 0);
+});
+
+test('cola: lo que se corrige o se borra mientras sube sigue pendiente, con el id de la base', () => {
+    const enviada = { accion: 'crear', id: 'LOCAL-1', registro: { LOTE: '1', OBS: 'vieja' }, t: 10, pendiente: true, subiendo: 50 };
+    const ok = [{ id: 'LOCAL-1', ok: true, registro: { ID: 'SUB-9', LOTE: '1' } }];
+    const q = fusionar([{ ...enviada, registro: { LOTE: '1', OBS: 'nueva' }, t: 11, subiendo: 0 }], [enviada], ok);
+    assert.deepEqual([q[0].accion, q[0].id, q[0].pendiente, q[0].registro.OBS], ['actualizar', 'SUB-9', true, 'nueva']);
+    // Una de la base que se borró mientras subía su cambio: se borra después
+    const cambio = { accion: 'actualizar', id: 'SUB-3', registro: {}, t: 10, pendiente: true, subiendo: 50 };
+    const borrada = fusionar([{ accion: 'eliminar', id: 'SUB-3', t: 12, pendiente: true, subiendo: 0 }], [cambio], [{ id: 'SUB-3', ok: true, registro: { ID: 'SUB-3' } }]);
+    assert.deepEqual([borrada[0].accion, borrada[0].id, borrada[0].pendiente], ['eliminar', 'SUB-3', true]);
+    // Una que ya no está en la cola no vuelve a aparecer
+    assert.deepEqual(fusionar([], [enviada], ok), []);
 });

@@ -4,7 +4,7 @@
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
 import { resumenSubida } from './aviso_mapa.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
 import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
@@ -737,7 +737,7 @@ export function crearRapido(supabase, configurado) {
     function enviarOp(op) {
         if (op.accion === 'eliminar') return api.enviar('eliminar', { id: op.id }).then(function () { return {}; });
         if (op.accion === 'actualizar') return api.enviar('actualizar', { id: op.id, registro: op.registro });
-        return api.enviar('crear', { registro: op.registro, tipo: op.tipo || 'EJECUCIÓN' });
+        return api.enviar('crear', { registro: op.registro, tipo: op.tipo || 'EJECUCIÓN', unaVez: true });
     }
     async function subirColaMapa() {
         if (!api || subiendoCola) return;
@@ -748,7 +748,8 @@ export function crearRapido(supabase, configurado) {
         if (!guardarLS(CLAVE_COLA, tomada)) { subiendoCola = false; return; }
         try {
             var res = await subirCola(tomada, marca, enviarOp);
-            guardarLS(CLAVE_COLA, res.cola);
+            var queda = fusionar(leer(CLAVE_COLA, []), tomada, res.subidas);
+            guardarLS(CLAVE_COLA, queda);
             var nuevos = [], quitar = [];
             res.subidas.forEach(function (s) {
                 if (!s.ok) return;
@@ -756,7 +757,7 @@ export function crearRapido(supabase, configurado) {
                 if (s.registro) nuevos.push(s.registro);
             });
             if (nuevos.length || quitar.length) ponerEnCopia(nuevos, quitar);
-            publicarCola(resumenSubida(res.subidas, res.cola));
+            publicarCola(resumenSubida(res.subidas, queda));
             subiendoCola = false;
             return res;
         } catch (e) {
