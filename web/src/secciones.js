@@ -28,6 +28,7 @@ export var SECCIONES = [
     { clave: 'requerimientos', nombre: '📨 Requerimientos', grupo: 'Zonas verdes', pagina: 'requerimiento.html', contrato: true },
     { clave: 'espartillos', nombre: '🌾 Espartillos', grupo: 'Zonas verdes', pagina: 'espartillos.html' },
     { clave: 'analisis', nombre: '📐 Análisis de lotes', grupo: 'Zonas verdes', pagina: 'analisis.html' },
+    { clave: 'midia', nombre: '☀️ Mi día', grupo: 'General', pagina: 'mi_dia.html', noInicio: true },
     { clave: 'pendientes', nombre: '📌 Pendientes', grupo: 'General', pagina: 'pendientes.html' },
     { clave: 'informe', nombre: '🗒️ Informe', grupo: 'General', pagina: 'informe.html' },
     { clave: 'contrato', nombre: '📜 Contrato', grupo: 'General', pagina: 'contrato.html', contrato: true },

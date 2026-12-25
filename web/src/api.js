@@ -86,7 +86,7 @@ function momentoTexto(v, conSegundos) {
 function tipoBase(tipo) { return /OPERACI/i.test(String(tipo || '')) ? 'OPERACION' : 'EJECUCION'; }
 
 // Fila de la tabla visitas -> registro como lo entregaba la hoja
-function aRegistro(v) {
+export function aRegistro(v) {
     var r = {
         'ID': v.id,
         'TIPO': PAGINA[v.tipo],

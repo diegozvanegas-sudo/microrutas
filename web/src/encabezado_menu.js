@@ -17,6 +17,7 @@ var SERVICIOS = [
         ['espartillos.html', '🌾 Espartillos', 'Los espartillos por zona y comuna, con lo programado y ejecutado en el mes']
     ]],
     ['📂', 'General', [
+        ['mi_dia.html', '☀️ Mi día', 'Qué vence hoy y qué sigue: visitas, pre-ruta, pendientes, recordatorios y PQR en una sola página'],
         ['pendientes.html', '📌 Pendientes', 'Lo que queda por hacer'],
         ['informe.html', '🗒️ Informe', 'Reporte diario de actividades'],
         ['contrato.html', '📜 Contrato', 'Contratos, convenios y mapas mentales', 'nav-contrato'],
