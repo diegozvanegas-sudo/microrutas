@@ -8,6 +8,7 @@
 //   g.guardar(d)      -> { lista, donde, aviso }
 //   g.borrar(id)      -> { lista, donde, aviso }
 import { aFila, deFila } from './descuentos.js';
+import { borrarFila } from '../borrar.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 
 var CLAVE = 'descuentos_lista';
@@ -79,10 +80,10 @@ export function crearGuardado(supabase, almacen) {
     async function borrar(id) {
         var resto = local().filter(function (x) { return x.id !== id; });
         if (supabase) {
-            try {
-                var res = await supabase.from('descuentos').delete().eq('id', id);
-                if (res.error && !faltaTabla(res.error)) throw new Error(res.error.message);
-            } catch (e) { throw new Error('No se pudo borrar en la base: ' + e.message); }
+            var como = '';
+            try { como = await borrarFila(supabase, 'descuentos', id); }
+            catch (e) { if (!faltaTabla(e)) throw new Error('No se pudo borrar en la base: ' + e.message); }
+            if (como === 'ajeno') throw new Error('Lo creó otra persona: solo ella o un administrador lo pueden borrar.');
         }
         return { lista: aLocal(resto), donde: supabase ? 'base' : 'equipo', aviso: '' };
     }
