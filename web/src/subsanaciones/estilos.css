@@ -33,6 +33,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .filtros input, .filtros select { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: #fff; color: var(--ink); }
 .filtros input { flex: 1; min-width: 200px; }
 .filtros-abrir { display: none; }
+/* Primera vez en el equipo: se ve la pre-ruta y el resto aparece ya en su sitio (a los 8 s, aunque la base no conteste) */
+.primera-vez > :not(#ruta):not(#aviso) { visibility: hidden; animation: primera-vez 0s 8s forwards; }
+@keyframes primera-vez { to { visibility: visible; } }
 .filtros #btn-resumen { min-height: 38px; }
 .filtros .rango-fechas { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; grid-column: 1 / -1; }
 .filtros .rango-fechas[hidden] { display: none; }

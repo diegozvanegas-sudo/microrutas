@@ -103,8 +103,10 @@ export function iniciar(api, CFG) {
 
 
     // ---------- Listado ----------
+    function mostrarTodo() { document.querySelector('main').classList.remove('primera-vez'); }
     function cargar() {
         if (!CFG.url) {
+            mostrarTodo();
             aviso('<b>Falta conectar la base de datos.</b> Copie <code>web/.env.example</code> como <code>web/.env</code> y escriba ' +
                 'la URL y la llave pública (anon) de su proyecto de Supabase.', true);
             $('tabla').innerHTML = '<div class="vacio">Sin conexión a la base de datos.</div>';
@@ -163,7 +165,7 @@ export function iniciar(api, CFG) {
                 '. No se pudo actualizar: ' + esc(err.message) + '. Pulse "↻ Actualizar" para reintentar.');
             aviso('<b>No se pudo leer la base de datos:</b> ' + esc(err.message), true);
             $('tabla').innerHTML = '<div class="vacio">No hay datos.</div>';
-        }).then(function () { leyendo = false; btn.disabled = false; btn.textContent = '↻ Actualizar'; });
+        }).then(function () { leyendo = false; btn.disabled = false; btn.textContent = '↻ Actualizar'; setTimeout(mostrarTodo, 60); });
     }
     // Al volver a la página (otra pestaña, otra app, el celular bloqueado) se lee otra vez la base: así lo que se
     // cambió desde el PC aparece en el celular y al revés, sin tener que pulsar "↻ Actualizar".
