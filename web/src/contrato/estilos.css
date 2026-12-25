@@ -197,3 +197,6 @@ html:has(.gf-dlg[open]) { overflow: hidden; }
 .gf-dlg .pie button { min-height: 42px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; }
 .gf-dlg .pie .primario { background: var(--brand); border-color: var(--brand); color: #fff; }
 .gf-dlg .cuerpo { overflow-y: auto; max-height: calc(100dvh - 24px); }
+
+/* Mientras está abierta una ventana, la página de atrás no se mueve */
+html:has(dialog[open]) { overflow: hidden; }

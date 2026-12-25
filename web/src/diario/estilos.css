@@ -136,3 +136,6 @@ dialog h2 { font-size: 18px; }
 #dlg-base .pie button { min-height: 42px; padding: 10px 16px; }
 #dlg-base .pie #base-cerrar { margin-right: auto; }
 @media (max-width: 560px) { #dlg-base .pie button { flex: 1 1 auto; } }
+
+/* Mientras está abierta una ventana, la página de atrás no se mueve */
+html:has(dialog[open]) { overflow: hidden; }
