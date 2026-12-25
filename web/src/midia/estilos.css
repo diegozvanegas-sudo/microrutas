@@ -12,3 +12,8 @@
 .md-nota { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #f3e8ff; color: #5b21b6; font-size: 14px; }
 .md-error { padding: 8px 12px; border-radius: 9px; background: var(--pend-bg); color: var(--pend); font-size: 14px; overflow-wrap: anywhere; }
 .md-ver { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; color: var(--brand); font-weight: 650; text-decoration: none; }
+
+.md-avisos { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 14px 0; }
+.md-avisos[hidden] { display: none; }
+.md-avisos button { min-height: 44px; }
+.md-avisos .sub { flex: 1 1 200px; min-width: 0; }

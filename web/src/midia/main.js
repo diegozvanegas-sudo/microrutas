@@ -7,6 +7,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { esc, hoy, fechaLarga } from '../diario/comun.js';
 import { textoError } from '../errores.js';
+import { LLAVE_PUBLICA, estadoAvisos, activarAvisos, quitarAvisos } from '../avisos.js';
 import { aRegistro } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
 import { deVisitas, deRecordatorios, dePendientes, dePreruta, dePqr } from './midia.js';
@@ -55,6 +56,26 @@ async function pintar() {
     $('estado').hidden = true;
     $('md-bloques').innerHTML = partes.join('') || '<div class="sub">No tiene secciones con tareas.</div>';
 }
+// 🔔 Avisos de cada mañana en este equipo. Sin la llave o sin la tabla (0051) no sale nada
+async function iniciarAvisos() {
+    var dep = { supabase: supabase, w: window, llave: LLAVE_PUBLICA }, activo = false, b = $('btn-avisos');
+    async function ver(texto) {
+        var e = await estadoAvisos(dep).catch(function () { return 'no'; });
+        activo = e === 'activo';
+        $('md-avisos').hidden = e === 'no';
+        b.textContent = activo ? '🔕 Quitar los avisos' : '🔔 Avisarme cada mañana';
+        $('md-avisos-txt').textContent = texto || (activo ? 'Este equipo recibe el aviso de lunes a sábado.' : 'Cuántas cosas tiene pendientes, sin nombres ni direcciones.');
+    }
+    b.onclick = async function () {
+        var texto = '';
+        b.disabled = true;
+        try { await (activo ? quitarAvisos : activarAvisos)(dep); } catch (e) { texto = '⚠ ' + textoError(e); }
+        await ver(texto);
+        b.disabled = false;
+    };
+    await ver();
+}
+
 async function arrancar() {
     iniciarEncabezado();
     if (!configurado) { $('estado').textContent = 'Falta la conexión con Supabase (.env).'; return; }
@@ -65,6 +86,7 @@ async function arrancar() {
     $('btn-recargar').onclick = pintar;
     await aplicarPermisos(supabase, usuario);
     await pintar();
+    iniciarAvisos();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pintar(); });
 }
 arrancar();
