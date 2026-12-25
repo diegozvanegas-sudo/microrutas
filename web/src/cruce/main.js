@@ -147,8 +147,18 @@ function todasCuad(prog) {
     (prog.q1 || []).concat(prog.q2 || []).forEach(function (x) { var c = String(x.cuad || '').trim(); if (c) vistas[c] = 1; });
     return Object.keys(vistas).sort(function (a, b) { return (Number(a) || 999) - (Number(b) || 999) || a.localeCompare(b); });
 }
+// Los dos pasos: ✓ en lo que ya está y resaltado el que sigue. El 2 cuenta los reportes del mes de la programación
+function pintarPasos(prog) {
+    var hechos = [!!prog, reportes.some(function (r) { return !prog || r.fecha.slice(0, 7) === prog.mes; })], sigue = hechos.indexOf(false);
+    ['cz-paso1', 'cz-paso2'].forEach(function (id, i) {
+        $(id).classList.toggle('cz-hecho', hechos[i]); $(id).classList.toggle('cz-sigue', i === sigue);
+    });
+    $('cz-elegir').className = (sigue === 0 ? 'primario' : 'secundario') + ' cz-ancho';
+    $('cz-cargar').className = sigue === 0 ? 'secundario' : 'primario';
+}
 function pintar() {
     var prog = progDatos && progDatos.prog;
+    pintarPasos(prog);
     pintarCierre(prog);
     $('cz-prog-estado').innerHTML = prog ? '✓ Programación de <b>' + esc(prog.mes) + '</b> · ' + (prog.q1.length + prog.q2.length) + ' lotes' + (progDatos.archivo ? ' <span class="sub">(' + esc(progDatos.archivo) + (progDatos.cargado ? ', cargada el ' + esc(progDatos.cargado) : '') + ')</span>' : '')
         : '<span class="cz-falta">Falta el Excel de programación del mes.</span>';

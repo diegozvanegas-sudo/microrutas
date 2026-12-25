@@ -7,6 +7,9 @@
 .cz-panel > .sub { margin: 0; font-size: 13px; }
 .cz-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .cz-caja { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cz-caja.cz-hecho h3::after { content: ' ✓ Listo'; color: #166534; font-size: 13px; }
+.cz-caja.cz-sigue { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(24, 121, 78, .18); }
+.cz-caja.cz-sigue h3::after { content: ' ← sigue este paso'; color: var(--brand); font-size: 13px; }
 .cz-caja textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid #b8c6cd; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; }
 .cz-ancho { width: 100%; min-height: 44px; border: 2px dashed #9fd3bd; }
 .cz-fila { display: flex; flex-wrap: wrap; gap: 8px; }

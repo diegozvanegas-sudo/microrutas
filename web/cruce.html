@@ -35,7 +35,7 @@
         <p class="sub">Lo que cada cuadrilla tenía que hacer según la quincena y el día (Excel de programación) contra lo que reportó como hecho
             (los «REPORTE MICRORRUTAS EJECUTADAS» de WhatsApp y la X del Excel). Cambie el día de corte para ver dónde iba cada una ese día.</p>
         <div class="cz-dos">
-            <div class="cz-caja">
+            <div class="cz-caja" id="cz-paso1">
                 <h3>1. Programación del mes</h3>
                 <div id="cz-prog-estado" class="cz-linea" role="status"></div>
                 <input type="file" id="cz-archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -44,7 +44,7 @@
                 <button type="button" class="secundario cz-ll-abrir" id="cz-llenar">📥 Llenar el Excel con lo ejecutado</button>
                 <div class="sub">Pone la X, la fecha y la observación en Q1, Q2, SIF_CC y SIF_ESP con lo reportado, la pre-ruta y las revisiones.</div>
             </div>
-            <div class="cz-caja">
+            <div class="cz-caja" id="cz-paso2">
                 <h3>2. Reportes de las cuadrillas</h3>
                 <textarea id="cz-texto" rows="5" aria-label="Reportes de WhatsApp" placeholder="Pegue aquí uno o varios reportes de WhatsApp:&#10;&#10;REPORTE MICRORRUTAS EJECUTADAS CW394406&#10;Fecha: 28-10-2026&#10;Cuadrilla: 4&#10;Z1cc0125 (98)&#10;Z3cc0006 (57)"></textarea>
                 <div class="cz-fila">
