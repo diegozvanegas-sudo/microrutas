@@ -40,6 +40,16 @@ header .lema { font-size: 12px; color: var(--ok); font-weight: 600; white-space:
 /* La acción principal ("+ Nueva visita") en una sola línea */
 header > .primario { flex: none; white-space: nowrap; }
 
+/* 📴 Lo que falta por subir, de todas las secciones (sin_subir.js) */
+.sin-subir { order: 4; flex: 1 0 100%; margin-bottom: 8px; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 14px; }
+.sin-subir > summary { list-style: none; cursor: pointer; font-weight: 700; padding: 8px 12px; min-height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sin-subir > summary::-webkit-details-marker { display: none; }
+.sin-subir > summary::after { content: 'Ver cuáles ▾'; font-size: 13px; }
+.sin-subir[open] > summary::after { content: 'Cerrar ▴'; }
+.ss-lista { padding: 0 12px 8px; }
+.ss-nota { font-size: 13px; margin-bottom: 4px; }
+.ss-lista a { display: flex; justify-content: space-between; align-items: center; min-height: 44px; color: #92400e; font-weight: 650; text-decoration: none; border-top: 1px solid #fcd34d; }
+
 /* Menú "Más" */
 .menu-mas { position: relative; }
 .menu-mas > summary { list-style: none; cursor: pointer; font-weight: 700; color: var(--brand); background: #edf8f3; border-radius: 8px; padding: 8px 14px; user-select: none; white-space: nowrap; }

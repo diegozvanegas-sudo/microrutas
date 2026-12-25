@@ -1,6 +1,7 @@
 // Menú "Más" del encabezado y desplegables de servicio (LV y RyT): se cierran al elegir una opción, al tocar fuera o con Esc.
 import './encabezado.css';
 import { htmlServicios } from './encabezado_menu.js';
+import { iniciarSinSubir } from './sin_subir.js';
 
 // La lista de un desplegable de servicio va en posición fija, debajo de su botón (la fila de pestañas la recortaría)
 function ubicar(menu) {
@@ -112,6 +113,7 @@ export function iniciarEncabezado() {
     agregarHerramientas();
     agregarPaginas();
     salirAparte();
+    iniciarSinSubir(document.querySelector('header'));
     var menus = Array.prototype.slice.call(document.querySelectorAll('.menu-mas, .nav-menu'));
     menus.forEach(function (menu) {
         menu.addEventListener('click', function (ev) {
