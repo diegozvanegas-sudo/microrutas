@@ -139,3 +139,15 @@ dialog h2 { font-size: 18px; }
 
 /* Mientras está abierta una ventana, la página de atrás no se mueve */
 html:has(dialog[open]) { overflow: hidden; }
+
+/* Celular y tableta: botones de al menos 38 px y «eliminar» separado del de al lado */
+@media (max-width: 760px), (pointer: coarse) {
+    .icono { min-width: 38px; min-height: 38px; font-size: 16px; }
+    .icono + .icono.quitar { margin-left: 8px; }
+    .actividad .mover { gap: 6px; }
+    .actividad .mover .icono + .icono.quitar { margin-left: 0; }
+    .chip, .pequeno, .historial button { min-height: 36px; }
+    a.boton.pequeno { display: inline-flex; align-items: center; }
+    details.hechos > summary { padding: 8px 0; }
+    .por-pagina select { min-height: 36px; }
+}

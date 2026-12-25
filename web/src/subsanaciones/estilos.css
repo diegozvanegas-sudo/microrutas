@@ -1139,3 +1139,14 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 .pred-caja .lote { display: inline-block; margin: 3px 4px 0 0; padding: 1px 8px; border-radius: 8px; background: #fff; border: 1px solid #ddd6fe; font-size: 12.5px; white-space: nowrap; }
 .pred-caja .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pred-lote { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #faf8ff; border: 1px solid #ddd6fe; font-size: 13.5px; line-height: 1.45; }
+
+/* Celular y tableta: ningún botón de menos de 36 px */
+@media (max-width: 760px), (pointer: coarse) {
+    .pequeno { min-height: 36px; }
+    a.boton.pequeno, .detalle a.boton.pequeno.req-btn { display: inline-flex; align-items: center; justify-content: center; }
+    .ruta-plegar, .ruta-quitar { min-width: 38px; min-height: 38px; }
+    .ruta-cab { gap: 4px; padding-left: 8px; padding-right: 8px; }
+    .nota-mini { min-height: 36px; padding: 5px 12px; font-size: 13px; }
+    .nota-estilos { gap: 10px; }
+    .nota-estilos button { width: 36px; height: 36px; }
+}

@@ -310,3 +310,10 @@ mark.pqr-hueco { background: #fecaca; color: #7f1d1d; border-radius: 4px; paddin
 .borrador-pqr > span:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .borrador-bot { display: flex; gap: 8px; }
 .borrador-bot button { min-height: 40px; }
+
+/* Celular y tableta: botones cómodos para el dedo y «Borrar» separado de «Editar» */
+@media (max-width: 760px), (pointer: coarse) {
+    .filtro, .pequeno, main select { min-height: 38px; }
+    .item-pqr .acciones-item .peligro { margin-left: auto; }
+    a.boton.pequeno { display: inline-flex; align-items: center; }
+}
