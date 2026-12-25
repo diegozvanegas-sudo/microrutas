@@ -1,5 +1,12 @@
 # Decisiones de diseño
 
+## 2026-12-24 · Las fotos sin señal esperan a su visita
+- **Qué:** los bytes del PDF van en IndexedDB y la lista en `evidencias_cola`. No suben mientras la visita esté en cola o abierta en pantalla: al guardarse completa borraría el enlace.
+- **Qué se respeta:** el enlace que la visita tenía al guardarla se reemplaza; el que alguien puso después, no.
+
+## 2026-12-24 · Un WhatsApp programado que quedó en duda no se reintenta solo
+- **Por qué:** si se corta la respuesta, el mensaje pudo haber salido. Es mejor mirar el chat que mandarlo dos veces a un grupo. Queda en «error» con esa explicación (función `whatsapp` y 0052).
+
 ## 2026-12-24 · Los tokens del mapa no son los de toda la app
 - **Qué:** `src/mapa/tokens.css` fija el control (36 px con mouse, 44 con el dedo), la letra, los espacios, los radios y dos sombras, más un color por función (marca, peligro, aviso, info, ok). `pagina.css` los importa, así que Manto Verde los usa. Los de cuadrilla siguen en `colores_cuadrilla.js`.
 - **Por qué no un CSS de toda la app:** el resto de secciones tiene su hoja. Meterlos ahí cambiaría pantallas que no se pidieron.

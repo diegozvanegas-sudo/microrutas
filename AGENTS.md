@@ -30,5 +30,8 @@
 - 🌱 **Manto Verde, lo pintado a mano**: lo que la interventoría pinta va en `datos/origen/manto_pintado.json` (`conPintado` en `generar_manto_verde.mjs` lo suma como parte nueva), nunca en `manto_verde.json`. ✏️ **Dibujar parte** (ficha de Manto Verde y ventana 📝 Revisar la descripción): `src/mapa/manto_dibujo_ui.js`, tabla `manto_dibujos` 0044; cada uno corrige lo suyo y el admin todo. En el Mapa rápido la cuadrilla 4 se dibuja en Manto Verde (`esDeManto`, `?revisar=`).
 - ☀️ **Mi día** (`mi_dia.html`, `src/midia/`): solo lee; junta visitas por vencer, pre-ruta, pendientes, recordatorios y PQR.
 - 📴 **Sin señal y errores**: el aviso común de lo que falta por subir sale de `src/sin_subir.js` (una cola nueva se agrega ahí). Borrar una fila va por `src/borrar.js`, que avisa si es ajena, y los errores se muestran con `textoError` de `src/errores.js`.
+- 📷 **Fotos sin señal**: el PDF queda con su visita (`src/evidencia_cola.js`) y se sube a Drive desde Subsanaciones. «Deshacer» tras borrar, `src/deshacer.js`; 🎤 dictar, `src/dictado.js`; 🌧 lluvia del Cruce, `src/lluvia.js` (solo sale el centro de Medellín).
+- **PQR**: plazo de 15 días hábiles (`src/pqr/plazo.js`); lo guardado sin señal sube solo (`cola.js`). El tipo de descuento `no_subsanado` no achica el lote.
+- **Migraciones 0045-0052** (24/12/2026, sin aplicar): la app funciona con y sin ellas. 🕘 Historial y 🗑 Papelera (0050) y 🔔 avisos (0051, `docs/AVISOS_CELULAR.md`) no salen hasta activarlas.
 - Lo común de las ventanas (margen, título, fondo quieto, `.nota-privada`) está en `src/ventanas.css`; la barra de abajo con «⋯ Más», en `src/barra_mas.js`.
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.
