@@ -7,8 +7,10 @@
 //   api.leer({ desde })              -> visitas solo con actualizado >= desde (marca: el más nuevo de esas)
 //   api.leer({ rutasVersion })       -> si rutas_version sigue en esa hora, rutas es null (se queda la copia)
 //   api.enviar('crear', { registro, tipo })      -> { registro }
+//     con unaVez: true (cola sin señal), si ya hay una idéntica de la misma persona devuelve esa y no crea otra
 //   api.enviar('actualizar', { id, registro })   -> { registro }
-//   api.enviar('eliminar', { id })               -> { eliminado }
+//   api.enviar('eliminar', { id })               -> { eliminado, fila, propia }
+//   api.enviar('restaurar', { fila })            -> { registro }   (la fila que devolvió «eliminar»; solo las propias)
 //   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
 
 import { marcaDe, porPartes } from './delta.js';
@@ -33,6 +35,13 @@ var CAMPOS = {
     'EVIDENCIA': ['evidencia', function (v) { return String(v || '').split(/[\s,]+/).filter(Boolean); }],
     'REGISTRADO POR': ['registrado_por', texto],
 };
+
+// fila: la de la base; f: la que se va a crear
+export function mismaVisita(fila, f) {
+    var igual = function (k) { return String(fila[k] == null ? '' : fila[k]) === String(f[k] == null ? '' : f[k]); };
+    var orden = function (r) { return JSON.stringify(Object.keys(r || {}).filter(function (k) { return r[k]; }).sort().map(function (k) { return [k, r[k]]; })); };
+    return ['microrruta', 'lote', 'fecha_visita', 'fecha_ejecucion', 'observaciones'].every(igual) && orden(fila.respuestas) === orden(f.respuestas);
+}
 
 // ---------- Conversiones ----------
 function texto(v) { var s = String(v == null ? '' : v).trim(); return s === '' ? null : s; }
@@ -78,7 +87,7 @@ function momentoTexto(v, conSegundos) {
 function tipoBase(tipo) { return /OPERACI/i.test(String(tipo || '')) ? 'OPERACION' : 'EJECUCION'; }
 
 // Fila de la tabla visitas -> registro como lo entregaba la hoja
-function aRegistro(v) {
+export function aRegistro(v) {
     var r = {
         'ID': v.id,
         'TIPO': PAGINA[v.tipo],
@@ -137,6 +146,7 @@ function conRed() { if (typeof navigator !== 'undefined' && navigator.onLine ===
 export function crearApi(supabase) {
     // Nombres de todos los ítems (activos o no) por tipo: sirven para separar las respuestas del resto del registro
     var nombres = null;
+    var sinClave = false;
 
     async function cargarItems() {
         var filas = revisar(await supabase.from('items').select('tipo, nombre, activo, orden').order('orden'));
@@ -215,15 +225,42 @@ export function crearApi(supabase) {
         return f;
     }
 
-    async function crear(registro, tipoPagina) {
+    // Una visita que se quiso guardar y se quedó sin respuesta pudo haber entrado: antes de subirla otra vez desde la cola
+    // se busca una idéntica de esta misma persona (tipo, lote, fechas, respuestas y observación)
+    async function yaGuardada(f) {
+        if (!f.fecha_visita || !(f.microrruta || f.lote)) return null;
+        var u = (await supabase.auth.getUser()).data.user;
+        if (!u) return null;
+        var campo = f.microrruta ? 'microrruta' : 'lote';
+        var filas = revisar(await supabase.from('visitas').select('*').eq('tipo', f.tipo).eq('fecha_visita', f.fecha_visita).eq('creado_por', u.id).eq(campo, f[campo]));
+        return (filas || []).find(function (v) { return mismaVisita(v, f); }) || null;
+    }
+
+    async function crear(registro, tipoPagina, unaVez) {
         if (!nombres) await cargarItems();
         var tipo = tipoBase(tipoPagina || registro.TIPO), f = aFila(registro, tipo);
         f.tipo = tipo;
+        var ya = unaVez ? await yaGuardada(f) : null;
+        if (ya) return { registro: aRegistro(ya) };
         if (!f.registrado_por) {
             var u = (await supabase.auth.getUser()).data.user;
             if (u) f.registrado_por = u.email;
         }
-        return { registro: aRegistro(revisar(await supabase.from('visitas').insert(f).select().single())) };
+        // Identificador del equipo (0047): queda en el registro, así la cola manda el mismo y la base no acepta dos
+        if (!registro.CLAVE) registro.CLAVE = crypto.randomUUID();
+        if (!sinClave) f.clave = registro.CLAVE;
+        var res = await supabase.from('visitas').insert(f).select().single();
+        if (res.error && f.clave && (res.error.code === 'PGRST204' || res.error.code === '42703') && /clave/.test(res.error.message || '')) {
+            sinClave = true;   // la base todavía no tiene la 0047
+            delete f.clave;
+            res = await supabase.from('visitas').insert(f).select().single();
+        }
+        if (res.error && res.error.code === '23505' && /visitas_clave/.test(res.error.message || '')) {
+            // Ya había entrado. Si después se corrigió en el equipo, queda lo último
+            res = await supabase.from('visitas').select('*').eq('clave', f.clave).single();
+            if (res.data && !mismaVisita(res.data, f)) res = await supabase.from('visitas').update(f).eq('id', res.data.id).select().single();
+        }
+        return { registro: aRegistro(revisar(res)) };
     }
 
     async function actualizar(id, registro) {
@@ -237,9 +274,16 @@ export function crearApi(supabase) {
     }
 
     async function eliminar(id) {
-        var filas = revisar(await supabase.from('visitas').delete().eq('id', id).select('id'));
+        var filas = revisar(await supabase.from('visitas').delete().eq('id', id).select('*'));
         if (!filas.length) throw new Error('No existe el registro ' + id);
-        return { eliminado: id };
+        var u = (await supabase.auth.getUser()).data.user;
+        return { eliminado: id, fila: filas[0], propia: !!u && filas[0].creado_por === u.id };
+    }
+    // ↶ Deshacer: la misma visita, con su número. La base pone como dueña a quien guarda: solo se ofrece con las propias
+    async function restaurar(fila) {
+        var u = (await supabase.auth.getUser()).data.user;
+        if (!u || fila.creado_por !== u.id) throw new Error('La registró otra persona');
+        return { registro: aRegistro(revisar(await supabase.from('visitas').insert(fila).select().single())) };
     }
 
     async function guardarRuta(cuadrilla, paradas) {
@@ -255,9 +299,10 @@ export function crearApi(supabase) {
 
     async function enviar(accion, datos) {
         try {
-            if (accion === 'crear') return await crear(datos.registro || {}, datos.tipo);
+            if (accion === 'crear') return await crear(datos.registro || {}, datos.tipo, datos.unaVez);
             if (accion === 'actualizar') return await actualizar(datos.id, datos.registro || {});
             if (accion === 'eliminar') return await eliminar(datos.id);
+            if (accion === 'restaurar') return await restaurar(datos.fila);
             if (accion === 'guardar_ruta') return await guardarRuta(datos.cuadrilla, datos.paradas);
         } catch (e) { throw error(e); }
         throw new Error('Acción no válida: ' + accion);

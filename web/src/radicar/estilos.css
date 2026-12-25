@@ -47,11 +47,8 @@ main.rad { max-width: 1100px; margin: 0 auto; padding: 14px 16px 120px; }
 .rad-est.ok { background: #dcfce7; color: #166534; }
 .rad-est.pend { background: #fef3c7; color: #92400e; }
 @media (max-width: 640px) {
-    main.rad { padding: 10px 10px 190px; }
+    main.rad { padding: 10px 10px 130px; }
     .rad-panel { padding: 14px; }
-    .rad-barra { justify-content: stretch; }
-    .rad-barra button, .rad-barra .boton { flex: 1 1 45%; text-align: center; }
-    .rad-barra .sub { flex-basis: 100%; }
 }
 
 .rad-marcador { margin-top: 10px; border-top: 1px solid #cfe7da; padding-top: 8px; }

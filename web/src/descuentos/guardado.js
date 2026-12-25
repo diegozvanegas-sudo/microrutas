@@ -8,6 +8,7 @@
 //   g.guardar(d)      -> { lista, donde, aviso }
 //   g.borrar(id)      -> { lista, donde, aviso }
 import { aFila, deFila } from './descuentos.js';
+import { borrarFila } from '../borrar.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 
 var CLAVE = 'descuentos_lista';
@@ -15,6 +16,7 @@ var MARCA = 'descuentos_marca';
 // La tabla la ve todo el equipo y al salir no se borra la copia: la marca no depende de la cuenta.
 var USUARIO = 'todos';
 export var SIN_TABLA = 'Los descuentos se guardan solo en este equipo: falta aplicar la migración 0027_descuentos.sql en Supabase para verlos en el celular y en otros computadores.';
+export var CAMBIO_OTRO = 'Otra persona cambió después un descuento que usted corrigió sin señal: quedó el de ella. Revíselo.';
 export var SIN_BASE = 'Sin conexión con la base: los descuentos quedan en este equipo y se suben cuando vuelva.';
 
 function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message || '')); }
@@ -52,21 +54,33 @@ export function crearGuardado(supabase, almacen) {
             });
             var llegaron = filas.map(deFila);
             var ap = aplicarDelta(mios, llegaron, p.completo, marca, USUARIO, dia, 'id');
-            var base = ap.filas, enLlegaron = {};
-            llegaron.forEach(function (d) { enLlegaron[d.id] = 1; });
-            var faltan = mios.filter(function (d) { return d.pendiente && !enLlegaron[d.id]; });
+            var base = ap.filas, deBase = {}, aviso = '';
+            llegaron.forEach(function (d) { deBase[d.id] = d; });
+            // Lo corregido sin señal manda sobre lo de la base, salvo que otra persona lo haya cambiado después
+            var faltan = mios.filter(function (d) {
+                if (!d.pendiente) return false;
+                var b = deBase[d.id];
+                // visto: la hora de la base cuando se abrió. Compararla no depende del reloj de este equipo
+                if (!b || (d.visto ? Date.parse(b.actualizado) === Date.parse(d.visto) : !(Date.parse(b.actualizado) > Date.parse(d.actualizado)))) return true;
+                aviso = CAMBIO_OTRO;
+                return false;
+            });
             if (faltan.length) {
                 var sub = await supabase.from('descuentos').upsert(faltan.map(aFila), { onConflict: 'id' });
-                if (!sub.error) faltan.forEach(function (d) { var c = Object.assign({}, d); delete c.pendiente; base = unir(base, c); });
+                faltan.forEach(function (d) { var c = Object.assign({}, d); if (!sub.error) { delete c.pendiente; delete c.visto; } base = unir(base, c); });
+                if (sub.error) aviso = motivo(sub.error);
             }
             pudoGuardar = true;
             var lista = aLocal(base);
             guardarMarca(pudoGuardar ? ap.marca : null);
-            return { lista: lista, donde: 'base', aviso: '' };
+            return { lista: lista, donde: 'base', aviso: aviso };
         } catch (e) { return { lista: aLocal(mios), donde: 'equipo', aviso: motivo(e) }; }
     }
     async function guardar(d) {
         var fila = aFila(d), copia = Object.assign(deFila(fila), { creado: d.creado || new Date().toISOString() });
+        var antes = local().find(function (x) { return x.id === d.id; });
+        var visto = antes && (antes.pendiente ? antes.visto : antes.actualizado);
+        if (visto) copia.visto = visto;
         if (supabase) {
             try {
                 var res = await supabase.from('descuentos').upsert(fila, { onConflict: 'id' }).select().single();
@@ -74,15 +88,16 @@ export function crearGuardado(supabase, almacen) {
                 return { lista: aLocal(unir(local(), Object.assign(copia, { pendiente: true }))), donde: 'equipo', aviso: motivo(res.error) };
             } catch (e) { return { lista: aLocal(unir(local(), Object.assign(copia, { pendiente: true }))), donde: 'equipo', aviso: SIN_BASE }; }
         }
+        delete copia.visto;
         return { lista: aLocal(unir(local(), copia)), donde: 'equipo', aviso: '' };
     }
     async function borrar(id) {
         var resto = local().filter(function (x) { return x.id !== id; });
         if (supabase) {
-            try {
-                var res = await supabase.from('descuentos').delete().eq('id', id);
-                if (res.error && !faltaTabla(res.error)) throw new Error(res.error.message);
-            } catch (e) { throw new Error('No se pudo borrar en la base: ' + e.message); }
+            var como = '';
+            try { como = await borrarFila(supabase, 'descuentos', id); }
+            catch (e) { if (!faltaTabla(e)) throw new Error('No se pudo borrar en la base: ' + e.message); }
+            if (como === 'ajeno') throw new Error('Lo creó otra persona: solo ella o un administrador lo pueden borrar.');
         }
         return { lista: aLocal(resto), donde: supabase ? 'base' : 'equipo', aviso: '' };
     }

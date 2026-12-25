@@ -1,0 +1,39 @@
+/* Lo común de todas las ventanas (<dialog>) y la nota gris del final. Lo importan las hojas de contrato, diario, pqr y
+   subsanaciones (de ellas salen todas las páginas). Va primero: cada sección puede cambiarlo con el id de su ventana. */
+/* Mientras está abierta una ventana, la página de atrás no se mueve */
+html:has(dialog[open]) { overflow: hidden; }
+/* Margen interno: nada pegado al borde */
+dialog > .cuerpo { padding: 18px; }
+@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
+dialog h2 { font-size: 18px; }
+.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+/* × de las ventanas que no la traían (encabezado.js) */
+.cerrar-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #eef2f1; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+.cerrar-x:hover { background: #dfe7e4; }
+dialog.con-x h2 { padding-right: 48px; }
+/* ↶ Deshacer después de borrar (deshacer.js) */
+.aviso-deshacer { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1200; display: flex; align-items: center; gap: 12px;
+    width: max-content; max-width: min(520px, calc(100vw - 24px)); padding: 8px 8px 8px 16px; border-radius: 10px; background: #1f2937; color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); font-size: 14px; }
+.aviso-deshacer span { min-width: 0; overflow-wrap: anywhere; }
+.aviso-deshacer button { flex: none; min-height: 40px; margin: 0; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .2); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+/* 🕘 Historial de cambios y 🗑 papelera (cambios_ui.js) */
+[data-historial] { display: none !important; }
+.con-historial [data-historial] { display: inline-flex !important; align-items: center; }
+.cb-dlg { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: hidden; padding: 0; border: 0; border-radius: 14px; }
+.cb-dlg > .cuerpo { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
+.cb-dlg .cb-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 8px 0 12px; }
+.cb-dlg .pie { flex: none; }
+.cb-item { padding: 10px 2px; border-bottom: 1px solid #e5e7eb; overflow-wrap: anywhere; font-size: 14px; }
+.cb-item header { all: unset; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.cb-item time { color: #64748b; font-size: 13px; }
+.cb-item ul { margin: 6px 0 0; padding-left: 18px; }
+.cb-item p { margin: 4px 0 0; }
+.cb-item s { color: #64748b; }
+.cb-fila { display: flex; align-items: center; gap: 12px; }
+.cb-fila > div { flex: 1; min-width: 0; }
+.cb-fila > button { flex: none; min-height: 40px; }
+@media (max-width: 480px) { .cb-fila { flex-wrap: wrap; } .cb-fila > div { flex-basis: 100%; } }
+
+/* 🎤 Dictar: debajo del cuadro de texto (src/dictado.js) */
+.dictar { display: block; width: auto; margin: 6px 0 0; padding: 6px 12px; min-height: 40px; font-size: 14px; font-weight: 600; color: #0f6847; background: #edf8f3; border: 0; border-radius: 9px; cursor: pointer; }
+.dictar[aria-pressed="true"] { color: #fff; background: #b91c1c; }

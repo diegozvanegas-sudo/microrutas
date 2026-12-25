@@ -4,6 +4,7 @@
 // Lógica en descuentos.js y tipos.js, imágenes en imagen.js, PDF en pdf.js y guardado (base 0027 o este equipo) en guardado.js.
 // En el equipo quedan: el borrador (sin fotos) «desc_borrador», el membrete «desc_membrete» (o el de Requerimientos,
 // «req_membrete») y la copia del historial.
+import { leerCopia } from '../visitas_copia.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -13,6 +14,10 @@ import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
 import { TIPOS_DESCUENTO, TIPOS_ADICION, tipo, esAdicion } from './tipos.js';
+import { descuentoDeVisita } from './visita.js';
+import { fijarItems } from '../subsanaciones/estado.js';
+import { crearApi } from '../api.js';
+import { activarHistorial, abrirHistorial as abrirCambios } from '../cambios_ui.js';
 import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
     nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
@@ -298,8 +303,13 @@ function pintarMedios() {
             (md.error ? '<p class="dz-aviso-lote">' + esc(md.error) + '</p>' : '') + '</div>';
     }).join('') || '<p class="sub">Agregue un lote para ver sus imágenes y agregarle fotos.</p>';
 }
+// Lo que falta se dice al pedir la vista previa, el Word o el PDF, no mientras apenas se empieza a llenar
+var pidio = false;
 function avisos() {
     var falta = revisar(leerForm());
+    $('dz-faltan').hidden = !pidio && !!falta.length;
+    document.querySelectorAll('#dz-campos [data-campo], #dz-filas [data-desc], #dz-filas [data-base], #dz-filas [data-dir]').forEach(function (i) { i.classList.toggle('dz-vacio', pidio && !String(i.value).trim()); });
+    $('dz-buscar').classList.toggle('dz-vacio', pidio && !d.filas.length);
     $('dz-faltan').innerHTML = falta.length ? '⚠ Falta: ' + falta.map(esc).join(' · ') : '✓ Listo para generar el PDF.';
     $('dz-faltan').classList.toggle('ok', !falta.length);
 }
@@ -477,7 +487,7 @@ async function formatoDeLaBase() {
     try {
         var r = await supabase.from('convenio_secciones').select('items').eq('documento', 'DESC-FORMATO').eq('id', 'formato').maybeSingle();
         if (r.error) { formatoFallo = 'no se pudo leer de la base (' + r.error.message + ')'; formatoBase = undefined; return null; }
-        if (!r.data) formatoFallo = 'su usuario no lo puede ver (en 👥 Usuarios le falta «Puede ver el contrato») o no está cargado en la base (npm run guia)';
+        if (!r.data) formatoFallo = 'su usuario no lo puede ver (en 👥 Usuarios le falta «Puede ver el contrato») o no está cargado en la base: pídale al administrador de la app que lo cargue';
         var items = (r.data && r.data.items) || [], dato = function (k) { return ((items.filter(function (i) { return i.clave === k; })[0]) || {}).t || ''; };
         var b64 = dato('formato_docx');
         if (b64) {
@@ -556,7 +566,7 @@ function bajar(doc) {
 }
 // que: 'pdf' | 'word'
 async function generar(que) {
-    leerForm();
+    pidio = true; avisos();
     var falta = revisar(d), nombreDoc = que === 'word' ? 'el Word' : 'el PDF';
     if (falta.length && !(await confirmar('Falta algo', 'Falta: ' + falta.join(' · ') + '. ¿Generar ' + nombreDoc + ' así?', 'Generar igual'))) return;
     var b = $(que === 'word' ? 'dz-word' : 'dz-pdf'), texto0 = b.textContent;
@@ -573,7 +583,7 @@ async function abrirPrevia() {
     $('dz-previa-pdf').disabled = true;
     $('dz-previa-marco').hidden = true; $('dz-previa-sin').hidden = true; $('dz-previa-abrir').hidden = true;
     $('dz-previa-estado').hidden = false; $('dz-previa-estado').textContent = 'Armando el documento…';
-    leerForm();
+    pidio = true; avisos();
     var falta = revisar(d);
     $('dz-previa-faltan').hidden = !falta.length;
     $('dz-previa-faltan').textContent = falta.length ? '⚠ Todavía falta: ' + falta.join(' · ') : '';
@@ -722,6 +732,7 @@ function pintarHistorial() {
             '<div class="sub">' + esc(aTexto(x.fecha) || 'sin fecha') + ' · ' + m2(totales(x.filas).descontar) + ' m² ' + (esAdicion(x.tipo) ? 'a adicionar' : 'a descontar') + (x.sector ? ' · ' + esc(x.sector) : '') + (contarFotos(x.filas) ? ' · 📷 ' + plural(contarFotos(x.filas), 'foto', 'fotos') : '') + (x.pendiente ? ' · solo en este equipo' : '') + '</div>' +
             '<div class="dz-fila"><button type="button" class="secundario pequeno" data-ver="' + esc(x.id) + '">👁 Ver</button>' +
             '<button type="button" class="secundario pequeno" data-abrir="' + esc(x.id) + '">✏️ Abrir y editar</button>' +
+            '<button type="button" class="secundario pequeno" data-historial="' + esc(x.id) + '">🕘 Historial</button>' +
             '<button type="button" class="secundario pequeno" data-duplicar="' + esc(x.id) + '">⧉ Duplicar</button>' +
             '<button type="button" class="secundario pequeno" data-borrar="' + esc(x.id) + '">✕ Borrar</button></div></article>';
     }).join('') : '<p class="sub">' + (historial.length ? 'Nada con esos filtros.' : 'Aún no hay descuentos ni adiciones guardados.') + '</p>';
@@ -822,12 +833,35 @@ async function excelHistorial() {
 
 async function empezarOtro() {
     if (d.filas.length && !(await confirmar('Empezar otro', 'Se borra el formulario (si no lo guardó en el historial, se pierde) y las fotos.', 'Empezar otro'))) return;
-    d = vacio(); medios = []; activa = -1; vezFotos++;
+    d = vacio(); medios = []; activa = -1; vezFotos++; pidio = false;
     quitar(BORRADOR);
     $('dz-dibujo').hidden = true; $('dz-buscar-estado').textContent = ''; $('dz-guardado').textContent = '';
     pintarTodo(); pintarHistorial();
 }
 
+// 📐 Pasar a Descuentos (visita vencida en Subsanaciones): abre el formulario lleno. Si había otro sin terminar, pregunta
+async function abrirDeVisita(id) {
+    var v, r;
+    try {
+        v = await crearApi(supabase).leer();
+    } catch (e) {
+        v = leerCopia();
+        if (!v || !v.registros) return toast('No se pudo leer la visita: ' + e.message + '.');
+    }
+    fijarItems(v.items || [], v.itemsOperacion || []);
+    r = (v.registros || []).find(function (x) { return x.ID === id; });
+    if (!r) return toast('La visita ' + id + ' no está en la base.');
+    var x = descuentoDeVisita(r, LOTES, vacio());
+    if (x.error) return toast(x.error);
+    if (d.filas.length && !(await confirmar('Hay un documento sin terminar', 'En el formulario está ' + textoLotes(d.filas) + '. Si sigue, se reemplaza por el de la visita ' + id + ' (lo guardado en el historial no cambia).', 'Reemplazar'))) return;
+    d = x.descuento; medios = [{ fotos: [] }]; activa = -1; vezFotos++; pidio = false;
+    pintarTodo();
+    await abrirDibujo(0);
+    var f = d.filas[0], c = centroAnillos(geometrias[f.mr + '|' + f.lote]), n = c ? comunaDe(c[0], c[1], await cargarComunas()) : '';
+    if (n) $('dz-sector').value = textoSector(n);
+    rearmar(); pintarFilas();
+    toast('Lleno con la visita ' + id + '. Falta el área: dibújela en el mapa.');
+}
 async function arrancar() {
     iniciarEncabezado();
     if (configurado) {
@@ -836,6 +870,7 @@ async function arrancar() {
         $('btn-salir').title = 'Cerrar sesión de ' + usuario.email;
         $('btn-salir').onclick = function () { cerrarSesion(supabase); };
         aplicarPermisos(supabase, usuario);
+        activarHistorial(supabase);
     }
     guardado = crearGuardado(configurado ? supabase : null);
     var b = leer(BORRADOR, null);
@@ -1001,6 +1036,11 @@ async function arrancar() {
     $('dz-membrete-quitar').onclick = function () { quitar(MEMBRETE); pintarMembrete(); };
     $('dz-lista').addEventListener('click', async function (ev) {
         var ab = ev.target.closest('[data-abrir]'), bo = ev.target.closest('[data-borrar]'), vr = ev.target.closest('[data-ver]'), du = ev.target.closest('[data-duplicar]');
+        var hi = ev.target.closest('[data-historial]');
+        if (hi) {
+            var cual = historial.find(function (h) { return h.id === hi.dataset.historial; });
+            abrirCambios(supabase, 'descuentos', hi.dataset.historial, cual ? tipo(cual.tipo).nombre + ' · ' + (textoLotes(cual.filas) || 'sin lotes') : 'descuento');
+        }
         if (ab) abrirHistorial(ab.dataset.abrir);
         if (vr) verHistorial(vr.dataset.ver);
         if (du) duplicar(du.dataset.duplicar);
@@ -1034,5 +1074,12 @@ async function arrancar() {
     if (d.filas.length) abrirDibujo(0);
     cargarFotosGuardadas();
     donde(await guardado.leer());
+    // Desde 🔎 Buscar en todo: abre ese documento para verlo, sin tocar el borrador
+    var q = new URLSearchParams(location.search), ver = q.get('ver'), deVisita = q.get('visita');
+    if (deVisita) {
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* sigue en el enlace */ }
+        return abrirDeVisita(deVisita);
+    }
+    if (ver && historial.some(function (h) { return h.id === ver; })) verHistorial(ver);
 }
 arrancar();

@@ -49,7 +49,7 @@ test('descuentos: los textos del cerramiento salen como el documento real', () =
     TIPOS.forEach(function (tp) {
         var campos = {};
         tp.campos.forEach(function (c) { campos[c.clave] = c.ejemplo; });
-        var x = textosDeTipo(tp.clave, { filas: [{ mr: 'Z1CC0001', lote: '1' }], campos: campos, sector: 'la comuna Robledo' });
+        var x = textosDeTipo(tp.clave, { filas: [{ mr: 'Z1CC0001', lote: '1' }], campos: campos, sector: 'la comuna Robledo', fecha: '2026-12-24' });
         Object.keys(x).forEach(function (k) { assert.deepEqual(faltantes(x[k]), [], tp.clave + '.' + k); });
     });
     assert.equal(rellenar('en {lugar}', {}), 'en [falta: lugar]');

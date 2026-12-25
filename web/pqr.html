@@ -40,6 +40,11 @@
             <button type="button" class="secundario" id="btn-excel" title="Ver cómo queda el Excel de seguimiento de PQR con lo filtrado y descargarlo">📗 Excel</button>
             <button type="button" class="primario" id="btn-nuevo">+ Nuevo PQR</button>
         </div>
+        <!-- En el celular, el estado se elige en una lista y las fechas se abren con un toque -->
+        <div class="filtros-cel">
+            <select id="filtro-cel" aria-label="Estado"></select>
+            <button type="button" class="secundario" id="fe-abrir" aria-expanded="false" aria-controls="fe-rango">📅 Fechas</button>
+        </div>
         <div class="filtros" role="group" aria-label="Estado">
             <button type="button" class="filtro activo" data-estado="">Todos</button>
             <button type="button" class="filtro" data-estado="abierto">Abiertos</button>
@@ -50,7 +55,7 @@
             <button type="button" class="filtro hoy" data-estado="hoy">🆕 Hoy</button>
         </div>
         <!-- Rango de fechas: se suma al filtro de estado y a la búsqueda (también al Excel y al Recorrido) -->
-        <div class="fe-rango" role="group" aria-label="Filtrar por fechas">
+        <div class="fe-rango" id="fe-rango" role="group" aria-label="Filtrar por fechas">
             <span class="fe-tit">📅 Fechas</span>
             <select id="fe-campo" aria-label="Qué fecha mirar">
                 <option value="pqr">del PQR</option>
@@ -68,6 +73,7 @@
             <a class="boton primario" id="rec-google" target="_blank" rel="noopener" hidden>🧭 Abrir el recorrido en Google Maps</a>
             <ol id="rec-lista"></ol>
         </div>
+        <div id="borradores" hidden></div>
         <div id="estado" class="estado-carga">Cargando…</div>
         <div id="lista"></div>
         <!-- Páginas de la lista: cuántos por página (5, 10, 15, 20; queda guardado en el equipo) -->

@@ -11,6 +11,7 @@ import { confirmar } from '../subsanaciones/ui.js';
 import { hhmm, plano } from '../horas/cruce.js';
 import { textoDias, NOMBRES_DIAS, filaHorario, problemasHorario, compararHorarios } from './horarios.js';
 import { leerArchivoHorarios, horariosGuardados, guardarHorarios, guardarHorario, borrarHorario, textoGuardados } from './guardado.js';
+import { textoError } from '../errores.js';
 
 var $ = function (id) { return document.getElementById(id); };
 var datos = null, zona = '', estado = '', puede = false, pagina = 0;
@@ -93,7 +94,7 @@ async function elegir(archivo) {
         $('revision').hidden = false;
         $('revision').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
-        $('estado').textContent = '⚠ ' + e.message;
+        $('estado').textContent = '⚠ ' + textoError(e);
     }
     $('archivo-horarios').value = '';
 }

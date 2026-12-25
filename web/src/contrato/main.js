@@ -4,7 +4,7 @@
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { buscarEnDocumentos, documentoCitas, resaltarPalabras, textoWhatsApp } from './busqueda.js';
 import { dibujoDe } from './dibujos.js';
 import { carpetaPunto, SECCIONES_FOTOS } from './fotosguia.js';
@@ -317,6 +317,7 @@ async function arrancar() {
     salir.onclick = function () { try { localStorage.removeItem(CACHE); localStorage.removeItem(CACHE_CONVENIOS); } catch (e) {} cerrarSesion(supabase); };
     // Solo administradores y usuarios con el permiso (usuarios.html); la base también lo exige
     var permisos = await aplicarPermisos(supabase, usuario);
+    if (permisos.sinRespuesta) { $('estado').textContent = SIN_COMPROBAR; return; }
     if (!permisos.contrato) {
         try { localStorage.removeItem(CACHE); localStorage.removeItem(CACHE_CONVENIOS); } catch (e) {}
         $('buscar').hidden = true;

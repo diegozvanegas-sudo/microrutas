@@ -1,8 +1,14 @@
 // Página de subsanaciones: listado de visitas, formulario, buscador, pre-rutas, WhatsApp y Excel.
 // Viene del <script> de la página original; lo que no depende del estado de la página ya está en módulos aparte.
+import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { esc, norm, valorItem, hoy, aInput, aTexto, dias, claveFecha, claveRegistro, textoDias, marca, textoCarga, cargaDeTexto, horaCarga, metros, textoDist } from './util.js';
 import { $, toast, aviso, confirmar } from './ui.js';
+import { ofrecerDeshacer } from '../deshacer.js';
+import { abrirHistorial } from '../cambios_ui.js';
 import { permitida } from '../sesion.js';
+import { ponerDictado } from '../dictado.js';
+import { dejarEvidencia, leerEvidencias, pasarEvidencias, subirEvidencias } from '../evidencia_cola.js';
+import { respaldoLeer, respaldoGuardar, respaldoBorrar } from '../almacen.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
@@ -35,15 +41,18 @@ import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, 
 import { crearLibreta } from './lugares.js';
 import { supabase } from '../supabase.js';
 import { pendientesDeVisita, resumen as resumenRec } from '../mapa/recordatorios.js';
+import { colorCuadrilla as colorDeCuadrilla, colorTextoCuadrilla } from '../mapa/colores_cuadrilla.js';
 import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId, elegirCarpeta as driveElegirCarpeta, cancelarSelector as driveCancelarSelector } from '../drive.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, tomar, subirPendientes as subirCola } from './cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola } from './cola_visitas.js';
 import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
+import { textoError } from '../errores.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
+    document.querySelectorAll('textarea[data-campo^="OBSERVACI"]').forEach(function (t) { ponerDictado(t, toast); });
     var LOTES = window.direccionesLotes || {};
     // Espartillos (data/espartillos_lotes.js): aparte de LOTES para no sumarlos al cumplimiento ni a las listas de lotes
     var ESP = window.espartillosLotes || {};
@@ -100,8 +109,10 @@ export function iniciar(api, CFG) {
 
 
     // ---------- Listado ----------
+    function mostrarTodo() { document.querySelector('main').classList.remove('primera-vez'); }
     function cargar() {
         if (!CFG.url) {
+            mostrarTodo();
             aviso('<b>Falta conectar la base de datos.</b> Copie <code>web/.env.example</code> como <code>web/.env</code> y escriba ' +
                 'la URL y la llave pública (anon) de su proyecto de Supabase.', true);
             $('tabla').innerHTML = '<div class="vacio">Sin conexión a la base de datos.</div>';
@@ -160,7 +171,7 @@ export function iniciar(api, CFG) {
                 '. No se pudo actualizar: ' + esc(err.message) + '. Pulse "↻ Actualizar" para reintentar.');
             aviso('<b>No se pudo leer la base de datos:</b> ' + esc(err.message), true);
             $('tabla').innerHTML = '<div class="vacio">No hay datos.</div>';
-        }).then(function () { leyendo = false; btn.disabled = false; btn.textContent = '↻ Actualizar'; });
+        }).then(function () { leyendo = false; btn.disabled = false; btn.textContent = '↻ Actualizar'; setTimeout(mostrarTodo, 60); });
     }
     // Al volver a la página (otra pestaña, otra app, el celular bloqueado) se lee otra vez la base: así lo que se
     // cambió desde el PC aparece en el celular y al revés, sin tener que pulsar "↻ Actualizar".
@@ -182,6 +193,7 @@ export function iniciar(api, CFG) {
         columnasOp = d.columnasOperacion || [];
         if (d.recordatorios) recordatorios = d.recordatorios;
         // La lectura que salió antes de un cambio de este equipo no lo pisa. Con la copia, se conserva toda la cola.
+        colaVisitas = leerCola();   // el mapa u otra pestaña pudo dejar una visita
         var mezcla = mezclar((d.registros || []).map(canonico), colaVisitas, desdeCache ? null : desde);
         registros = mezcla.registros.map(canonico);
         if (!desdeCache) { colaVisitas = mezcla.cola; try { persistirCola(); } catch (e) { /* se reintenta al guardar */ } }
@@ -199,17 +211,14 @@ export function iniciar(api, CFG) {
         if (alCargar) { var f = alCargar; alCargar = null; f(); }
     }
     // Copia de la hoja en este celular (también la usa el mapa rápido para "Ver detalles" al instante)
-    var CACHE = 'subsanaciones_cache', ultimasRutas = null;
+    var ultimasRutas = null;
     function leerCache() {
-        try { var c = JSON.parse(localStorage.getItem(CACHE)); return c && c.registros ? c : null; } catch (e) { return null; }
+        var c = leerCopia(); return c && c.registros ? c : null;
     }
     function guardarCache() {
-        try {
-            localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), items: items, columnas: columnas,
-                itemsOperacion: hayOperacion ? itemsOp : undefined, columnasOperacion: columnasOp, recordatorios: recordatorios,
-                registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null }));
-            return true;
-        } catch (e) { return false; }
+        return guardarCopia({ t: Date.now(), items: items, columnas: columnas,
+            itemsOperacion: hayOperacion ? itemsOp : undefined, columnasOperacion: columnasOp, recordatorios: recordatorios,
+            registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null });
     }
     // Visitas que la base todavía no aceptó. Van en otra clave: si la copia no cabe, la cola no se borra con ella.
     function leerCola() {
@@ -217,10 +226,18 @@ export function iniciar(api, CFG) {
     }
     function persistirCola() { localStorage.setItem(CLAVE_COLA, JSON.stringify(colaVisitas)); }
     var colaVisitas = leerCola(), subiendoVisitas = false;
+    // Todo cambio parte de la cola guardada, no de la memoria: así no se borra lo que dejó el mapa u otra pestaña
+    function cambiarCola(cambio) { colaVisitas = cambio(leerCola()); persistirCola(); }
+    window.addEventListener('storage', function (ev) {
+        if (ev.key !== CLAVE_COLA || !cargado) return;
+        colaVisitas = leerCola();
+        ponerColaEnLista();
+        pintar();
+    });
     function enviarOp(op) {
         if (op.accion === 'eliminar') return enviar('eliminar', { id: op.id }).then(function () { return {}; });
         if (op.accion === 'actualizar') return enviar('actualizar', { id: op.id, registro: op.registro });
-        return enviar('crear', { registro: op.registro, tipo: op.tipo });
+        return enviar('crear', { registro: op.registro, tipo: op.tipo, unaVez: true });
     }
     function ponerColaEnLista() {
         var m = mezclar(registros, colaVisitas, null);
@@ -228,13 +245,16 @@ export function iniciar(api, CFG) {
         ordenarRegistros();
     }
     function subirVisitas() {
-        if (subiendoVisitas || !colaVisitas.some(function (op) { return op.pendiente; })) return;
+        if (subiendoVisitas) return;
+        colaVisitas = leerCola();
+        if (!colaVisitas.some(function (op) { return op.pendiente; })) return;
         subiendoVisitas = true;
         var marca = Date.now(), tomada = tomar(colaVisitas, marca);
         try { colaVisitas = tomada; persistirCola(); } catch (e) { subiendoVisitas = false; return; }
         subirCola(tomada, marca, enviarOp).then(function (res) {
-            colaVisitas = res.cola;
-            try { persistirCola(); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
+            try { cambiarCola(function (c) { return fusionar(c, tomada, res.subidas); }); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
+            pasarEvidencias(localStorage, res.subidas);
+            setTimeout(subirEvidenciasSolas, 0);
             res.subidas.forEach(function (s) {
                 if (!s.ok) { if (!s.red) toast('No se subió ' + s.id + ': ' + ((s.error && s.error.message) || 'la base la rechazó') + '. Sigue en este equipo.'); return; }
                 if (!s.registro) { registros = registros.filter(function (x) { return x.ID !== s.id; }); return; }
@@ -242,7 +262,7 @@ export function iniciar(api, CFG) {
                 registros = registros.filter(function (x) { return x.ID !== s.id && x.ID !== nuevo.ID; });
                 registros.unshift(nuevo);
             });
-            ordenarRegistros();
+            ponerColaEnLista();
             guardarCache();
             pintar();
             var ok = res.subidas.filter(function (s) { return s.ok; });
@@ -325,8 +345,9 @@ export function iniciar(api, CFG) {
             : '<span class="tag-a-tiempo">⏳ ' + (p.resta === 0 ? 'Vence hoy' : 'Vence en ' + p.resta + (p.resta === 1 ? ' día' : ' días')) + '</span>';
     }
     // Mismos colores por cuadrilla que el mapa rápido; pre-ruta sin cuadrilla en gris
-    var COLORES_CUAD = ['#16a34a', '#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#be123c', '#4d7c0f', '#ca8a04', '#0f766e'];
-    function colorCuadrilla(c) { var n = Number(c); return c && Number.isFinite(n) ? COLORES_CUAD[Math.abs(n) % COLORES_CUAD.length] : '#64748b'; }
+    function colorCuadrilla(c) { return c ? colorDeCuadrilla(c) : '#64748b'; }
+    // Color y letra de la etiqueta (C4, C5, C8 y C10 llevan letra oscura: la blanca no se leía)
+    function estiloCuadrilla(c) { return '--c:' + colorCuadrilla(c) + ';--t:' + (c ? colorTextoCuadrilla(c) : '#fff'); }
     // Lista por páginas: con muchas visitas la página no se vuelve pesada. Al cambiar un filtro vuelve a la primera.
     // Cuántas por página lo elige el usuario y queda guardado en este equipo
     var TAMANOS = [5, 10, 15, 20, 25, 30], POR_PAGINA = 10, paginaLista = 1, firmaFiltros = '';
@@ -461,7 +482,9 @@ export function iniciar(api, CFG) {
             (enNo.length ? '<button type="button" class="wa' + (conEditar ? ' wa-btn' : ' pequeno') + '" data-wa="' + esc(r.ID) + '">Resumen WhatsApp</button>' : '') +
             // De una: abre Requerimientos con esta visita y la deja armada (no espera los 8 días hábiles de «Listos»)
             (paraRequerimiento(r) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" href="requerimiento.html?visita=' + encodeURIComponent(r.ID) + '" title="Armar el requerimiento de esta visita (con sus pantallazos guardados)">📨 Crear requerimiento</a>' : '') +
-            (conEditar ? '' : ' <button type="button" class="peligro pequeno" data-eliminar="' + esc(r.ID) + '" style="margin-top:8px">🗑 Eliminar</button>') + '</div>';
+            (paraDescuento(r) && !esOp(r) && !esLocal(r.ID) ? ' <a class="boton secundario req-btn' + (conEditar ? '' : ' pequeno') + '" data-seccion="descuentos" href="descuentos.html?visita=' + encodeURIComponent(r.ID) + '" title="Abrir el descuento ya lleno con el lote, la fecha y las novedades de esta visita">📐 Pasar a Descuentos</a>' : '') +
+            (conEditar ? '' : ' <button type="button" class="peligro pequeno" data-eliminar="' + esc(r.ID) + '" style="margin-top:8px">🗑 Eliminar</button>') +
+            (esLocal(r.ID) ? '' : ' <button type="button" class="secundario' + (conEditar ? '' : ' pequeno') + '" data-historial="' + esc(r.ID) + '">🕘 Historial</button>') + '</div>';
     }
 
     // Pide confirmación y borra la fila de la hoja. Devuelve true si se eliminó.
@@ -480,22 +503,34 @@ export function iniciar(api, CFG) {
         pintar();
     }
     function dejarBajaEnCola(id) {
-        colaVisitas = encolar(colaVisitas, { accion: 'eliminar', id: id, t: Date.now() });
-        persistirCola();
+        cambiarCola(function (c) { return encolar(c, { accion: 'eliminar', id: id, t: Date.now() }); });
         quitarDeLaLista(id);
     }
     function borrar(id) {
         if (esLocal(id)) {
+            var op = colaVisitas.find(function (x) { return x.id === id; });
             try { dejarBajaEnCola(id); } catch (e) { toast('No se eliminó: el almacenamiento del equipo está lleno.'); return Promise.resolve(false); }
-            toast('Eliminada de este equipo');
+            if (!op) toast('Eliminada de este equipo');
+            else ofrecerDeshacer('Visita eliminada de este equipo.', async function () {
+                cambiarCola(function (c) { return encolar(c, op); });
+                ponerColaEnLista();
+                pintar();
+            });
             return Promise.resolve(true);
         }
         toast('Eliminando ' + id + '…');
-        return enviar('eliminar', { id: id }).then(function () {
-            colaVisitas = confirmarCola(colaVisitas, id, null);
-            try { persistirCola(); } catch (e) { /* la fila ya no está; se limpia al leer */ }
+        return enviar('eliminar', { id: id }).then(function (d) {
+            try { cambiarCola(function (c) { return confirmarCola(c, id, null); }); } catch (e) { /* la fila ya no está; se limpia al leer */ }
             quitarDeLaLista(id);
-            toast('Eliminado ' + id);
+            if (!d.propia) toast('Eliminado ' + id);
+            else ofrecerDeshacer('Visita ' + id + ' eliminada.', async function () {
+                var r = canonico((await enviar('restaurar', { fila: d.fila })).registro);
+                try { cambiarCola(function (c) { return c.filter(function (x) { return x.id !== id; }); }); } catch (e) { /* la visita ya está en la base */ }
+                registros = [r].concat(registros.filter(function (x) { return x.ID !== r.ID; }));
+                ordenarRegistros();
+                guardarCache();
+                pintar();
+            });
             return true;
         }).catch(function (err) {
             if (!esErrorDeRed(err)) throw err;
@@ -561,7 +596,7 @@ export function iniciar(api, CFG) {
         var semaforo = function (p) { return p >= 90 ? 'bien' : p >= 70 ? 'medio' : 'mal'; };
         var fila = function (f, total) {
             var p = porcentaje(f.ejecutadas, f.programadas), pd = porcentaje(f.aldia, f.lotes);
-            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad === 'sin' ? 'Sin cuadrilla' : '<span class="cuad-pill" style="--c:' + colorCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>') + '</td>' +
+            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad === 'sin' ? 'Sin cuadrilla' : '<span class="cuad-pill" style="' + estiloCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>') + '</td>' +
                 '<td>' + f.lotes + '</td><td>' + f.ejecutadas + ' / ' + f.programadas + '</td>' +
                 '<td><span class="pct ' + semaforo(p) + '">' + p + '%</span></td>' +
                 '<td>' + f.aldia + ' <span class="sub">(' + pd + '%)</span></td><td>' + f.vencidos + '</td><td>' + f.sin + '</td></tr>';
@@ -594,7 +629,7 @@ export function iniciar(api, CFG) {
         ultimoVenc = res;
         var celda = function (n, t) { return '<td class="' + (n ? 'g-' + t.grupo : 'cero') + '">' + (n || '·') + '</td>'; };
         var fila = function (f, total) {
-            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad ? '<span class="cuad-pill" style="--c:' + colorCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>' : 'Sin cuadrilla') + '</td>' +
+            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad ? '<span class="cuad-pill" style="' + estiloCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>' : 'Sin cuadrilla') + '</td>' +
                 TRAMOS_VENC.map(function (t) { return celda(f[t.id], t); }).join('') + '<td><b>' + f.descuento + '</b> / ' + f.total + '</td></tr>';
         };
         $('venc-tabla').innerHTML = '<div class="cumpl-scroll"><table class="cumpl venc"><thead>' +
@@ -875,16 +910,14 @@ export function iniciar(api, CFG) {
         itemsSubsanables(r).forEach(function (it) { cambio[it] = 'SI'; });   // la afectación a árboles se queda en NO
         return enviar('actualizar', { id: r.ID, registro: cambio }).then(function (d) {
             var nuevo = canonico(d.registro);
-            colaVisitas = confirmarCola(colaVisitas, r.ID, nuevo);
-            try { persistirCola(); } catch (e) { /* sigue en memoria */ }
+            try { cambiarCola(function (c) { return confirmarCola(c, r.ID, nuevo); }); } catch (e) { /* sigue en memoria */ }
             registros = registros.filter(function (x) { return x.ID !== r.ID && x.ID !== nuevo.ID; });
             registros.unshift(nuevo);
             return nuevo;
         }).catch(function (err) {
             if (!esErrorDeRed(err)) throw err;
             var completo = Object.assign({}, r, cambio);
-            colaVisitas = encolar(colaVisitas, { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO, t: Date.now() });
-            try { persistirCola(); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
+            try { cambiarCola(function (c) { return encolar(c, { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO, t: Date.now() }); }); } catch (e) { throw new Error('el almacenamiento del equipo está lleno'); }
             ponerColaEnLista();
             return registros.find(function (x) { return x.ID === r.ID; }) || completo;
         });
@@ -1004,29 +1037,31 @@ export function iniciar(api, CFG) {
     function guardarVisita(r) {
         ocupado(true);
         var era = editando, veniaDeRuta = desdeRuta, local = era && esLocal(era.ID);
+        if (local && era.CLAVE) r.CLAVE = era.CLAVE;   // el mismo identificador: si ya había entrado, no se repite (0047)
         var peticion = era && !local ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
-        peticion.then(function (d) {
+        peticion.then(async function (d) {
             var nuevo = canonico(d.registro);
-            colaVisitas = confirmarCola(colaVisitas, era ? era.ID : nuevo.ID, nuevo);
-            try { persistirCola(); } catch (e) { /* la visita ya está en la base */ }
+            pasarEvidencias(localStorage, [{ id: era ? era.ID : '', ok: true, registro: nuevo }]);
+            await dejarFotos(nuevo.ID, nuevo.EVIDENCIA);
+            try { cambiarCola(function (c) { return confirmarCola(c, era ? era.ID : nuevo.ID, nuevo); }); } catch (e) { /* la visita ya está en la base */ }
             registros = registros.filter(function (x) { return x.ID !== nuevo.ID && (!era || x.ID !== era.ID); });
             registros.unshift(nuevo);
             ordenarRegistros();
             guardarCache();
             cerrarTrasGuardar(nuevo, era, veniaDeRuta, (era && !local ? 'Actualizado ' : 'Guardado ') + nuevo.ID + ' · ' + nuevo.ESTADO);
-        }).catch(function (err) {
+        }).catch(async function (err) {
             if (!esErrorDeRed(err)) { toast('No se guardó: ' + err.message); return; }
             var t = Date.now(), id = era ? era.ID : idLocal(t);
             var reg = Object.assign({}, r, { ID: id, TIPO: tipoForm === OP ? OP : EJ });
             try {
-                colaVisitas = encolar(colaVisitas, { accion: !era || local ? 'crear' : 'actualizar', id: id, registro: reg, tipo: tipoForm, t: t });
-                persistirCola();
+                cambiarCola(function (c) { return encolar(c, { accion: !era || local ? 'crear' : 'actualizar', id: id, registro: reg, tipo: tipoForm, t: t }); });
             } catch (e) {
                 toast('No se guardó: el almacenamiento del equipo está lleno. Libere espacio y vuelva a intentar.');
                 return;
             }
             ponerColaEnLista();
             guardarCache();
+            await dejarFotos(id, reg.EVIDENCIA);
             var nuevo = registros.find(function (x) { return x.ID === id; }) || reg;
             cerrarTrasGuardar(nuevo, era, veniaDeRuta, MARCA);
         }).then(function () { ocupado(false); });
@@ -1287,7 +1322,7 @@ export function iniciar(api, CFG) {
         pintarEvDrive('Los PDF vuelven a ' + destinoSubs() + ' › carpeta del día.');
     };
     $('ev-drive').onclick = function () {
-        if (driveConectado()) { $('ev-fotos').value = ''; return $('ev-fotos').click(); }
+        if (driveConectado() || !navigator.onLine) { $('ev-fotos').value = ''; return $('ev-fotos').click(); }   // sin señal: quedan en el equipo
         pintarEvDrive('Abriendo la ventana de Google…');
         driveConectar(false).then(function () { pintarEvDrive('✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'); },
             function (e) { pintarEvDrive('⚠ ' + e.message); });
@@ -1309,11 +1344,57 @@ export function iniciar(api, CFG) {
                 campo.value = sub.enlace; campo.dispatchEvent(new Event('input', { bubbles: true }));
                 evSubiendo = false; pintarEvDrive('✓ Subido a ' + (carpetaSubs() ? '📁 ' : 'Mi unidad › ') + nombreCarpeta(f, destino) + ' (' + sub.compartido + '). Enlace en EVIDENCIA: falta Guardar.');
             } catch (e) {
+                if (!navigator.onLine || esErrorDeRed(e)) {
+                    evFotos = { bytes: pdf.bytes, nombre: pdf.nombre, fecha: f, destino: carpetaSubs() || CARPETA_SUBS };
+                    evSubiendo = false; pintarEvDrive('📴 Sin señal: las fotos quedan en este equipo al tocar Guardar, y se suben a Drive después.');
+                    return;
+                }
                 descargar(pdf.bytes, pdf.nombre, 'application/pdf');
                 evSubiendo = false; pintarEvDrive('⚠ No se pudo subir (' + e.message + '). Se descargó el PDF: súbalo y pegue el enlace.' + (carpetaSubs() && / 40[34]/.test(e.message) ? ' Puede que ya no tenga acceso a la carpeta elegida: toque «📁 Cambiar carpeta» o «↺ Carpeta de siempre».' : ''));
             }
         } catch (e) { evSubiendo = false; pintarEvDrive('⚠ No se pudo armar el PDF: ' + e.message); }
     };
+    // ---------- 📷 Fotos sin señal: quedan con la visita y se suben después (src/evidencia_cola.js) ----------
+    var evFotos = null, subiendoEv = false;
+    var depEv = { almacen: localStorage, guardarPdf: respaldoGuardar, leerPdf: respaldoLeer, borrarPdf: respaldoBorrar, subir: subirPdf,
+        espera: function (id) { return dlg.open && !!editando && editando.ID === id || leerCola().some(function (op) { return op.pendiente && op.id === id; }); },
+        visita: function (id) { return registros.find(function (r) { return r.ID === id; }); },
+        actualizar: function (id, cambio) { return enviar('actualizar', { id: id, registro: cambio }).then(function (d) { return canonico(d.registro); }); } };
+    async function dejarFotos(id, antes) {
+        var f = evFotos;
+        if (!f) return;
+        evFotos = null;
+        try { await dejarEvidencia(depEv, Object.assign({ visita: id, antes: antes }, f), Date.now()); }
+        catch (e) { descargar(f.bytes, f.nombre, 'application/pdf'); toast('Este equipo no tiene espacio para guardar las fotos: se descargó el PDF.'); }
+        pintarEvCola();
+        setTimeout(subirEvidenciasSolas, 0);
+    }
+    function pintarEvCola(texto) {
+        var n = leerEvidencias(localStorage).length;
+        $('ev-cola').hidden = !n && !texto;
+        $('ev-cola-txt').textContent = texto || '📷 ' + n + (n === 1 ? ' PDF de fotos está' : ' PDF de fotos están') + ' en este equipo, sin subir a Drive.';
+        $('ev-cola-subir').hidden = !n; $('ev-cola-subir').disabled = subiendoEv;
+        $('ev-cola-subir').textContent = driveConectado() ? '📷 Subir ahora' : '☁️ Conectar Drive y subir';
+    }
+    async function subirFotos() {
+        if (subiendoEv || !leerEvidencias(localStorage).length) return;
+        subiendoEv = true; pintarEvCola('Subiendo las fotos a Drive…');
+        var r = await subirEvidencias(depEv);
+        subiendoEv = false;
+        r.subidas.forEach(function (n) { registros = registros.map(function (x) { return x.ID === n.ID ? n : x; }); });
+        if (r.subidas.length) { guardarCache(); pintar(); toast('📷 ' + (r.subidas.length === 1 ? 'Se subieron las fotos de ' + r.subidas[0].ID : 'Se subieron las fotos de ' + r.subidas.length + ' visitas')); }
+        pintarEvCola(r.error ? '⚠ No se subieron todas las fotos: ' + textoError(r.error).replace(/\.?$/, '.') + ' Siguen en este equipo.' : r.conEnlace.length ? 'Las fotos subieron a Drive, pero ' + r.conEnlace.join(', ') + ' ya tenía otro enlace y no se cambió.'
+            : r.esperan ? '📷 Hay fotos esperando a que se guarde su visita.' : '');
+    }
+    // Sola solo si Drive ya está conectado: pedir el permiso necesita un toque
+    function subirEvidenciasSolas() { if (navigator.onLine && driveConectado()) subirFotos(); else pintarEvCola(); }
+    $('ev-cola-subir').onclick = function () {
+        if (driveConectado()) return subirFotos();
+        driveConectar(false).then(subirFotos, function (e) { pintarEvCola('⚠ ' + textoError(e)); });
+    };
+    window.addEventListener('online', subirEvidenciasSolas);
+    dlg.addEventListener('close', function () { evFotos = null; setTimeout(subirEvidenciasSolas, 500); });
+    pintarEvCola();
     // Al abrir la visita, el estado del botón vuelve a empezar (no queda el mensaje de la anterior)
     dlg.addEventListener('close', function () { if (!evSubiendo) pintarEvDrive(); });
     pintarEvDrive();
@@ -2086,6 +2167,7 @@ export function iniciar(api, CFG) {
         if (!rutas.length) {
             cont.innerHTML = '<button type="button" class="ruta-vacia" data-ruta="nueva">📋 <b>Cargar lotes a revisar</b>' +
                 '<span class="sub">Pegue el mensaje de WhatsApp con los lotes y arme su pre-ruta del día.</span></button>';
+            soltarAlto(cont);
             return;
         }
         seguirUbicacion();
@@ -2143,8 +2225,8 @@ export function iniciar(api, CFG) {
             var prev = posicion, prevUsted = !!posicion;
             var plegada = !abiertas[ruta.cuad || ''];
             // Cada pre-ruta con el color de su cuadrilla (el mismo del mapa rápido) para distinguirlas de un vistazo
-            var col = colorCuadrilla(ruta.cuad);
-            return '<div class="ruta-card' + (plegada ? ' plegada' : '') + '" style="--c:' + col + '">' +
+            var col = estiloCuadrilla(ruta.cuad);
+            return '<div class="ruta-card' + (plegada ? ' plegada' : '') + '" style="' + col + '">' +
                 '<div class="ruta-cab">' +
                     '<button type="button" class="ruta-plegar" data-ruta="plegar" data-ri="' + ri + '" aria-expanded="' + !plegada + '" aria-label="Plegar o desplegar">▾</button>' +
                     '<div data-ruta="plegar" data-ri="' + ri + '"><span class="cuad-pill">' + (ruta.cuad ? 'C' + esc(ruta.cuad) : '—') + '</span><b>' + (ruta.cuad ? 'Cuadrilla ' + esc(ruta.cuad) : 'Pre-ruta') + '</b>' +
@@ -2204,13 +2286,22 @@ export function iniciar(api, CFG) {
                 }).join('') + '</ol></div>';
         }).join('');
         avisarVencidos(vencidos);
+        if (!esperar) soltarAlto(cont);
         if (esperar) setTimeout(function () {
             if (n !== pintadaN) return;   // ya se volvió a pintar: esa pintada pone lo suyo
             rutaYaVista = true;
             var url = urlMapaTodas(), boton = $('rcalc-mapa'), card = $('rcalc-card');
             if (boton) { if (url) boton.outerHTML = botonMapaTodas(url); else boton.remove(); }
             if (card) card.outerHTML = pintarRutaCompleta();
+            soltarAlto(cont);
         }, 0);
+    }
+    // El HTML reserva al abrir el alto que tuvo la pre-ruta (para que la lista no salte): al terminar de pintar se suelta y se anota el nuevo
+    function soltarAlto(cont) {
+        cont.style.minHeight = '';
+        requestAnimationFrame(function () {
+            try { localStorage.setItem('subsanaciones_alto_ruta', JSON.stringify([innerWidth, cont.offsetHeight])); } catch (e) { /* sin espacio: solo se pierde la reserva */ }
+        });
     }
     var pintadaN = 0, rutaYaVista = false;
     function botonMapaTodas(url) {
@@ -2778,7 +2869,14 @@ export function iniciar(api, CFG) {
         var n = FILTROS.filter(function (id) { return $(id).value && id !== 'f-desde' && id !== 'f-hasta'; }).length;
         $('btn-limpiar-filtros').hidden = !n;
         $('btn-limpiar-filtros').textContent = '✕ Quitar filtros' + (n > 1 ? ' (' + n + ')' : '');
+        // Celular: con los filtros plegados, el botón dice cuáles están puestos
+        var puestos = FILTROS.filter(function (id) { return $(id).tagName === 'SELECT' && $(id).value; }).map(function (id) { return $(id).selectedOptions[0] ? $(id).selectedOptions[0].text.replace(/^💸\s*/, '').replace(/\s*\(.*/, '') : ''; });
+        $('btn-filtrar').textContent = '⚙️ Filtrar' + (puestos.length ? ' (' + puestos.length + '): ' + puestos.join(', ') : '');
+        $('btn-filtrar').classList.toggle('activo', !!puestos.length);
     }
+    [['btn-filtrar', 'ver-filtros'], ['btn-informes', 'ver-informes']].forEach(function (x) {
+        $(x[0]).onclick = function () { this.setAttribute('aria-expanded', $('filtros').classList.toggle(x[1])); };
+    });
     $('btn-limpiar-filtros').onclick = function () { FILTROS.forEach(function (id) { $(id).value = ''; }); pintar(); };
     $('btn-nuevo').onclick = function () { abrir(null); };
     $('btn-recargar').onclick = cargar;
@@ -2858,6 +2956,8 @@ export function iniciar(api, CFG) {
         if (st) return subsanarLista(st);
         var w = ev.target.closest('[data-wa]');
         if (w) return mostrarWhatsapp(registros.find(function (r) { return r.ID === w.dataset.wa; }));
+        var hi = ev.target.closest('[data-historial]');
+        if (hi) return abrirHistorial(supabase, 'visitas', hi.dataset.historial, 'visita ' + hi.dataset.historial);
         var el = ev.target.closest('[data-eliminar]');
         if (el) {
             el.disabled = true;
@@ -3323,12 +3423,12 @@ export function iniciar(api, CFG) {
     $('fotos-rotulo').addEventListener('input', function () {
         var r = rotuloFotos();
         $('fotos-rotulo-ver').textContent = r ? 'En cada foto, en grande: ' + r : '';
-        if (r) $('fotos-nombre').value = r.replace(/ · /g, ' ') + ' ' + new Date().toISOString().slice(0, 10);
+        if (r) $('fotos-nombre').value = r.replace(/ · /g, ' ') + ' ' + hoy();
     });
     $('btn-fotos').onclick = function () {
         if (!fotosOcupado) {
             fotosElegidas = []; $('fotos-archivos').value = ''; $('fotos-rotulo').value = ''; $('fotos-rotulo-ver').textContent = '';
-            $('fotos-nombre').value = 'Fotos ' + new Date().toISOString().slice(0, 10); listarFotos();
+            $('fotos-nombre').value = 'Fotos ' + hoy(); listarFotos();
         }
         $('dlg-fotos').showModal();
     };
@@ -3378,7 +3478,7 @@ export function iniciar(api, CFG) {
     $('ocr-descargar').onclick = function () {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([$('ocr-texto').value], { type: 'text/plain;charset=utf-8' }));
-        a.download = 'Texto de imágenes ' + new Date().toISOString().slice(0, 10) + '.txt';
+        a.download = 'Texto de imágenes ' + hoy() + '.txt';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     };
@@ -3560,7 +3660,7 @@ export function iniciar(api, CFG) {
                     hechos.push(mesCorto(r.mes) + ' (' + r.n + ' lotes' + (b.estado === 'equipo' ? ', solo en este equipo' : b.estado === 'ya' ? ', ya estaba en la base' : '') + ')' +
                         (r.corrido ? ' — el nombre decía ' + mesCorto(mesNombre) + ', pero las fechas son de ' + mesCorto(r.mes) : ''));
                     if (b.aviso) progAviso = b.aviso;
-                } catch (e) { errores.push(files[i].name + ': ' + e.message); }
+                } catch (e) { errores.push(files[i].name + ': ' + textoError(e)); }
             }
             if (hechos.length) { guardarHist(); cargarHistBase(); }
         } catch (e) { errores.push('No se pudo abrir el lector de Excel: ' + e.message); }
@@ -3971,7 +4071,7 @@ export function iniciar(api, CFG) {
             pintarProg();
             toast('Programación de ' + prog.mes + ' cargada: ' + (prog.q1.length + prog.q2.length) + ' lotes.');
         } catch (e) {
-            $('prog-estado').innerHTML = '<span class="aviso-fotos">No se pudo leer el Excel: ' + esc(e.message) + '</span>';
+            $('prog-estado').innerHTML = '<span class="aviso-fotos">No se pudo leer el Excel: ' + esc(textoError(e)) + '</span>';
         } finally {
             $('prog-elegir').disabled = false;
         }
@@ -4280,7 +4380,7 @@ export function iniciar(api, CFG) {
             if (!f.manual) f.rotulo = rotuloLote(f.ubic);
         }
         var r1 = flFotos.map(function (f) { return f.rotulo; }).filter(Boolean);
-        $('fl-nombre').value = (r1.length && r1.every(function (r) { return r === r1[0]; }) ? r1[0].replace(/ · /g, ' ') : 'Fotos con lote') + ' ' + new Date().toISOString().slice(0, 10);
+        $('fl-nombre').value = (r1.length && r1.every(function (r) { return r === r1[0]; }) ? r1[0].replace(/ · /g, ' ') : 'Fotos con lote') + ' ' + hoy();
     }
     // Volver a empezar: al cerrar la ventana queda vacía para la próxima vez (las opciones elegidas se conservan)
     // Lote en el nombre del .zip o de la carpeta de cada foto (118.zip, carpeta «Lote 118»). Si todas vienen del mismo, va arriba
@@ -4327,7 +4427,7 @@ export function iniciar(api, CFG) {
         $('fl-lote-ver').textContent = r ? 'Todas las fotos van con: ' + r : 'Se pone a todas las fotos (antes o después de elegirlas). Cada una se puede cambiar abajo.';
         if (r) {
             flFotos.forEach(function (f) { f.rotulo = r; f.manual = true; f.deArriba = true; });
-            $('fl-nombre').value = r.replace(/ · /g, ' ') + ' ' + new Date().toISOString().slice(0, 10);
+            $('fl-nombre').value = r.replace(/ · /g, ' ') + ' ' + hoy();
         }
     }
     function limpiarFotoLote() {
@@ -4337,7 +4437,7 @@ export function iniciar(api, CFG) {
         ['fl-fotos', 'fl-carpeta', 'fl-zip'].forEach(function (id) { $(id).value = ''; });
         $('fl-todas').value = '';
         $('fl-solo').checked = false;
-        $('fl-nombre').value = 'Fotos con lote ' + new Date().toISOString().slice(0, 10);
+        $('fl-nombre').value = 'Fotos con lote ' + hoy();
         listarFotoLote();
     }
     async function cargarFotoLote(archivos) {
@@ -4400,7 +4500,7 @@ export function iniciar(api, CFG) {
         var b = this, lista = fotosPorLote(), op = { diseno: $('fl-diseno').value, reducir: $('fl-reducir').checked };
         b.disabled = $('fl-convertir').disabled = true;
         try {
-            var { default: JSZip } = await import('jszip'), salida = new JSZip(), grupos = {}, orden = [], fecha = new Date().toISOString().slice(0, 10), hechas = 0;
+            var { default: JSZip } = await import('jszip'), salida = new JSZip(), grupos = {}, orden = [], fecha = hoy(), hechas = 0;
             lista.forEach(function (f) { var k = f.rotulo || 'Sin lote'; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(f); });
             for (var g = 0; g < orden.length; g++) {
                 var k = orden[g], carpeta = k.replace(/ · /g, ' ').replace(/[\\/:*?"<>|]+/g, '-'), base = carpeta.replace(/\s+/g, '_');
@@ -4452,7 +4552,7 @@ export function iniciar(api, CFG) {
                 // Un PDF por lote, con el nombre del lote; las fotos sin lote van en "Sin lote"
                 var grupos = {}, orden = [];
                 lista.forEach(function (f) { var k = f.rotulo || 'Sin lote'; if (!grupos[k]) { grupos[k] = []; orden.push(k); } grupos[k].push(f); });
-                var hechos = [], fecha = new Date().toISOString().slice(0, 10);
+                var hechos = [], fecha = hoy();
                 for (var i = 0; i < orden.length; i++) {
                     var x = await fotosAPdf(grupos[orden[i]], Object.assign({}, op, { nombre: orden[i].replace(/ · /g, ' ') + ' ' + fecha, devolver: true }), function (h, t) {
                         b.textContent = 'Lote ' + (i + 1) + ' de ' + orden.length + ' · foto ' + h + ' de ' + t + '…';

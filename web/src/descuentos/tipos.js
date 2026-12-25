@@ -69,6 +69,21 @@ export var TIPOS = [
         localizacion: 'Localización de la microrruta y señalización del sector inaccesible',
         sitio: 'Lote ubicado en {lugar}.\nEn el sector señalado existe {riesgo}, lo que impide el acceso seguro para su intervención y verificación.'
     },
+    // El lote sí se puede cortar: se descuenta porque el contratista no corrigió la novedad. Es de esa factura, así que NO
+    // achica el lote en la ficha del Mapa rápido (src/mapa/ficha.js). Se llena desde la visita: descuentos.html?visita=
+    {
+        clave: 'no_subsanado', nombre: 'Novedad no subsanada', icono: '⏰',
+        titulo: 'DESCUENTO POR NOVEDAD NO SUBSANADA MICRORRUTA {lotes}',
+        campos: [
+            { clave: 'novedad', etiqueta: 'Qué novedad quedó sin corregir', ejemplo: 'corte incompleto y residuos sin recoger' },
+            { clave: 'motivo', etiqueta: 'Por qué se descuenta', ejemplo: 'no fue corregida en el plazo de 5 días' },
+            { clave: 'lugar', etiqueta: 'Dónde queda el lote', ejemplo: 'la Calle 10 con Carrera 67' }
+        ],
+        intro: 'La interventoría del servicio de corte de césped realizó la verificación de la micro ruta {lotes}, ubicada en {sector}, el día {fecha}, y se evidenció la siguiente novedad: {novedad}. La novedad {motivo}.',
+        conclusion: 'Por estas razones, se concluye que el área indicada no se reconoce en la facturación del periodo.',
+        localizacion: 'Localización de la microrruta y señalización del área con la novedad',
+        sitio: 'Lote ubicado en {lugar}.\nEn el sector señalado se encontró: {novedad}.'
+    },
     // ➕ Adiciones: el área se SUMA al lote (o es un lote nuevo). La clave empieza por «adicion_»: así la reconoce también la
     // ficha del Mapa rápido (src/mapa/ficha.js), que lee la misma tabla y no debe restarla
     {

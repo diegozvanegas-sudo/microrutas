@@ -1,4 +1,5 @@
-:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
+@import '../ventanas.css';
+:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --ok: #15803d; --aviso: #92400e; --aviso-bg: #fef3c7; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -29,7 +30,7 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .plazos tr:last-child th, .plazos tr:last-child td { border-bottom: 0; }
 .t-alerta { background: var(--aviso-bg); border-color: #fcd34d; }
 .t-alerta h2 { color: var(--aviso); }
-.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
+.nota-privada { margin-top: 18px; }
 @media (max-width: 760px) {
     .largo { display: none; }
     main { padding: 12px 16px 40px; }
@@ -197,3 +198,4 @@ html:has(.gf-dlg[open]) { overflow: hidden; }
 .gf-dlg .pie button { min-height: 42px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; }
 .gf-dlg .pie .primario { background: var(--brand); border-color: var(--brand); color: #fff; }
 .gf-dlg .cuerpo { overflow-y: auto; max-height: calc(100dvh - 24px); }
+

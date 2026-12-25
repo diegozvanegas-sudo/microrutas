@@ -4,10 +4,14 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { borrarFila, reponerFila } from '../borrar.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, MOMENTOS } from './comun.js';
+import { textoError } from '../errores.js';
 
 var CACHE = 'pendientes_cache';
 var $ = function (id) { return document.getElementById(id); };
+var falloLectura = '';   // por qué no se pudo leer la base la última vez
 var pendientes = [], usuario = null, dia = 'hoy', momento = '', editando = null;
 var ORDEN_MOMENTO = { manana: 0, tarde: 1, '': 2 };
 
@@ -40,7 +44,7 @@ async function agregar() {
     $('btn-agregar').disabled = true;
     var res = await supabase.from('pendientes').insert(lista).select();
     $('btn-agregar').disabled = false;
-    if (res.error) return toast('No se guardó: ' + res.error.message);
+    if (res.error) return toast('No se guardó: ' + textoError(res.error) + '.');
     pendientes = pendientes.concat(res.data);
     guardarCopia();
     $('nuevo').value = '';
@@ -88,7 +92,8 @@ function pintar() {
             hechos.map(function (p) { return item(p, true); }).join('') + '</details>';
     }
     $('estado').hidden = !!abiertos.length;
-    if (!abiertos.length) $('estado').textContent = pendientes.length ? '🎉 Nada pendiente.' : 'Aún no hay pendientes. Anote lo que queda por hacer.';
+    if (!pendientes.length && falloLectura) $('estado').innerHTML = '⚠ No se pudieron leer los pendientes: ' + esc(falloLectura) + '.<br><button type="button" class="secundario" data-reintentar>↻ Reintentar</button>';
+    else if (!abiertos.length) $('estado').textContent = pendientes.length ? '🎉 Nada pendiente.' : 'Aún no hay pendientes. Anote lo que queda por hacer.';
     var abierto = document.querySelector('details.hechos');
     $('lista').innerHTML = html;
     if (abierto && abierto.open && document.querySelector('details.hechos')) document.querySelector('details.hechos').open = true;
@@ -101,17 +106,24 @@ async function cambiar(p, cambios, aviso) {
     Object.assign(p, cambios);
     pintar();
     var res = await supabase.from('pendientes').update(cambios).eq('id', p.id);
-    if (res.error) { Object.assign(p, antes); pintar(); return toast('No se guardó: ' + res.error.message); }
+    if (res.error) { Object.assign(p, antes); pintar(); return toast('No se guardó: ' + textoError(res.error) + '.'); }
     guardarCopia();
     if (aviso) toast(aviso);
 }
 async function eliminar(p) {
     if (!confirm('¿Eliminar «' + p.texto + '»?')) return;
-    var res = await supabase.from('pendientes').delete().eq('id', p.id);
-    if (res.error) return toast('No se eliminó: ' + res.error.message);
+    var fila = null;
+    try { if (await borrarFila(supabase, 'pendientes', p.id, function (f) { fila = f; }) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
+    catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
     pendientes = pendientes.filter(function (x) { return x.id !== p.id; });
     guardarCopia();
     pintar();
+    if (fila) ofrecerDeshacer('Pendiente eliminado.', async function () {
+        var r = await reponerFila(supabase, 'pendientes', fila);
+        pendientes = pendientes.filter(function (x) { return x.id !== r.id; }).concat([r]);
+        guardarCopia();
+        pintar();
+    });
 }
 function terminarEdicion(guardar) {
     var input = $('lista').querySelector('.editar'), p = pendientes.find(function (x) { return x.id === editando; });
@@ -126,11 +138,13 @@ async function cargar() {
     var res = await supabase.from('pendientes').select('*').eq('usuario', usuario.id);
     if (res.error) {
         try { pendientes = JSON.parse(localStorage.getItem(CACHE)) || []; } catch (e) { pendientes = []; }
+        falloLectura = textoError(res.error);
         pintar();
         if (/pendientes/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla de pendientes en Supabase (migración 0010_informe_pendientes.sql).');
-        else toast('Sin conexión: se muestra la última copia. ' + res.error.message);
+        else toast('Se muestra la última copia: ' + textoError(res.error) + '.');
         return;
     }
+    falloLectura = '';
     pendientes = res.data;
     guardarCopia();
     pintar();
@@ -148,6 +162,7 @@ async function arrancar() {
     // Ctrl+Enter agrega; Enter solo hace otro renglón (otro pendiente)
     $('nuevo').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) agregar(); });
     $('btn-agregar').onclick = agregar;
+    $('estado').addEventListener('click', function (ev) { if (ev.target.closest('[data-reintentar]')) cargar(); });
 
     var de = function (ev) { var f = ev.target.closest('[data-id]'); return f && pendientes.find(function (p) { return p.id === f.dataset.id; }); };
     $('lista').addEventListener('change', function (ev) {

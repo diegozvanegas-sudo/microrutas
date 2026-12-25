@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#167a55">
+    <link rel="icon" type="image/png" href="icons/icono-192.png">
+    <link rel="apple-touch-icon" href="icons/icono-192.png">
+    <title>Mi día</title>
+</head>
+<body>
+<header>
+    <div class="marca">
+        <span class="logo" aria-hidden="true">☀️</span>
+        <div class="nombre"><h1>Mi día</h1><div class="lema">Qué vence hoy, qué sigue y dónde se resuelve</div></div>
+    </div>
+    <!-- Un desplegable por servicio: Zonas verdes, General (sirve a todos) y LV y RyT. El mapa completo está en "Más" -->
+    <nav class="nav-app" aria-label="Secciones"></nav>
+    <details class="menu-mas">
+        <summary aria-label="Más opciones">⋯ <span class="largo">Más</span></summary>
+        <div class="menu-lista">
+            <button type="button" class="item-menu" id="btn-recargar">↻ Actualizar</button>
+            <hr>
+            <a class="item-menu" href="index.html" title="Mapa con todas las capas">🗺️ Mapa completo</a>
+            <a class="item-menu" id="menu-usuarios" href="usuarios.html" hidden>👥 Usuarios</a>
+            <a class="item-menu" id="menu-whatsapp" href="whatsapp.html" hidden>💬 WhatsApp</a>
+            <button type="button" class="item-menu" id="btn-salir" hidden>⎋ Salir</button>
+        </div>
+    </details>
+</header>
+<main class="midia">
+    <div class="md-fecha" id="md-fecha"></div>
+    <div id="estado" class="md-estado">Cargando…</div>
+    <div class="md-bloques" id="md-bloques"></div>
+    <p class="md-avisos" id="md-avisos" hidden><button type="button" class="secundario" id="btn-avisos">🔔 Avisarme cada mañana</button> <span class="sub" id="md-avisos-txt"></span></p>
+    <p class="nota-privada">Esta página solo lee: junta lo que ya está en cada sección. Toque una línea para abrirla donde se resuelve.</p>
+</main>
+<script type="module" src="/src/midia/main.js"></script>
+</body>
+</html>

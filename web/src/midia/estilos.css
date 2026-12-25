@@ -1,0 +1,19 @@
+/* ☀️ Mi día (mi_dia.html). Clases con prefijo md- */
+.md-fecha { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+.md-fecha::first-letter { text-transform: uppercase; }
+.md-estado { color: var(--muted); padding: 24px 0; text-align: center; }
+.md-bloques { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+.md-bloque { margin: 0; min-width: 0; }
+.md-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.md-fila:hover .md-texto { color: var(--brand); text-decoration: underline; }
+.md-texto { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.md-det { flex: none; max-width: 45%; text-align: right; font-size: 13px; color: var(--muted); }
+.md-fila.urgente .md-det { color: var(--pend); font-weight: 700; }
+.md-nota { margin-top: 8px; padding: 8px 12px; border-radius: 9px; background: #f3e8ff; color: #5b21b6; font-size: 14px; }
+.md-error { padding: 8px 12px; border-radius: 9px; background: var(--pend-bg); color: var(--pend); font-size: 14px; overflow-wrap: anywhere; }
+.md-ver { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; color: var(--brand); font-weight: 650; text-decoration: none; }
+
+.md-avisos { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 14px 0; }
+.md-avisos[hidden] { display: none; }
+.md-avisos button { min-height: 44px; }
+.md-avisos .sub { flex: 1 1 200px; min-width: 0; }

@@ -87,3 +87,16 @@ test('deTramo: los puntos junto a la línea o en sus puntos, en el orden del rec
     assert.deepEqual(deTramo(lista, { geo: null }), []);
     assert.equal(nombreTramo({ tramo: 'Recorrido Zona 1 (1 de 11) · 13.9 km: Calle 94 → Carrera 50' }), 'Recorrido Zona 1 (1 de 11) · 13.9 km');
 });
+
+test('sin señal: lo de este equipo se ve y manda solo si es más nuevo que la base', async () => {
+    const { conLocales } = await import('../src/criticos/lista.js');
+    const base = { 'c:1': { id: 'c:1', nombre: 'Base', lat: 6.2, lon: -75.5, hora: 100 } };
+    const nuevo = conLocales(base, { 'c:1': { id: 'c:1', nombre: 'Equipo', lat: 6.2, lon: -75.5, hora: 200 }, 'c:2': { id: 'c:2', nombre: 'Otro', lat: 6.2, lon: -75.5, hora: 5 } });
+    assert.equal(nuevo['c:1'].nombre, 'Equipo');
+    assert.equal(nuevo['c:1'].pendiente, true);
+    assert.equal(nuevo['c:2'].pendiente, true);
+    assert.equal(base['c:1'].nombre, 'Base');
+    assert.equal(conLocales(base, { 'c:1': { id: 'c:1', nombre: 'Viejo', hora: 50 } })['c:1'].nombre, 'Base');
+    assert.deepEqual(conLocales(base, null), base);
+    assert.equal(listaCompleta([], nuevo).find((p) => p.id === 'c:1').pendiente, true);
+});

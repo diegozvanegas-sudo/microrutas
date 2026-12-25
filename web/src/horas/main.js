@@ -14,6 +14,8 @@ import { textoDias, NOMBRES_DIAS, TURNO } from '../horarios/horarios.js';
 import { horariosGuardados, textoGuardados } from '../horarios/guardado.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { sinFormulasCompartidas, hojaDeTrabajo } from './libro.js';
+import { textoError } from '../errores.js';
+import { resumenGuardable, guardarResumen, leerResumenes, quitarResumen } from './resumenes.js';
 
 var $ = function (id) { return document.getElementById(id); };
 var archivos = { extras: null, cumplimiento: null };   // extras: { nombre, buffer }; cumplimiento: [{ nombre, buffer }] (uno o varios)
@@ -110,7 +112,7 @@ async function procesar() {
         $('resultado').hidden = false;
         pintar();
     } catch (e) {
-        $('estado').textContent = '⚠ ' + e.message;
+        $('estado').textContent = '⚠ ' + textoError(e);
     }
 }
 
@@ -316,8 +318,37 @@ async function descargar() {
     toast('Listo: se descargó el Excel con la H. REAL.');
 }
 
+// ---------- Resúmenes guardados: solo totales por fechas, en este equipo ----------
+function guardarElResumen() {
+    var suma = { od: 0, on: 0, fd: 0, fn: 0, total: 0 };
+    filas.forEach(function (f) { var d = reparto(f); if (d) Object.keys(suma).forEach(function (k) { suma[k] += d[k]; }); });
+    var x = resumenGuardable(filas, resumen(filas), suma, filas.filter(esConductor).length, new Date().toISOString());
+    if (!x.desde) return toast('El reporte no trae fechas: no hay con qué guardar el resumen.');
+    var l = guardarResumen(localStorage, x);
+    toast(l ? 'Resumen guardado en este equipo, sin nombres ni cédulas.' : 'Este equipo no tiene espacio para guardar el resumen.');
+    pintarResumenes();
+}
+function pintarResumenes() {
+    var l = leerResumenes(localStorage);
+    $('guardados').hidden = !l.length;
+    $('guardados-lista').innerHTML = l.map(function (x) {
+        return '<li><div><b>' + esc(fechaVer(x.desde)) + (x.hasta !== x.desde ? ' al ' + esc(fechaVer(x.hasta)) : '') + '</b><span class="sub">' + x.total + ' filas (' + x.conductores + ' de conductores, ' + x.tripulantes + ' de tripulantes) · ' +
+            x.ok + ' coinciden · ' + x.mas + ' más tarde · ' + x.menos + ' más temprano · ' + (x.sinhora + x.nada) + ' sin hora real</span>' +
+            '<span class="sub">Reportadas <b>' + duracion(x.minReportados) + '</b> · reales <b>' + duracion(x.minReales) + '</b> · OD ' + x.od + ' · ON ' + x.on + ' · FD ' + x.fd + ' · FN ' + x.fn + ' · total ' + x.horas + ' h</span></div>' +
+            '<button type="button" class="secundario" data-quitar="' + esc(x.desde + '|' + x.hasta) + '" aria-label="Quitar el resumen del ' + esc(fechaVer(x.desde)) + '">✕</button></li>';
+    }).join('');
+}
+
 function arrancar() {
     iniciarEncabezado();
+    pintarResumenes();
+    $('btn-guardar-resumen').onclick = guardarElResumen;
+    $('guardados-lista').onclick = function (ev) {
+        var b = ev.target.closest('[data-quitar]'), k = b && b.dataset.quitar.split('|');
+        if (!b || !confirm('¿Quitar el resumen del ' + fechaVer(k[0]) + '?')) return;
+        quitarResumen(localStorage, k[0], k[1]);
+        pintarResumenes();
+    };
     ['extras', 'cumplimiento'].forEach(function (tipo) {
         var caja = $('caja-' + tipo), input = $('archivo-' + tipo);
         input.onchange = function () { elegir(tipo, input.files); };

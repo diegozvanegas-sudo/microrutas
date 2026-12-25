@@ -116,3 +116,10 @@ test('hoyColombia: UTC−5', () => {
     assert.equal(hoyColombia(Date.parse('2026-11-22T03:00:00Z')), '2026-11-21');
     assert.equal(hoyColombia(Date.parse('2026-11-22T06:00:00Z')), '2026-11-22');
 });
+
+test('el reporte que corrige el bot lleva la hora del cambio (los equipos bajan solo lo que cambió)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const f = readFileSync(new URL('../../supabase/functions/whatsapp-bot/index.ts', import.meta.url), 'utf8');
+    const guarda = f.slice(f.indexOf("from('reportes_ejecucion').upsert"), f.indexOf("onConflict: 'fecha,cuadrilla'"));
+    assert.match(guarda, /actualizado: new Date\(\)\.toISOString\(\)/);
+});

@@ -1,4 +1,5 @@
-:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
+@import '../ventanas.css';
+:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --pend: #b91c1c; --pend-bg: #fee2e2; --ok: #15803d; --ok-bg: #dcfce7; --sn: #1d4ed8; --sn-bg: #dbeafe; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -31,6 +32,10 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .filtros input, .filtros select { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: #fff; color: var(--ink); }
 .filtros input { flex: 1; min-width: 200px; }
+.filtros-abrir { display: none; }
+/* Primera vez en el equipo: se ve la pre-ruta y el resto aparece ya en su sitio (a los 8 s, aunque la base no conteste) */
+.primera-vez > :not(#ruta):not(#aviso) { visibility: hidden; animation: primera-vez 0s 8s forwards; }
+@keyframes primera-vez { to { visibility: visible; } }
 .filtros #btn-resumen { min-height: 38px; }
 .filtros .rango-fechas { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; grid-column: 1 / -1; }
 .filtros .rango-fechas[hidden] { display: none; }
@@ -71,11 +76,6 @@ td.acciones { white-space: nowrap; width: 1%; text-align: right; }
 .cargando { padding: 30px; text-align: center; color: var(--muted); }
 dialog { border: 0; border-radius: 14px; padding: 0; width: min(820px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 20px 50px rgba(15, 45, 35, .3); }
 dialog::backdrop { background: rgba(15, 30, 25, .45); }
-/* Margen interno de todas las ventanas: nada pegado al borde (cada ventana puede cambiarlo con su id) */
-dialog > .cuerpo { padding: 18px; }
-@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
-/* Con un formulario abierto la página de atrás no se mueve; el scroll se queda dentro del formulario */
-html:has(dialog[open]) { overflow: hidden; }
 dialog { overscroll-behavior: contain; }
 /* Título del formulario fijo arriba, con la X siempre a mano */
 #dlg h2 { position: sticky; top: 0; z-index: 5; background: var(--surface); margin: -18px -18px 14px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
@@ -132,7 +132,7 @@ dialog { overscroll-behavior: contain; }
 .rc-visita b { display: block; margin-bottom: 4px; font-size: 13px; }
 .rc-visita ul { margin: 0 0 6px; padding-left: 18px; }
 .rc-visita li + li { margin-top: 3px; }
-#dlg-confirmar { width: min(420px, calc(100% - 32px)); height: auto; margin: auto; border-radius: 14px; }
+#dlg-confirmar { width: min(420px, calc(100% - 32px)); height: fit-content; margin: auto; border-radius: 14px; }
 #dlg-confirmar .cuerpo { padding: 18px; }
 #dlg-confirmar h2 { margin: 0 0 8px; font-size: 17px; }
 #dlg-confirmar p { margin: 0; line-height: 1.45; color: #475569; white-space: pre-line; }
@@ -347,7 +347,7 @@ fieldset { min-width: 0; }
 #fotos-lista li.falta .datos { color: #9a3412; font-weight: 650; }
 @media (max-width: 760px) { .fotos-opciones { grid-template-columns: 1fr; } }
 #wa-texto { display: block; width: 100%; min-height: 190px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; font-size: 15px; color: var(--ink); resize: vertical; }
-.wa { color: #fff; background: #1f9d55; }
+.wa { color: #fff; background: #198048; }
 .detalle .wa-btn { width: 100%; padding: 11px; margin-top: 8px; }
 /* 🌳 Afectación a árboles: no se puede subsanar (queda en NO y va para descuento) */
 .detalle .no-subsanable { margin: 0 0 10px; padding: 9px 12px; border-radius: 8px; background: #f3e8ff; color: #4c1d95; border-left: 4px solid #7c3aed; font-size: 13.5px; }
@@ -379,7 +379,7 @@ fieldset { min-width: 0; }
 .ruta-card { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--c, var(--brand)); border-radius: 12px; overflow: hidden; }
 /* El color de la cuadrilla (--c) en el borde, en la etiqueta C2 y un fondo suave en la cabecera */
 .ruta-card .ruta-cab { background: color-mix(in srgb, var(--c, var(--brand)) 9%, #fff); }
-.cuad-pill { display: inline-block; min-width: 30px; margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--c, var(--brand)); color: #fff; font-size: 12px; font-weight: 800; text-align: center; vertical-align: 2px; }
+.cuad-pill { display: inline-block; min-width: 30px; margin-right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--c, var(--brand)); color: var(--t, #fff); font-size: 12px; font-weight: 800; text-align: center; vertical-align: 2px; }
 .ruta-cab { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 8px; }
 .ruta-cab > div { flex: 1; min-width: 0; }
 .ruta-cab b { font-size: 16px; }
@@ -391,6 +391,7 @@ fieldset { min-width: 0; }
 .ruta-card.plegada .progreso { margin-bottom: 12px; }
 .ruta-completa { --c: #1e3a8a; } /* azul oscuro: no se confunde con la Cuadrilla 1 */
 .ruta-completa .ruta-cab { padding-bottom: 0; }
+.ruta-completa.plegada .ruta-cab { padding-bottom: 12px; }
 /* Mientras se calcula la ruta completa al abrir: el botón «Ver todos en el mapa» no se puede tocar y la tarjeta dice «Calculando…» */
 .rcalc-espera.otra-mapa { opacity: .55; pointer-events: none; }
 .ruta-completa.rcalc-espera .ruta-cab { padding-bottom: 14px; }
@@ -512,6 +513,11 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
     .filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .filtros input { grid-column: 1 / -1; min-width: 0; }
     .filtros select { min-width: 0; font-size: 13px; }
+    .filtros-abrir { display: flex; gap: 6px; grid-column: 1 / -1; }
+    .filtros-abrir button { min-height: 42px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .filtros-abrir button.activo { flex-grow: 2; box-shadow: inset 0 0 0 2px var(--brand); }
+    #filtros:not(.ver-filtros) > select, #filtros:not(.ver-filtros) > .rango-fechas { display: none; }
+    #filtros:not(.ver-informes) > button.secundario { display: none; }
     .escritorio { display: none; }
     .movil { display: block; }
     /* "+ Nueva visita" flotante, siempre a mano con el pulgar */
@@ -539,6 +545,8 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
     .pie { position: sticky; bottom: 0; margin: 16px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
     .pie button { padding: 11px 16px; }
 }
+/* Hasta 560 px el margen interno es de 14 px: con 16 el pie se salía y la ventana se corría de lado */
+@media (max-width: 560px) { dialog > .cuerpo .pie { margin-left: -14px; margin-right: -14px; } }
 @media (max-width: 400px) {
     .parada .btns { flex-wrap: nowrap; gap: 4px; }
     .parada .btns > * { flex: 1 1 auto; padding: 9px 5px; font-size: 12px; text-align: center; white-space: nowrap; }
@@ -1135,3 +1143,20 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 .pred-caja .lote { display: inline-block; margin: 3px 4px 0 0; padding: 1px 8px; border-radius: 8px; background: #fff; border: 1px solid #ddd6fe; font-size: 12.5px; white-space: nowrap; }
 .pred-caja .acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pred-lote { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #faf8ff; border: 1px solid #ddd6fe; font-size: 13.5px; line-height: 1.45; }
+
+/* Celular y tableta: ningún botón de menos de 36 px */
+@media (max-width: 760px), (pointer: coarse) {
+    .pequeno { min-height: 36px; }
+    a.boton.pequeno, .detalle a.boton.pequeno.req-btn { display: inline-flex; align-items: center; justify-content: center; }
+    .ruta-plegar, .ruta-quitar { min-width: 38px; min-height: 38px; }
+    .ruta-cab { gap: 4px; padding-left: 8px; padding-right: 8px; }
+    .nota-mini { min-height: 36px; padding: 5px 12px; font-size: 13px; }
+    .nota-estilos { gap: 10px; }
+    .nota-estilos button { width: 36px; height: 36px; }
+}
+
+/* 📷 Fotos guardadas en este equipo que faltan por subir a Drive */
+.ev-cola { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 12px 14px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 12px; }
+.ev-cola[hidden] { display: none; }
+.ev-cola span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ev-cola button { min-height: 44px; }

@@ -26,7 +26,7 @@ test('secciones: el menú sale de un solo lugar y cada página lo deja vacío', 
     assert.deepEqual(hrefs, [
         'subsanaciones.html', 'mapa_rapido.html', 'manto_verde.html', 'pqr.html', 'radicar.html', 'subsanaciones.html#auditar',
         'cruce.html', 'optimizar.html', 'descuentos.html', 'contrato.html?doc=GUIA-CAMPO', 'requerimiento.html', 'espartillos.html',
-        'pendientes.html', 'informe.html', 'contrato.html', 'cronogramas.html', 'programados.html', 'preguntar.html', 'instrumento.html',
+        'mi_dia.html', 'pendientes.html', 'informe.html', 'contrato.html', 'cronogramas.html', 'programados.html', 'preguntar.html', 'instrumento.html',
         'horas.html', 'horarios.html', 'revision.html', 'despacho.html'
     ]);
     hrefs.forEach((h) => assert.ok(claveDeEnlace(h), h));
@@ -54,7 +54,7 @@ test('secciones: el menú sale de un solo lugar y cada página lo deja vacío', 
             }
         }
     });
-    assert.equal(conNav, 27);
+    assert.equal(conNav, 28);
 });
 
 test('secciones: cada enlace se reconoce con su sección', () => {

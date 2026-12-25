@@ -71,11 +71,17 @@
             <span class="sub">En el Excel la H. REAL que se escribe queda sombreada en amarillo, y en la RUTA, el CONTROL, la H.I y la H.F revisadas la casilla queda en amarillo si coincide (con el cumplimiento o con el horario) y en rojo solo la que tiene el error.</span>
             <span class="sub">Las columnas OD, ON, FD, FN y su TOTAL se llenan con el extra de la H.F a la H. REAL (o a la H. EXTRA si no se escribe la real), en horas enteras: con menos de 36 minutos no hay extra y en cada tipo la fracción de 36 minutos o más sube a la hora siguiente (2:47 → 3, 2:35 → 2). Diurna de 6:00 a 19:00, nocturna de 19:00 a 6:00 y festiva los domingos y festivos; si el extra pasa la medianoche, desde las 0:00 cuenta como del día siguiente.</span>
             <span class="espacio"></span>
+            <button type="button" class="secundario" id="btn-guardar-resumen" title="Guarda en este equipo solo los totales, sin nombres ni cédulas">💾 Guardar resumen</button>
             <button type="button" class="secundario" id="btn-descargar" disabled>⬇ Descargar Excel con H. REAL</button>
             <button type="button" class="primario" id="btn-ver-excel">📗 Ver Excel consolidado</button>
         </div>
     </section>
-    <p class="nota-privada">🔒 Los dos reportes se leen solo en este equipo: no se suben a ningún servidor. Los horarios de rutas vienen de la base de datos.</p>
+    <section class="tarjeta" id="guardados" hidden>
+        <h2>💾 Resúmenes guardados</h2>
+        <p class="ayuda">Solo totales por fechas, en este equipo. Al volver a guardar las mismas fechas se reemplaza.</p>
+        <ul class="resumenes" id="guardados-lista"></ul>
+    </section>
+    <p class="nota-privada">🔒 Los dos reportes se leen solo en este equipo: no se suben a ningún servidor ni se guardan nombres o cédulas. Los horarios de rutas vienen de la base de datos.</p>
 </main>
 <dialog id="dlg-excel">
     <div class="cuerpo">

@@ -4,8 +4,9 @@ import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast, aviso, confirmar } from '../subsanaciones/ui.js';
+import { activarHistorial, abrirPapelera } from '../cambios_ui.js';
 import { SECCIONES, GRUPOS, seccion, puede, enInstalacion } from '../secciones.js';
 
 var usuarios = [], yo = null, editando = null;
@@ -19,6 +20,8 @@ function esc(s) {
 function plano(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 var fechaHora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 function cuando(v) { return v ? fechaHora.format(new Date(v)) : 'Nunca'; }
+// Celular y tableta: solo el día («24/12/26»); la hora completa queda en el título
+var diaCorto = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: '2-digit' });
 
 // Mensajes de la base en palabras de la página
 function mensaje(e) {
@@ -75,7 +78,7 @@ function pintar() {
                 '<td data-label="Rol">' + (tieneApp(u, 'microrutas') ? '<span class="rol rol-' + esc(u.rol) + '">' + (u.rol === 'admin' ? 'Administrador' : 'Interventor') + '</span>'
                     : '<span class="sub">— (no entra a Microrrutas)</span>') + '</td>' +
                 '<td data-label="Estado"><span class="estado ' + (u.activo ? 'e-SUBSANADO">Activo' : 'e-CERRADO">Desactivado') + '</span></td>' +
-                '<td data-label="Último ingreso">' + esc(cuando(u.ultimo_ingreso)) + '</td>' +
+                '<td data-label="Último ingreso">' + (u.ultimo_ingreso ? '<span class="us-largo">' + esc(cuando(u.ultimo_ingreso)) + '</span><span class="us-corto" title="' + esc(cuando(u.ultimo_ingreso)) + '">' + esc(diaCorto.format(new Date(u.ultimo_ingreso))) + '</span>' : 'Nunca') + '</td>' +
                 '<td data-label="Visitas">' + u.visitas + ' registradas<div class="sub">' + u.subsanadas + ' subsanadas</div></td>' +
                 '<td data-label="Contrato">' + (u.ver_contrato ? '📜 Puede verlo' : '<span class="sub">No</span>') + '</td>' +
                 '<td data-label="Secciones">' + (tieneApp(u, 'microrutas') ? resumenSecciones(u) : '<span class="sub">—</span>') + '</td>' +
@@ -277,7 +280,9 @@ async function activar(u) {
             (tieneApp(u, 'rutina') ? '\nTambién queda por fuera de Rutina (es la misma cuenta). Para quitarle solo una aplicación, use Editar.' : '')
             : 'Podrá ingresar de nuevo con su contraseña, a las aplicaciones que tenga.',
         u.activo ? 'Desactivar' : 'Activar');
-    if (!si) return;
+    if (si) cambiarActivo(u);
+}
+async function cambiarActivo(u) {
     try {
         await llamar('admin_editar_usuario', { usuario: u.id, activo: !u.activo });
         toast(u.activo ? 'Usuario desactivado' : 'Usuario activado');
@@ -285,11 +290,33 @@ async function activar(u) {
     } catch (e) { toast(e.message); }
 }
 
+// ¿La base ya conserva el trabajo de la cuenta eliminada (0046)? Si no contesta, se avisa lo más grave
+async function seConserva() {
+    try { var r = await supabase.rpc('trabajo_se_conserva'); return !r.error && r.data === true; } catch (e) { return false; }
+}
 async function eliminar(u) {
-    var si = await confirmar('¿Eliminar a ' + (u.nombre || u.correo) + '?',
-        'Se borra el usuario y no se puede deshacer. Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.\n' +
-        (tieneApp(u, 'rutina') ? 'También se borra su cuenta de Rutina, con todo lo que tiene guardado allá.\n' : '') +
-        'Si solo quiere que no entre, mejor desactívelo.', 'Eliminar');
+    var quien = u.nombre || u.correo, queda = await seConserva();
+    // Con la cuenta se va en cascada lo que tiene su usuario (0009 a 0036). Primero se ofrece desactivar, que no borra nada
+    if (u.activo) {
+        var pregunta = confirmar('¿Desactivar a ' + quien + ' en vez de eliminar la cuenta?',
+            'Desactivar: no puede entrar y todo su trabajo se conserva. Se puede activar de nuevo.\n' +
+            (queda ? 'Eliminar: su trabajo queda sin dueño, y no se puede deshacer.' : 'Eliminar: se borra también trabajo que usa todo el equipo, y no se puede deshacer.'), 'Desactivar', 'Eliminar…');
+        $('conf-si').className = 'primario';
+        var mejor = await pregunta;
+        $('conf-si').className = 'peligro-fuerte';
+        if (mejor === null) return;
+        if (mejor) return cambiarActivo(u);
+        await new Promise(function (r) { setTimeout(r, 60); });   // que termine de cerrar la primera ventana
+    }
+    var rutina = tieneApp(u, 'rutina') ? '\nTambién se borra su cuenta de Rutina, con todo lo que tiene guardado allá.' : '';
+    var si = queda ? await confirmar('¿Eliminar a ' + quien + '?',
+        'Su trabajo se queda, sin dueño: visitas, PQR, informes, revisiones, programaciones, tramos y puntos críticos.\n' +
+        'Se borran para siempre sus pendientes, recordatorios, pre-rutas y preferencias.' + rutina, 'Eliminar') : await confirmar('¿Eliminar a ' + quien + ' y su trabajo?',
+        'Se borran para siempre, junto con el usuario:\n' +
+        '• Sus PQR, informes diarios, pendientes, revisiones de LV y RyT, despachos y auditorías de ZIP.\n' +
+        '• Lo que usa todo el equipo y quedó a su nombre: programaciones del mes, tramos, puntos críticos, sitios guardados y revisiones de lotes.\n' +
+        '• Sus pre-rutas y recordatorios.\n' +
+        'Sus ' + u.visitas + ' visitas se conservan con el nombre que tenían.' + rutina, 'Eliminar todo');
     if (!si) return;
     try {
         await llamar('admin_eliminar_usuario', { usuario: u.id });
@@ -401,6 +428,7 @@ async function arrancar() {
     usuarioSesion = usuario;
     var permisos = await aplicarPermisos(supabase, usuario);
     instApagadas = (permisos.instalacion || []).filter(seccion);
+    if (permisos.sinRespuesta) { $('lista').innerHTML = ''; aviso(SIN_COMPROBAR, true); return; }
     if (!permisos.admin) {
         $('lista').innerHTML = '';
         aviso('🔒 Esta página es solo para administradores. Pídale al administrador que le cambie el rol si necesita manejar usuarios.', true);
@@ -409,6 +437,8 @@ async function arrancar() {
     $('btn-nuevo').hidden = false;
     $('filtros').hidden = false;
     $('btn-instalacion').hidden = false;
+    $('btn-papelera').onclick = function () { abrirPapelera(supabase, toast); };
+    activarHistorial(supabase).then(function (si) { $('btn-papelera').hidden = !si; });
     $('btn-instalacion').onclick = function () { $('btn-instalacion').closest('details').open = false; abrirInstalacion(); };
     $('inst-x').onclick = $('inst-cerrar').onclick = function () { $('dlg-inst').close(); };
     $('inst-lista').addEventListener('change', ajustarInst);

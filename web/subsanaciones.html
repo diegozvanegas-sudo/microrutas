@@ -50,15 +50,25 @@
     </details>
 </header>
 <main>
+    <div class="ev-cola" id="ev-cola" role="status" hidden><span id="ev-cola-txt"></span><button type="button" class="primario" id="ev-cola-subir">📷 Subir ahora</button></div>
     <section class="ruta" id="ruta" aria-label="Pre-ruta del día"></section>
+    <!-- Reserva el alto que tuvo la pre-ruta la última vez: sin esto, lo de abajo saltaba al llegar los datos (app.js lo quita) -->
+    <script>try { var a = JSON.parse(localStorage.getItem('subsanaciones_alto_ruta')); if (a && a[0] === innerWidth) document.getElementById('ruta').style.minHeight = a[1] + 'px';
+        // Primera vez en este equipo (sin copia): lo de abajo está vacío; aparece con los datos, ya en su sitio
+        if (!localStorage.getItem('subsanaciones_cache')) document.querySelector('main').classList.add('primera-vez'); } catch (e) { /* sin copia */ }</script>
     <div class="buscador ir-mapa" data-seccion="mapa">
         <input id="ir-mapa" data-buscar="mr" type="search" placeholder="Lote, microrruta o dirección" aria-label="Buscar lote, microrruta, dirección o coordenadas"
                autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
     </div>
     <div id="aviso"></div>
     <div class="resumen" id="resumen"></div>
-    <div class="filtros">
+    <div class="filtros" id="filtros">
         <input type="search" id="f-texto" placeholder="Buscar por microrruta, lote, interventor… (varios lotes: 481, 429, 397)" title="Pegue varios lotes (uno por renglón o separados por coma) para traerlos todos">
+        <!-- Solo en el celular: los filtros y los informes se abren con un toque (en el PC se ven siempre) -->
+        <div class="filtros-abrir">
+            <button type="button" class="secundario" id="btn-filtrar" aria-expanded="false">⚙️ Filtrar</button>
+            <button type="button" class="secundario" id="btn-informes" aria-expanded="false">📊 Informes</button>
+        </div>
         <select id="f-estado" aria-label="Estado">
             <option value="">Estado: todos</option><option value="PENDIENTE">Pendiente</option><option value="DESCUENTO">💸 Para descuento (plazo vencido)</option><option value="SUBSANADO">Subsanado</option><option value="SIN NOVEDAD">Sin novedad</option><option value="CERRADO">Lote cerrado</option>
         </select>

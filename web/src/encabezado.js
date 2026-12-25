@@ -1,6 +1,7 @@
 // Menú "Más" del encabezado y desplegables de servicio (LV y RyT): se cierran al elegir una opción, al tocar fuera o con Esc.
 import './encabezado.css';
 import { htmlServicios } from './encabezado_menu.js';
+import { iniciarSinSubir } from './sin_subir.js';
 
 // La lista de un desplegable de servicio va en posición fija, debajo de su botón (la fila de pestañas la recortaría)
 function ubicar(menu) {
@@ -33,7 +34,7 @@ var CREAR = [
 ];
 // Páginas propias: van al principio del menú Más de todas las secciones
 var PAGINAS = [
-    ['buscar.html', '🔎 Buscar en todo', 'Una sola búsqueda en visitas, revisiones, PQR y pendientes'],
+    ['buscar.html', '🔎 Buscar en todo', 'Una sola búsqueda en todas las secciones'],
     ['base.html', '📚 Base de información', 'Vías principales por zona y frases de RCD, voluminosos, material vegetal y otras actividades: la fuente de los reportes'],
     ['analisis.html', '📐 Análisis de lotes', '¿La delimitación de cada lote cumple con su descripción? Calles, área, tipo de zona y programación, con gráficos y mapa']
 ];
@@ -105,13 +106,28 @@ function agregarServicios() {
     nav.insertAdjacentHTML('afterbegin', htmlServicios({ archivo: (location.pathname.split('/').pop() || '').toLowerCase(), doc: doc }));
 }
 
+// × arriba a la derecha en todas las ventanas que no la traen (menos la de confirmar, que pide elegir un botón). Hace lo
+// mismo que Esc: avisa con «cancel» y, si la página no lo impide, cierra
+export function ponerEquis(raiz) {
+    raiz.querySelectorAll('dialog').forEach(function (d) {
+        if (d.id === 'dlg-confirmar' || d.querySelector('[aria-label^="Cerrar"]')) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cerrar-x'; b.title = 'Cerrar'; b.textContent = '×';
+        b.setAttribute('aria-label', 'Cerrar');
+        b.onclick = function () { if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); };
+        d.classList.add('con-x');
+        d.appendChild(b);   // al final: al abrir, el cursor sigue yendo al primer campo
+    });
+}
 export function iniciarEncabezado() {
+    ponerEquis(document);
     agregarServicios();
     agregarAseo();
     agregarCrear();
     agregarHerramientas();
     agregarPaginas();
     salirAparte();
+    iniciarSinSubir(document.querySelector('header'));
     var menus = Array.prototype.slice.call(document.querySelectorAll('.menu-mas, .nav-menu'));
     menus.forEach(function (menu) {
         menu.addEventListener('click', function (ev) {

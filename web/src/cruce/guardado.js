@@ -11,6 +11,7 @@ import { porPartes } from '../delta.js';
 
 var CLAVE = 'cruce_reportes';
 export var SIN_TABLA = 'Los reportes se guardan solo en este equipo: falta aplicar la migración 0022_reportes_ejecucion.sql en Supabase para verlos también en el celular y el computador.';
+export var CAMBIO_OTRO = 'Otra persona cambió después un reporte que usted corrigió sin señal: quedó el de ella. Revíselo.';
 export var SIN_BASE = 'Sin conexión con la base: los reportes quedan en este equipo y se suben cuando vuelva.';
 
 function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message || '')); }
@@ -38,19 +39,25 @@ export function crearGuardado(supabase, almacen) {
         var mios = local();
         if (!supabase) return { reportes: mios, donde: 'equipo', aviso: 'Sin base de datos: los reportes quedan en este equipo.' };
         try {
-            var base = (await leerReportesBase(supabase, 'fecha, cuadrilla, items, texto')).map(deFila), enBase = {};
-            base.forEach(function (r) { enBase[claveReporte(r)] = 1; });
-            // Lo que se pegó sin base (o sin señal) se sube ahora
-            var faltan = mios.filter(function (r) { return !enBase[claveReporte(r)] && r.pendiente; });
+            var filas = await leerReportesBase(supabase, 'fecha, cuadrilla, items, texto, actualizado'), base = filas.map(deFila), hora = {}, aviso = '';
+            filas.forEach(function (f) { hora[claveReporte(deFila(f))] = f.actualizado; });
+            // Lo que se pegó o corrigió sin señal se sube ahora, salvo que otra persona haya cambiado ese reporte después
+            var faltan = mios.filter(function (r) {
+                if (!r.pendiente) return false;
+                if (!(Date.parse(hora[claveReporte(r)]) > Date.parse(r.cambiado))) return true;
+                aviso = CAMBIO_OTRO;
+                return false;
+            });
             if (faltan.length) {
                 var sub = await supabase.from('reportes_ejecucion').upsert(faltan.map(aFila), { onConflict: 'fecha,cuadrilla' });
-                if (!sub.error) base = unirReportes(base, faltan.map(function (r) { var c = Object.assign({}, r); delete c.pendiente; return c; }));
+                base = unirReportes(base, sub.error ? faltan : faltan.map(function (r) { var c = Object.assign({}, r); delete c.pendiente; delete c.cambiado; return c; }));
+                if (sub.error) aviso = motivo(sub.error);
             }
-            return { reportes: aLocal(base), donde: 'base', aviso: '' };
+            return { reportes: aLocal(base), donde: 'base', aviso: aviso };
         } catch (e) { return { reportes: mios, donde: 'equipo', aviso: motivo(e) }; }
     }
     async function guardar(nuevos) {
-        var conMarca = nuevos.map(function (r) { return Object.assign({}, r, { pendiente: true }); });
+        var conMarca = nuevos.map(function (r) { return Object.assign({}, r, { pendiente: true, cambiado: new Date().toISOString() }); });
         if (supabase) {
             try {
                 var res = await supabase.from('reportes_ejecucion').upsert(nuevos.map(aFila), { onConflict: 'fecha,cuadrilla' });

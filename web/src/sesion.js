@@ -88,10 +88,13 @@ export async function aplicarPermisos(supabase, usuario) {
         p = res.data;
         try { localStorage.setItem(clave, JSON.stringify(p)); } catch (e) {}
     } else if (guardados) p = guardados;
+    // Sin respuesta y sin copia: no se sabe si tiene permiso. Quien pregunte no debe decir «no tiene permiso»
+    else p.sinRespuesta = true;
     mostrarPermisos(p);
     return p;
 }
 
+export var SIN_COMPROBAR = '⚠ No se pudo comprobar su permiso: no hay conexión. Revise la señal y recargue la página.';
 var CLASE_OCULTO = 'data-sin-permiso', ultimos = null;
 // ¿Se le puede ofrecer esta sección a quien tiene la sesión? (para botones que se arman en el código, p. ej. «Ver en el
 // 📊 Cruce» en un aviso). Antes de saber los permisos: sí, como el menú

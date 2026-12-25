@@ -5,6 +5,7 @@
 //   (o, si aún no hay, descuentos_lista), req_historial, pqr_cache, oz_propuesta_lotes (🛣️ Programación por cercanía)
 //   y mapa_auditorias (sin señal)
 //   Base (con sesión): reportes_ejecucion (75 días, solo lo nuevo; todo una vez al día), descuentos (igual) y auditorias_zv
+import { leerCopia } from '../visitas_copia.js';
 import { supabase, configurado } from '../supabase.js';
 import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
@@ -14,6 +15,7 @@ import { crucesDelTexto, lugarDelTexto, quitarLejanos, ordenarEsquinas, geoLimpi
 import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
 import { estiloInstalacion } from '../sesion.js';
+import { enSN } from './cola_sn.js';
 import { crearRapido } from './rapido.js';
 import * as filtroTramos from './tramos_filtro.js';
 import { crearDefecto } from './defecto.js';
@@ -26,7 +28,7 @@ function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezone
 
 var base = { reportes: null, descuentos: null, auditorias: null };
 function fuentes() {
-    var c = leer('subsanaciones_cache', null) || {};
+    var c = leerCopia() || {};
     // Pre-ruta: la de la base (copia en subsanaciones_cache.rutas) y la de este equipo (subsanaciones_rutas)
     var rutas = (c.rutas || []).map(function (r) { return { id: r.lote, fecha: r.fecha, cuad: r.cuadrilla }; });
     leer('subsanaciones_rutas', []).forEach(function (r) { (r.paradas || []).forEach(function (p) { rutas.push({ id: p.id, fecha: p.fecha, cuad: r.cuad }); }); });
@@ -148,6 +150,7 @@ window.dispatchEvent(new Event('criticos-lista'));
 // 🚶 Tramos a revisar (tabla tramos_revisar, 0034; se anotan en tramos.html): el mapa los ubica y los dibuja, y solo
 // cambia su dibujo (geo). Sin sesión o sin señal responde { ok: false } y el mapa deja el dibujo pendiente en el equipo
 window.TramosRevisar = {
+    enCola: function (id) { return enSN(localStorage, 'tramo', id); },
     cruces: crucesDelTexto, lugar: lugarDelTexto, lejanos: quitarLejanos, ordenar: ordenarEsquinas, limpia: geoLimpia, vacia: geoVacia, centro: centroGeo, tipo: nombreTipo, zona: textoZona,
     filtro: filtroTramos,   // 🚶 filtro por zona y tramo por tramo (src/mapa/tramos_filtro.js)
     // → { ok, tramos: [tramo] } los pendientes (y el pedido por id aunque ya esté revisado)
@@ -156,7 +159,8 @@ window.TramosRevisar = {
         var cols = 'id, fecha, zona, tramo, tipo, estado, hallazgos, companero, menciones, admin, nota, mensaje, geo, quitado, actualizado';
         var r = await supabase.from('tramos_revisar').select(cols).eq('quitado', false).eq('estado', 'pendiente').limit(500);
         if (r.error) return { ok: false, error: r.error.message };
-        var tramos = r.data.map(deFilaTramo);
+        // Los marcados «Sin novedad» sin señal ya no salen como pendientes, aunque la base todavía no lo sepa
+        var tramos = r.data.map(deFilaTramo).filter(function (t) { return !enSN(localStorage, 'tramo', t.id); });
         if (id && !tramos.some(function (t) { return t.id === id; })) {
             var u = await supabase.from('tramos_revisar').select(cols).eq('id', id).maybeSingle();
             if (!u.error && u.data && !u.data.quitado) tramos.push(deFilaTramo(u.data));

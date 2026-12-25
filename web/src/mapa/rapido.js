@@ -2,16 +2,20 @@
 // ➕ pre-ruta, ✓ subsanar con evidencia y ✅ sin novedad en rutas LV/RyT y tramos. Una sola ventana (<dialog class="mr-dlg">)
 // que se arma en cada acción y se vacía al cerrarse. La página pone window.mapaToast(texto, { texto, fn }) para los avisos
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
+import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
 import { resumenSubida } from './aviso_mapa.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
 import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
 import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSinNovedad } from './revisar.js';
 import { aFilaTramo } from '../tramos/tramos.js';
+import { ponerSN, quitarSN, filasSN, enSN, subirSN } from './cola_sn.js';
 import { nombreRevision } from '../revision/comun.js';
+import { dejarEvidencia, pasarEvidencias } from '../evidencia_cola.js';
+import { respaldoGuardar, respaldoBorrar } from '../almacen.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
 import { filaNueva, cambioHecho, REABRIR, ordenar, cuentas, pendientesDe, textoMotivo, resumen, plazo } from './recordatorios.js';
 import * as H from './rapido_html.js';
@@ -33,17 +37,17 @@ export function crearRapido(supabase, configurado) {
         if (!api) return null;
         try { var s = await supabase.auth.getSession(); return s.data && s.data.session ? s.data.session.user : null; } catch (e) { return null; }
     }
-    function copia() { return leer('subsanaciones_cache', null) || {}; }
+    function copia() { return leerCopia() || {}; }
     function ponerEnCopia(nuevos, quitar) {
         var c = copia(), ids = (nuevos || []).map(function (r) { return r.ID; }).concat(quitar || []);
         c.registros = (nuevos || []).concat((c.registros || []).filter(function (r) { return ids.indexOf(r.ID) === -1; }));
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
         cambio('subs-cambio');
     }
     function reemplazarEnCopia(r) {
         var c = copia();
         c.registros = (c.registros || []).map(function (x) { return x.ID === r.ID ? r : x; });
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
         cambio('subs-cambio');
     }
     function interventor() {
@@ -323,7 +327,7 @@ export function crearRapido(supabase, configurado) {
                     if (res.error) throw res.error;
                     var c = copia();
                     c.rutas = (c.rutas || []).filter(function (x) { return String(x.cuadrilla) !== g.cuad; }).concat(aCopia(res.data || []));
-                    guardarLS('subsanaciones_cache', c);
+                    guardarCopia(c);
                     hechos.push('C' + g.cuad + ': ' + [m.agregados.length && m.agregados.length + ' agregado' + (m.agregados.length === 1 ? '' : 's'),
                         m.actualizados.length && m.actualizados.length + ' con fecha nueva', m.iguales.length && m.iguales.length + ' ya estaba' + (m.iguales.length === 1 ? '' : 'n')].filter(Boolean).join(', ') +
                         ' (' + m.paradas.length + ' en total)');
@@ -347,7 +351,7 @@ export function crearRapido(supabase, configurado) {
         if (res.error) throw res.error;
         var c = copia();
         c.rutas = (c.rutas || []).filter(function (x) { return cuadDe(x.cuadrilla) !== cuad; }).concat(aCopia(res.data || []));
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
     }
     async function quitarPreruta(d) {
         var u = await usuario();
@@ -369,7 +373,7 @@ export function crearRapido(supabase, configurado) {
                     var r = await supabase.from('rutas').select('*').eq('cuadrilla', cuad).eq('usuario', u.id);
                     if (r.error) throw r.error;
                     var q = quitarParadas(r.data, d.id);
-                    if (!q.quitado) { var c = copia(); c.rutas = (c.rutas || []).filter(function (x) { return !(cuadDe(x.cuadrilla) === cuad && cuadrillasConLote([x], d.id).length); }); guardarLS('subsanaciones_cache', c); continue; }
+                    if (!q.quitado) { var c = copia(); c.rutas = (c.rutas || []).filter(function (x) { return !(cuadDe(x.cuadrilla) === cuad && cuadrillasConLote([x], d.id).length); }); guardarCopia(c); continue; }
                     await guardarParadas(cuad, q.paradas);
                     antes[cuad] = q.antes;
                     hechos.push('C' + cuad + (q.paradas.length ? ' (quedan ' + q.paradas.length + ')' : ' (quedó vacía)'));
@@ -398,7 +402,7 @@ export function crearRapido(supabase, configurado) {
         if (!(await usuario())) return { abrir: true };
         var c = copia(), r = (c.registros || []).filter(function (x) { return x.ID === d.id; })[0];
         if (!r || r.ESTADO !== 'PENDIENTE') return { abrir: true };
-        var plan = planSubsanar(r, c.items, c.itemsOperacion), h = hoy(), subiendo = false, avisadoSin = false;
+        var plan = planSubsanar(r, c.items, c.itemsOperacion), h = hoy(), subiendo = false, avisadoSin = false, fotos = null;   // fotos: el PDF que no se pudo subir por falta de señal
         var carpeta = (function () { var x = leer('subs_drive_carpeta', null); return x && x.id ? x : null; })();
         function textoBoton() { return driveConectado() ? '📷 Fotos → PDF → Drive' : '☁️ Conectar Drive para subir fotos'; }
         abrir({
@@ -409,10 +413,17 @@ export function crearRapido(supabase, configurado) {
             acciones: [{ texto: 'Subsanar sin evidencia', clase: 'primario', id: 'ok', fn: guardar }]
         });
         var ev = el('evidencia');
-        function pintarOk() { boton('ok').textContent = ev.value.trim() ? '✓ Subsanar' : 'Subsanar sin evidencia'; }
+        function pintarOk() { boton('ok').textContent = ev.value.trim() ? '✓ Subsanar' : fotos ? '✓ Subsanar (fotos después)' : 'Subsanar sin evidencia'; }
+        // Las fotos quedan con la visita en este equipo; se suben a Drive desde Subsanaciones
+        async function dejarFotos(id) {
+            if (!fotos || ev.value.trim()) return '';
+            var f = fotos; fotos = null;
+            try { await dejarEvidencia({ almacen: localStorage, guardarPdf: respaldoGuardar, borrarPdf: respaldoBorrar }, Object.assign({ visita: id, antes: r.EVIDENCIA }, f), Date.now()); return ' 📷 Las fotos quedaron en este equipo: con señal, súbalas en Subsanaciones.'; }
+            catch (e) { (await import('../subsanaciones/zippdf.js')).descargar(f.bytes, f.nombre, 'application/pdf'); return ' ⚠ No hubo espacio para las fotos: se descargó el PDF.'; }
+        }
         ev.addEventListener('input', function () { avisadoSin = false; pintarOk(); });
         el('fotos').addEventListener('click', function () {
-            if (driveConectado()) { el('archivos').value = ''; return el('archivos').click(); }
+            if (driveConectado() || !navigator.onLine) { el('archivos').value = ''; return el('archivos').click(); }   // sin señal: quedan en el equipo
             // El permiso de Google se pide en este mismo toque (si no, el navegador bloquea la ventana)
             el('drive-txt').textContent = 'Abriendo la ventana de Google…';
             driveConectar(false).then(function () { el('fotos').textContent = textoBoton(); el('drive-txt').textContent = '✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'; },
@@ -431,10 +442,13 @@ export function crearRapido(supabase, configurado) {
                 if (!pdf.bytes) throw new Error('ninguna foto se pudo poner en el PDF');
                 txt.textContent = 'Subiendo a Drive…';
                 var destino = carpeta || 'Subsanaciones', sub = await subirPdf(pdf.bytes, pdf.nombre, f, destino);
-                ev.value = sub.enlace;
+                ev.value = sub.enlace; fotos = null;
                 txt.textContent = '✓ Subido a ' + (carpeta ? '📁 ' : 'Mi unidad › ') + nombreCarpeta(f, destino) + ' (' + sub.compartido + '). Falta tocar «✓ Subsanar».';
             } catch (e) {
-                if (pdf && pdf.bytes) {
+                if (pdf && pdf.bytes && (!navigator.onLine || esErrorDeRed(e))) {
+                    fotos = { bytes: pdf.bytes, nombre: pdf.nombre, fecha: f, destino: carpeta || 'Subsanaciones' };
+                    txt.textContent = '📴 Sin señal: las fotos quedan en este equipo al tocar «✓ Subsanar», y se suben a Drive después.';
+                } else if (pdf && pdf.bytes) {
                     var zp = await import('../subsanaciones/zippdf.js');
                     zp.descargar(pdf.bytes, pdf.nombre, 'application/pdf');
                     txt.textContent = '⚠ No se pudo subir (' + mensajeError(e) + '). Se descargó el PDF: súbalo y pegue el enlace.';
@@ -446,7 +460,7 @@ export function crearRapido(supabase, configurado) {
             if (subiendo) return;
             var f = fechaEscrita(el('fecha').value, h);
             if (!f) { estado('Elija la fecha de subsanación (no puede ser futura).', 'error'); return el('fecha').focus(); }
-            if (!ev.value.trim() && !avisadoSin) {
+            if (!ev.value.trim() && !fotos && !avisadoSin) {
                 avisadoSin = true;
                 return estado('No hay evidencia: la interventoría la pide al momento de subsanar. Toque otra vez «Subsanar sin evidencia» para seguir igual.', 'aviso');
             }
@@ -457,8 +471,9 @@ export function crearRapido(supabase, configurado) {
                 if (esLocal(r.ID)) { await dejarSubsanacionEnEquipo(cambio); return; }
                 var res = await api.enviar('actualizar', { id: r.ID, registro: cambio });
                 reemplazarEnCopia(res.registro);
+                var nota = await dejarFotos(res.registro.ID);
                 trabajando(false); dlg.close();
-                avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
+                avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() || nota ? '' : ' (sin evidencia)') + '.' + nota);
             } catch (e) {
                 if (!esErrorDeRed(e)) { trabajando(false); estado('No se subsanó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); return; }
                 try { await dejarSubsanacionEnEquipo(cambio); }
@@ -469,11 +484,12 @@ export function crearRapido(supabase, configurado) {
                 var op = { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO || 'EJECUCIÓN', t: Date.now() };
                 dejarEnCola(op);
                 reemplazarEnCopia(filaPendiente(op, r.ESTADO));
+                var nota = await dejarFotos(r.ID);
                 var sub = await subirColaMapa();
                 var hecha = sub && (sub.subidas || []).filter(function (s) { return s.ok && s.id === r.ID && s.registro; })[0];
                 trabajando(false); dlg.close();
-                if (hecha) avisar('✓ ' + d.nombre + ' · ' + hecha.registro.ID + ' · ' + hecha.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
-                else avisar(MARCA + ' ' + d.nombre + '.');
+                if (hecha) avisar('✓ ' + d.nombre + ' · ' + hecha.registro.ID + ' · ' + hecha.registro.ESTADO + (ev.value.trim() || nota ? '' : ' (sin evidencia)') + '.' + nota);
+                else avisar(MARCA + ' ' + d.nombre + '.' + nota);
             }
         }
         return { abierta: true };
@@ -485,7 +501,7 @@ export function crearRapido(supabase, configurado) {
         if (!(await usuario())) return { abrir: true };
         var h = hoy(), hora = new Date().getHours();
         var r = revisionSinNovedad({ id: crypto.randomUUID(), tipo: d.tipo, ruta: d.ruta, hoy: h, hora: hora, turno: leer('revision_turno_' + h, '') });
-        var cola = leer('revisiones_cola', {}), lista = leer('revisiones_cache', []).concat(Object.keys(cola).map(function (k) { return cola[k]; }));
+        var cola = leer('revisiones_cola', {}), lista = leer('revisiones_cache', []).concat(Object.keys(cola).map(function (k) { return cola[k]; }), filasSN(localStorage, 'rev'));
         var rep = repetidaDe(lista, r), titulo = '✅ ' + (r.tipo === 'ryt' ? 'RyT' : 'LV') + ' sin novedad · ' + nombreRevision(r);
         if (!rep) return guardarRevision(r, titulo);
         abrir({
@@ -497,19 +513,24 @@ export function crearRapido(supabase, configurado) {
         return { abierta: true };
     }
     async function guardarRevision(r, titulo) {
-        var res;
+        var res, enCola = false;
         try {
             res = await supabase.from('revisiones').upsert(filaRevision(r)).select().single();
             if (res.error) throw res.error;
-        } catch (e) { avisar('No se guardó la revisión: ' + mensajeError(e) + '. Intente de nuevo o regístrela en ✅ Revisión.'); if (dlg && dlg.open) dlg.close(); return { error: true }; }
+        } catch (e) {
+            enCola = esErrorDeRed(e) && ponerSN(localStorage, 'rev', filaRevision(r));
+            if (enCola) res = { data: r };
+            else { avisar('No se guardó la revisión: ' + mensajeError(e) + '. Intente de nuevo o regístrela en ✅ Revisión.'); if (dlg && dlg.open) dlg.close(); return { error: true }; }
+        }
         var hecha = res.data;
-        guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }).concat(hecha));
+        if (!enCola) guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== hecha.id; }).concat(hecha));
         var hora = new Date().getHours();
         abrir({
             titulo: titulo,
-            html: H.htmlMensaje({ aviso: '✓ Revisión guardada con todo en OK (verificación en operación, turno ' + H.esc(hecha.turno || r.turno) + ').', texto: mensajeRevision(hecha, leer('revision_msg_formato_' + r.tipo, ''), hora) }),
+            html: H.htmlMensaje({ aviso: (enCola ? '📴 Sin señal: quedó en este equipo y se sube sola al volver. ' : '✓ Revisión guardada con todo en OK ') + '(verificación en operación, turno ' + H.esc(hecha.turno || r.turno) + ').', texto: mensajeRevision(hecha, leer('revision_msg_formato_' + r.tipo, ''), hora) }),
             foco: false,
             acciones: accionesMensaje(async function () {
+                if (enSN(localStorage, 'rev', hecha.id)) { quitarSN(localStorage, 'rev', hecha.id); dlg.close(); return avisar('↶ Deshecho: esa revisión no se sube.'); }
                 trabajando(true);
                 var b = await supabase.from('revisiones').delete().eq('id', hecha.id);
                 trabajando(false);
@@ -528,14 +549,17 @@ export function crearRapido(supabase, configurado) {
         var u = await usuario();
         if (!u) return { abrir: true };
         var antes = Object.assign({}, t), n = tramoSinNovedad(t, leer('tramos_pref', {}), hoy(), new Date().getHours());
-        var r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(n), { usuario: u.id }), { onConflict: 'id' });
-        if (r.error) { avisar('No se guardó el tramo: ' + mensajeError(r.error) + '. Intente de nuevo o regístrelo en 🚶 Tramos.'); return { error: true }; }
+        var r, enCola = false;
+        try { r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(n), { usuario: u.id }), { onConflict: 'id' }); } catch (e) { r = { error: e }; }
+        if (r.error) enCola = esErrorDeRed(r.error) && ponerSN(localStorage, 'tramo', aFilaTramo(n));
+        if (r.error && !enCola) { avisar('No se guardó el tramo: ' + mensajeError(r.error) + '. Intente de nuevo o regístrelo en 🚶 Tramos.'); return { error: true }; }
         cambio('tramos-cambio', n.id);
         abrir({
             titulo: '✅ Tramo revisado sin novedades',
-            html: H.htmlMensaje({ aviso: '✓ ' + H.esc(n.tramo || 'Tramo') + ' quedó revisado, sin novedades.', texto: n.mensaje }),
+            html: H.htmlMensaje({ aviso: (enCola ? '📴 Sin señal: ' : '✓ ') + H.esc(n.tramo || 'Tramo') + ' quedó revisado, sin novedades' + (enCola ? ', en este equipo. Se sube solo al volver la señal.' : '.'), texto: n.mensaje }),
             foco: false,
             acciones: accionesMensaje(async function () {
+                if (enSN(localStorage, 'tramo', n.id)) { quitarSN(localStorage, 'tramo', n.id); cambio('tramo-devuelto', antes); dlg.close(); return avisar('↶ Deshecho: el tramo vuelve a estar pendiente.'); }
                 trabajando(true);
                 var b = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(Object.assign({}, antes, { hora: Date.now() })), { usuario: u.id }), { onConflict: 'id' });
                 trabajando(false);
@@ -737,7 +761,7 @@ export function crearRapido(supabase, configurado) {
     function enviarOp(op) {
         if (op.accion === 'eliminar') return api.enviar('eliminar', { id: op.id }).then(function () { return {}; });
         if (op.accion === 'actualizar') return api.enviar('actualizar', { id: op.id, registro: op.registro });
-        return api.enviar('crear', { registro: op.registro, tipo: op.tipo || 'EJECUCIÓN' });
+        return api.enviar('crear', { registro: op.registro, tipo: op.tipo || 'EJECUCIÓN', unaVez: true });
     }
     async function subirColaMapa() {
         if (!api || subiendoCola) return;
@@ -748,7 +772,9 @@ export function crearRapido(supabase, configurado) {
         if (!guardarLS(CLAVE_COLA, tomada)) { subiendoCola = false; return; }
         try {
             var res = await subirCola(tomada, marca, enviarOp);
-            guardarLS(CLAVE_COLA, res.cola);
+            var queda = fusionar(leer(CLAVE_COLA, []), tomada, res.subidas);
+            guardarLS(CLAVE_COLA, queda);
+            pasarEvidencias(localStorage, res.subidas);
             var nuevos = [], quitar = [];
             res.subidas.forEach(function (s) {
                 if (!s.ok) return;
@@ -756,7 +782,7 @@ export function crearRapido(supabase, configurado) {
                 if (s.registro) nuevos.push(s.registro);
             });
             if (nuevos.length || quitar.length) ponerEnCopia(nuevos, quitar);
-            publicarCola(resumenSubida(res.subidas, res.cola));
+            publicarCola(resumenSubida(res.subidas, queda));
             subiendoCola = false;
             return res;
         } catch (e) {
@@ -766,6 +792,19 @@ export function crearRapido(supabase, configurado) {
     }
     window.addEventListener('online', subirColaMapa);
     subirColaMapa();
+    // ✅ Sin novedad de LV/RyT y tramos guardados sin señal (cola_sn.js)
+    async function subirSinNovedad() {
+        var u = await usuario();
+        if (!u) return;
+        var r = await subirSN(localStorage, supabase, u.id);
+        r.subidas.forEach(function (s) {
+            if (s.que === 'rev') guardarLS('revisiones_cache', leer('revisiones_cache', []).filter(function (x) { return x.id !== s.fila.id; }).concat(s.fila));
+        });
+        if (r.subidas.length) avisar('✓ Se ' + (r.subidas.length === 1 ? 'subió 1 «Sin novedad»' : 'subieron ' + r.subidas.length + ' «Sin novedad»') + ' que estaba' + (r.subidas.length === 1 ? '' : 'n') + ' en este equipo.');
+        if (r.error) avisar('⚠ Un «Sin novedad» guardado en este equipo no se pudo subir: ' + r.error);
+    }
+    window.addEventListener('online', subirSinNovedad);
+    subirSinNovedad();
 
     return { sinNovedad: sinNovedad, varios: varios, preruta: preruta, quitarPreruta: quitarPreruta, cuadrillasDe: cuadrillasDe, subsanar: subsanar, revisionSN: revisionSN, tramoSN: tramoSN,
         recordatorios: recordatorios, revdesc: revdesc, reintentarCola: subirColaMapa,

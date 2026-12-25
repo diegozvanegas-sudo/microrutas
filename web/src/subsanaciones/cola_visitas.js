@@ -48,8 +48,9 @@ export function encolar(cola, op) {
         return cola;
     }
     if (i !== -1 && cola[i].accion === 'crear') {
+        var clave = (cola[i].registro || {}).CLAVE;   // el identificador de la visita no cambia al corregirla (0047)
         cola[i] = Object.assign({}, cola[i], {
-            registro: op.registro, tipo: op.tipo || cola[i].tipo, t: op.t, pendiente: true, subiendo: 0
+            registro: clave ? Object.assign({}, op.registro, { CLAVE: clave }) : op.registro, tipo: op.tipo || cola[i].tipo, t: op.t, pendiente: true, subiendo: 0
         });
         return cola;
     }
@@ -110,6 +111,24 @@ export function tomar(cola, ahora, espera) {
         if (op.subiendo && ahora - op.subiendo < espera) return op;
         return Object.assign({}, op, { subiendo: ahora });
     });
+}
+
+// Junta el resultado de una subida con la cola guardada, que pudo cambiar mientras subía (otra pestaña, el mapa u otra edición).
+// Lo que no se envió queda igual; lo que se corrigió mientras subía sigue pendiente, ya con el id de la base.
+export function fusionar(actual, enviadas, subidas) {
+    var cola = (actual || []).slice();
+    (subidas || []).forEach(function (s) {
+        var op = (enviadas || []).find(function (x) { return x.id === s.id; });
+        var i = cola.findIndex(function (x) { return x.id === s.id || x.idLocal === s.id; });
+        if (!op || i === -1) return;
+        var igual = cola[i].t === op.t;
+        if (!s.ok) { if (igual) cola[i] = Object.assign({}, cola[i], { subiendo: 0 }); return; }
+        if (igual || !cola[i].pendiente) { cola = confirmar(cola, s.id, s.registro); return; }
+        var nid = (s.registro && s.registro.ID) || s.id, sigue = cola[i];
+        cola[i] = sigue.accion === 'eliminar' ? Object.assign({}, sigue, { id: nid, subiendo: 0 })
+            : { accion: 'actualizar', id: nid, idLocal: s.id !== nid ? s.id : undefined, registro: sigue.registro, tipo: sigue.tipo, t: sigue.t, pendiente: true, subiendo: 0 };
+    });
+    return cola;
 }
 
 export async function subirPendientes(cola, marca, enviar) {

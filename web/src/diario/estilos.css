@@ -1,5 +1,6 @@
+@import '../ventanas.css';
 /* Informe diario (informe.html) y Pendientes (pendientes.html): misma base que pqr.html */
-:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
+:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --ok: #15803d; --ok-bg: #dcfce7; --aviso: #92400e; --aviso-bg: #fef3c7; --pend: #b91c1c; --pend-bg: #fee2e2; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -27,7 +28,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .chip { background: #fff; border: 1px solid var(--line); color: var(--muted); padding: 5px 12px; border-radius: 999px; font-size: 13px; }
 .chip:hover { border-color: var(--brand); color: var(--brand); }
 .chip[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); background: #edf8f3; }
-.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
          font-size: 14px; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; }
 #toast.ver { opacity: 1; }
@@ -119,9 +119,6 @@ details.hechos > summary { cursor: pointer; color: var(--muted); font-weight: 60
     main.pendientes .nota-privada { grid-column: 1 / -1; }
 }
 
-/* Margen interno de todas las ventanas: nada pegado al borde (cada ventana puede cambiarlo con su id) */
-dialog > .cuerpo { padding: 18px; }
-@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
 
 /* «Lo de siempre» del informe: botones bajo el título y su ventana */
 .base-barra { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
@@ -135,3 +132,16 @@ dialog > .cuerpo { padding: 18px; }
 #dlg-base .pie button { min-height: 42px; padding: 10px 16px; }
 #dlg-base .pie #base-cerrar { margin-right: auto; }
 @media (max-width: 560px) { #dlg-base .pie button { flex: 1 1 auto; } }
+
+
+/* Celular y tableta: botones de al menos 38 px y «eliminar» separado del de al lado */
+@media (max-width: 760px), (pointer: coarse) {
+    .icono { min-width: 38px; min-height: 38px; font-size: 16px; }
+    .icono + .icono.quitar { margin-left: 8px; }
+    .actividad .mover { gap: 6px; }
+    .actividad .mover .icono + .icono.quitar { margin-left: 0; }
+    .chip, .pequeno, .historial button { min-height: 36px; }
+    a.boton.pequeno { display: inline-flex; align-items: center; }
+    details.hechos > summary { padding: 8px 0; }
+    .por-pagina select { min-height: 36px; }
+}

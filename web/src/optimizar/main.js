@@ -14,6 +14,7 @@ import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
 import { analizar, centrosDeLotes, textoResumen, kmTexto, pct, nombreDia, rotuloLote, paradas, fechasDe, metros, LARGO, resumenPropuesta } from './optimizar.js';
 import { crearMapas, hayLeaflet, COLORES } from './mapa.js';
+import { textoError } from '../errores.js';
 
 var PROG_CACHE = 'programacion_cache', PREF = 'oz_pref';
 var progBase = null, progDatos = null, centros = null, geometrias = {}, anillos = {}, res = null, mapas = null, selFecha = '';
@@ -111,7 +112,7 @@ async function cargarProg(file) {
         await calcular();
     } catch (e) {
         pintarProg();
-        $('oz-prog-estado').innerHTML = '<span class="oz-falta">No se pudo leer el Excel: ' + esc(e.message) + '. Revise que sea el de programación del mes.</span>';
+        $('oz-prog-estado').innerHTML = '<span class="oz-falta">No se pudo leer el Excel: ' + esc(textoError(e)) + '. Revise que sea el de programación del mes.</span>';
     } finally { $('oz-elegir').disabled = false; $('oz-archivo').value = ''; }
 }
 

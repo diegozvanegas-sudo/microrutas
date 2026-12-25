@@ -6,7 +6,10 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
+import { borrarFila, reponerFila } from '../borrar.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { esc, hoy, nombreDia } from '../diario/comun.js';
+import { subirSN } from '../mapa/cola_sn.js';
 import { esFestivo } from '../horas/distribucion.js';
 import { respaldoGuardar, respaldoBorrar, respaldoTodo, fallaLocalStorage } from '../almacen.js';
 import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
@@ -17,6 +20,8 @@ import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarca
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
+import { textoError } from '../errores.js';
+import { ponerDictado } from '../dictado.js';
 
 var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', MARCA_REV = 'revisiones_marca', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
@@ -269,7 +274,16 @@ function verMensaje(r) {
     pintarMensaje();
     $('dlg-msg').showModal();
 }
+// ✅ Sin novedad de LV/RyT tocado en el mapa sin señal (mapa/cola_sn.js)
+async function subirDelMapa() {
+    var r = await subirSN(localStorage, supabase, usuarioId), n = r.subidas.filter(function (s) { return s.que === 'rev'; }).map(function (s) { return s.fila; });
+    if (!n.length) return;
+    revisiones = revisiones.filter(function (x) { return !n.some(function (y) { return y.id === x.id; }); }).concat(n);
+    escribir(CACHE, revisiones); pintarLista();
+    toast('Se ' + (n.length === 1 ? 'envió 1 revisión marcada' : 'enviaron ' + n.length + ' revisiones marcadas') + ' en el mapa sin señal.');
+}
 async function sincronizar() {
+    subirDelMapa();
     var pendientes = valoresCola();
     if (!pendientes.length) return;
     var enviadas = 0;
@@ -318,15 +332,23 @@ async function cargar() {
     leerBase(supabase).then(function (b) { baseInfo = b; pintarReporte(); });
     sincronizar();
 }
+// El administrador ve las de todos, pero la base solo deja cambiar o borrar a quien la registró
+function esAjena(r) { return !!(r.usuario && usuarioId && r.usuario !== usuarioId); }
 async function eliminar(id) {
-    if (!window.confirm('¿Eliminar esta revisión? No se puede deshacer.')) return;
+    if (!window.confirm('¿Eliminar esta revisión?')) return;
+    var sinSubir = cola[id], fila = null;
     if (cola[id]) { delete cola[id]; escribir(COLA, cola); }
     if (revisiones.some(function (r) { return r.id === id; })) {
-        var res = await supabase.from('revisiones').delete().eq('id', id);
-        if (res.error) return toast('No se eliminó: ' + res.error.message);
+        try { if (await borrarFila(supabase, 'revisiones', id, function (f) { fila = f; }) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
+        catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
         revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones);
     }
     pintarLista();
+    if (fila || sinSubir) ofrecerDeshacer('Revisión eliminada.', async function () {
+        if (fila) { fila = await reponerFila(supabase, 'revisiones', fila); revisiones = revisiones.filter(function (r) { return r.id !== id; }).concat([fila]); escribir(CACHE, revisiones); }
+        if (sinSubir) { cola[id] = sinSubir; escribir(COLA, cola); sincronizar(); }
+        pintarLista();
+    });
 }
 
 // ---------- Lo revisado en el día y el reporte ----------
@@ -468,8 +490,8 @@ function pintarLista() {
                 '<td class="c-extra">' + (nov.length ? nov.map(function (x) { return '<span class="chip-no">' + esc(x) + '</span>'; }).join('') : '<span class="sub">Ninguna</span>') + '</td>' +
                 '<td class="acciones"><button type="button" class="secundario pequeno" data-ver="' + esc(r.id) + '" aria-expanded="' + !!abiertos[r.id] + '">' + (abiertos[r.id] ? 'Ocultar ▴' : 'Ver detalles ▾') + '</button>' +
                     '<button type="button" class="secundario pequeno" data-mensaje="' + esc(r.id) + '">📋 Mensaje</button>' +
-                    '<button type="button" class="secundario pequeno" data-editar="' + esc(r.id) + '">Editar</button>' +
-                    '<button type="button" class="peligro pequeno" data-eliminar="' + esc(r.id) + '">Eliminar</button></td></tr>' +
+                    (esAjena(r) ? '' : '<button type="button" class="secundario pequeno" data-editar="' + esc(r.id) + '">Editar</button>' +
+                    '<button type="button" class="peligro pequeno" data-eliminar="' + esc(r.id) + '">Eliminar</button>') + '</td></tr>' +
                 '<tr class="fila-detalle"' + (abiertos[r.id] ? '' : ' hidden') + '><td colspan="7">' + detalle(r) + '</td></tr>';
         }).join('') + '</tbody></table>' + paginador(lista.length);
 }
@@ -560,6 +582,7 @@ function copiar() {
 }
 
 function arrancarEventos() {
+    ['r-despacho', 'r-vias', 'r-rcd', 'r-otras'].forEach(function (id) { ponerDictado($(id), toast); });
     $('tipos').onclick = function (ev) {
         var b = ev.target.closest('[data-tipo]');
         if (!b || b.dataset.tipo === form.tipo) return;

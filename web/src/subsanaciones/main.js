@@ -1,4 +1,5 @@
 // Entrada de subsanaciones.html: estilos, sesión y arranque de la página.
+import { activarHistorial } from '../cambios_ui.js';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
@@ -35,6 +36,7 @@ async function arrancar() {
     // Antes de arrancar la página, para que con los permisos guardados en el equipo un enlace directo
     // (?herramienta=…, #auditar) no abra lo que el administrador le apagó a este usuario
     var permisos = aplicarPermisos(supabase, usuario);
+    activarHistorial(supabase);
     cfg.permisos = permisos;
     var pagina = iniciar(crearApi(supabase), cfg);
     // 🔍 Auditar ZIP: el motor del PC hace la auditoría; los resultados quedan en Supabase para el celular

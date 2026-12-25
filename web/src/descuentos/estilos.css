@@ -80,6 +80,7 @@
 .dz-pie .dz-fila { justify-content: flex-end; }
 .dz-faltan { font-size: 13px; color: #9a3412; font-weight: 600; overflow-wrap: anywhere; }
 .dz-faltan.ok { color: #166534; }
+input.dz-vacio, textarea.dz-vacio { border-color: #dc2626 !important; box-shadow: 0 0 0 2px #fecaca; }
 .dz-plegable { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; display: grid; gap: 8px; }
 .dz-plegable summary { cursor: pointer; font-weight: 650; min-height: 32px; display: flex; align-items: center; }
 .dz-plegable .sub { margin: 0; }
