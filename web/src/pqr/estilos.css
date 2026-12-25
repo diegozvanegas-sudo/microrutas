@@ -116,10 +116,12 @@ html:has(dialog[open]) { overflow: hidden; }
 .clausula .ref { display: block; color: var(--muted); font-size: 12px; }
 .clausula:has(input:checked) { border-color: var(--brand); background: #edf8f3; }
 .buscar-contrato { margin-top: 12px; }
-/* Celular: el buscador a todo lo ancho y los botones debajo (antes quedaba un cuadro blanco aplastado) */
-@media (max-width: 640px) {
+/* Celular, celular acostado y tableta: el buscador a todo lo ancho y los botones debajo (al lado de cinco botones quedaba de 30 px) */
+@media (max-width: 1000px) {
     .barra-lista { flex-wrap: wrap; }
     .barra-lista input { flex: 1 1 100%; }
+}
+@media (max-width: 640px) {
     .barra-lista button { flex: 1 1 0; padding: 9px 8px; font-size: 14px; }
 }
 /* PQR de hoy: marca naranja y borde a la izquierda */
