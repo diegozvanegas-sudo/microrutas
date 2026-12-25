@@ -121,6 +121,7 @@ details.hechos > summary { cursor: pointer; color: var(--muted); font-weight: 60
 
 /* Margen interno de todas las ventanas: nada pegado al borde (cada ventana puede cambiarlo con su id) */
 dialog > .cuerpo { padding: 18px; }
+dialog h2 { font-size: 18px; }
 @media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
 
 /* «Lo de siempre» del informe: botones bajo el título y su ventana */
