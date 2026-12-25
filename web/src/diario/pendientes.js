@@ -10,6 +10,7 @@ import { textoError } from '../errores.js';
 
 var CACHE = 'pendientes_cache';
 var $ = function (id) { return document.getElementById(id); };
+var falloLectura = '';   // por qué no se pudo leer la base la última vez
 var pendientes = [], usuario = null, dia = 'hoy', momento = '', editando = null;
 var ORDEN_MOMENTO = { manana: 0, tarde: 1, '': 2 };
 
@@ -90,7 +91,8 @@ function pintar() {
             hechos.map(function (p) { return item(p, true); }).join('') + '</details>';
     }
     $('estado').hidden = !!abiertos.length;
-    if (!abiertos.length) $('estado').textContent = pendientes.length ? '🎉 Nada pendiente.' : 'Aún no hay pendientes. Anote lo que queda por hacer.';
+    if (!pendientes.length && falloLectura) $('estado').innerHTML = '⚠ No se pudieron leer los pendientes: ' + esc(falloLectura) + '.<br><button type="button" class="secundario" data-reintentar>↻ Reintentar</button>';
+    else if (!abiertos.length) $('estado').textContent = pendientes.length ? '🎉 Nada pendiente.' : 'Aún no hay pendientes. Anote lo que queda por hacer.';
     var abierto = document.querySelector('details.hechos');
     $('lista').innerHTML = html;
     if (abierto && abierto.open && document.querySelector('details.hechos')) document.querySelector('details.hechos').open = true;
@@ -128,11 +130,13 @@ async function cargar() {
     var res = await supabase.from('pendientes').select('*').eq('usuario', usuario.id);
     if (res.error) {
         try { pendientes = JSON.parse(localStorage.getItem(CACHE)) || []; } catch (e) { pendientes = []; }
+        falloLectura = textoError(res.error);
         pintar();
         if (/pendientes/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla de pendientes en Supabase (migración 0010_informe_pendientes.sql).');
         else toast('Se muestra la última copia: ' + textoError(res.error) + '.');
         return;
     }
+    falloLectura = '';
     pendientes = res.data;
     guardarCopia();
     pintar();
@@ -150,6 +154,7 @@ async function arrancar() {
     // Ctrl+Enter agrega; Enter solo hace otro renglón (otro pendiente)
     $('nuevo').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) agregar(); });
     $('btn-agregar').onclick = agregar;
+    $('estado').addEventListener('click', function (ev) { if (ev.target.closest('[data-reintentar]')) cargar(); });
 
     var de = function (ev) { var f = ev.target.closest('[data-id]'); return f && pendientes.find(function (p) { return p.id === f.dataset.id; }); };
     $('lista').addEventListener('change', function (ev) {

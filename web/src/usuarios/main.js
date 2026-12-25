@@ -4,7 +4,7 @@ import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast, aviso, confirmar } from '../subsanaciones/ui.js';
 import { SECCIONES, GRUPOS, seccion, puede, enInstalacion } from '../secciones.js';
 
@@ -419,6 +419,7 @@ async function arrancar() {
     usuarioSesion = usuario;
     var permisos = await aplicarPermisos(supabase, usuario);
     instApagadas = (permisos.instalacion || []).filter(seccion);
+    if (permisos.sinRespuesta) { $('lista').innerHTML = ''; aviso(SIN_COMPROBAR, true); return; }
     if (!permisos.admin) {
         $('lista').innerHTML = '';
         aviso('🔒 Esta página es solo para administradores. Pídale al administrador que le cambie el rol si necesita manejar usuarios.', true);

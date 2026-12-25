@@ -5,7 +5,7 @@ import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast } from '../subsanaciones/ui.js';
 import { DIAS, COLORES_ZONA, leerCronogramas, delDia, cuentas, guiaParaMapa, textoDia } from './datos.js';
 
@@ -103,6 +103,7 @@ async function arrancar() {
     // Al salir se borran la copia y la guía del mapa (son datos del contrato)
     $('btn-salir').onclick = function () { quitar(CACHE); quitar(GUIA); cerrarSesion(supabase); };
     var permisos = await aplicarPermisos(supabase, usuario);
+    if (permisos.sinRespuesta) { $('estado').textContent = SIN_COMPROBAR; return; }
     if (!permisos.contrato) {
         quitar(CACHE); quitar(GUIA);
         $('estado').textContent = '🔒 Su usuario no tiene permiso para ver el contrato (los cronogramas salen de él). Pídaselo al administrador.';
