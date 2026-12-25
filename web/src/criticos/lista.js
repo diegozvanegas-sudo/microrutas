@@ -44,6 +44,16 @@ export function listaCompleta(fijos, base) {
     });
 }
 
+// Lo que este equipo no ha subido manda si es más nuevo que lo de la base (misma regla de mezclarCriticos en el mapa)
+export function conLocales(base, locales) {
+    var r = Object.assign({}, base);
+    Object.keys(locales || {}).forEach(function (k) {
+        var l = locales[k];
+        if (l && l.id && (!r[k] || (l.hora || 0) > (r[k].hora || 0))) r[k] = Object.assign({}, r[k], l, { pendiente: true });
+    });
+    return r;
+}
+
 export function contar(lista) {
     var c = { activos: 0, campo: 0, sinDesc: 0, quitados: 0, total: (lista || []).length, porZona: {} };
     (lista || []).forEach(function (p) {

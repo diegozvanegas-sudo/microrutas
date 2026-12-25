@@ -5,16 +5,17 @@
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
+import { esErrorDeRed } from '../subsanaciones/cola_visitas.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc } from '../subsanaciones/util.js';
 import { nuevoIdCritico, deFilaCritico, aFilaCritico, textoCritico } from '../mapa/criticos.js';
-import { ZONAS, zonaNormal, fijosDeArchivo, listaCompleta, contar, filtrar, validar, recorte, deTramo, nombreTramo } from './lista.js';
+import { ZONAS, zonaNormal, fijosDeArchivo, listaCompleta, conLocales, contar, filtrar, validar, recorte, deTramo, nombreTramo } from './lista.js';
 import { colorZona, zonaDe } from '../mapa/tramos_filtro.js';
 import { deFilaTramo } from '../tramos/tramos.js';
 
-var BASE = 'criticos_base', PREF = 'criticos_pref';
+var BASE = 'criticos_base', LOCALES = 'criticos_locales', PREF = 'criticos_pref';
 var COLUMNAS = 'id, nombre, direccion, zona, descripcion, lat, lon, origen, quitado, actualizado';
 var fijos = [], base = leer(BASE, {}) || {}, lista = [], usuarioId = null, sinTabla = false;
 var pref = leer(PREF, {}) || {};
@@ -22,7 +23,7 @@ pref = { ver: String(pref.ver || 'activos'), zonas: Array.isArray(pref.zonas) ? 
 // 🚶 Tramos (tabla tramos_revisar, solo se leen): para ver los puntos críticos de un solo recorrido, en el orden en que se pasa.
 // Sin señal se usa la copia que deja la página de Tramos en este equipo (tramos_base); aquí no se escribe.
 var tramos = [];
-var editando = null, llForm = null, guardando = false;
+var editando = null, llForm = null, guardando = false, subiendo = false;
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin espacio: queda en memoria */ } }
@@ -72,13 +73,45 @@ function zonaNum(t) { var m = /(\d+)/.exec(zonaDe(t)); return m ? +m[1] : 99; }
 function tramoElegido() { return pref.tramo ? tramos.find(function (t) { return t.id === pref.tramo; }) || null : null; }
 function puntoZona(z) { return '<i class="pc-punto" style="background:' + colorZona(z) + '" aria-hidden="true"></i>'; }
 
-// → true si quedó en la base
+// Lo que quedó sin subir (aquí o en el mapa). Se relee antes de escribir: el mapa puede estar abierto en otra pestaña
+function soltarLocal(id, hora) {
+    var l = leer(LOCALES, {}) || {};
+    if (!l[id] || (hora && l[id].hora !== hora)) return;
+    delete l[id]; guardarLS(LOCALES, l);
+}
+async function subirLocales() {
+    if (!configurado || !usuarioId || subiendo) return;
+    subiendo = true;
+    try {
+        var l = leer(LOCALES, {}) || {}, ids = Object.keys(l);
+        for (var i = 0; i < ids.length; i++) {
+            var x = l[ids[i]];
+            if (base[x.id] && (base[x.id].hora || 0) >= (x.hora || 0)) { soltarLocal(x.id, x.hora); continue; }   // la base tiene algo más nuevo
+            var fila = Object.assign(aFilaCritico(x), { usuario: usuarioId }), r = await supabase.from('puntos_criticos').upsert(fila, { onConflict: 'id' });
+            if (r.error) { if (esErrorDeRed(r.error)) return; continue; }
+            base[x.id] = deFilaCritico(fila); guardarLS(BASE, base); soltarLocal(x.id, x.hora);
+        }
+    } finally { subiendo = false; }
+}
+
+// → true si quedó en la base o, sin señal, en este equipo
 async function guardarPunto(p, msg) {
     if (!configurado || !usuarioId) { toast('Para guardar hay que entrar con la sesión.'); return false; }
-    var fila = Object.assign(aFilaCritico(Object.assign({}, p, { hora: Date.now() })), { usuario: usuarioId });
+    var x = Object.assign({}, p, { hora: Date.now() });
+    var fila = Object.assign(aFilaCritico(x), { usuario: usuarioId });
     var r = await supabase.from('puntos_criticos').upsert(fila, { onConflict: 'id' });
+    // Sin señal queda en este equipo, en la misma cola del mapa (criticos_locales), y se sube al volver
+    if (r.error && esErrorDeRed(r.error)) {
+        var locales = leer(LOCALES, {}) || {};
+        locales[p.id] = Object.assign(x, { pendiente: true });
+        try { localStorage.setItem(LOCALES, JSON.stringify(locales)); } catch (e) { toast('No hay señal y este equipo no tiene espacio: no se guardó.'); return false; }
+        pintar();
+        toast('📴 Sin señal: quedó en este equipo y se sube solo al volver.');
+        return true;
+    }
     if (r.error) { toast(explicar(r.error)); return false; }
     base[p.id] = deFilaCritico(fila); guardarLS(BASE, base);
+    soltarLocal(p.id);
     pintar();
     if (msg) toast(msg);
     return true;
@@ -97,6 +130,7 @@ function tarjeta(p, orden) {
                     : '<span class="pc-chip" title="No está en la lista del tramo, pero la vía pasa a ' + orden.m + ' m">👀 Pasa cerca</span>') : '') +
             (z ? '<span class="pc-chip">' + puntoZona(zonaNormal(p.zona)) + esc(z) + '</span>' : '<span class="pc-chip ojo">Sin zona</span>') +
             (p.origen === 'campo' ? '<span class="pc-chip campo" title="Lo agregó el equipo en un recorrido">🟠 Agregado en campo</span>' : '<span class="pc-chip" title="Viene del plano de puntos críticos">🔵 Del plano</span>') +
+            (p.pendiente ? '<span class="pc-chip ojo" title="Se sube solo al volver la señal">📴 Sin subir</span>' : '') +
             (p.quitado ? '<span class="pc-chip ok">✓ Ya no es crítico</span>' : '') +
             (!desc && !p.quitado ? '<span class="pc-chip ojo">Sin descripción</span>' : '') +
         '</div>' +
@@ -114,7 +148,7 @@ function tarjeta(p, orden) {
         '</div></article>';
 }
 function pintar() {
-    lista = listaCompleta(fijos, base);
+    lista = listaCompleta(fijos, conLocales(base, leer(LOCALES, {})));
     var c = contar(lista);
     $('pc-cuenta').innerHTML = [
         ['activos', c.activos, 'Activos', ''],
@@ -299,13 +333,14 @@ async function arrancar() {
     async function actualizar() {
         $('btn-recargar').disabled = true;
         try { await traerTramos(); } catch (e) { /* sin tramos: no sale el filtro */ }
-        try { await traerBase(); avisoBase(''); } catch (e) {
+        try { await traerBase(); await subirLocales(); avisoBase(''); } catch (e) {
             avisoBase(sinTabla ? 'La tabla de puntos críticos no está en la base (migración 0033).' : 'Sin conexión: se muestra lo último guardado en este equipo.');
         }
         $('btn-recargar').disabled = false;
         pintar();
     }
     $('btn-recargar').onclick = actualizar;
+    window.addEventListener('online', actualizar);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('dlg-pc').open) actualizar(); });
     await actualizar();
 }
