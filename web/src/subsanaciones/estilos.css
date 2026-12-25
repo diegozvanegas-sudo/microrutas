@@ -12,6 +12,7 @@ button, .boton { font: inherit; border-radius: 8px; border: 0; padding: 8px 14px
 .secundario { color: var(--brand); background: #edf8f3; }
 .peligro { color: var(--pend); background: var(--pend-bg); }
 .pequeno { padding: 5px 10px; font-size: 12px; }
+.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .tarjeta { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
