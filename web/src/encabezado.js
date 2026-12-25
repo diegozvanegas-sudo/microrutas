@@ -106,7 +106,21 @@ function agregarServicios() {
     nav.insertAdjacentHTML('afterbegin', htmlServicios({ archivo: (location.pathname.split('/').pop() || '').toLowerCase(), doc: doc }));
 }
 
+// × arriba a la derecha en todas las ventanas que no la traen (menos la de confirmar, que pide elegir un botón). Hace lo
+// mismo que Esc: avisa con «cancel» y, si la página no lo impide, cierra
+export function ponerEquis(raiz) {
+    raiz.querySelectorAll('dialog').forEach(function (d) {
+        if (d.id === 'dlg-confirmar' || d.querySelector('[aria-label^="Cerrar"]')) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cerrar-x'; b.title = 'Cerrar'; b.textContent = '×';
+        b.setAttribute('aria-label', 'Cerrar');
+        b.onclick = function () { if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); };
+        d.classList.add('con-x');
+        d.appendChild(b);   // al final: al abrir, el cursor sigue yendo al primer campo
+    });
+}
 export function iniciarEncabezado() {
+    ponerEquis(document);
     agregarServicios();
     agregarAseo();
     agregarCrear();

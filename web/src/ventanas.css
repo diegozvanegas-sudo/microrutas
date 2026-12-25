@@ -7,3 +7,7 @@ dialog > .cuerpo { padding: 18px; }
 @media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
 dialog h2 { font-size: 18px; }
 .nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+/* × de las ventanas que no la traían (encabezado.js) */
+.cerrar-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #eef2f1; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+.cerrar-x:hover { background: #dfe7e4; }
+dialog.con-x h2 { padding-right: 48px; }
