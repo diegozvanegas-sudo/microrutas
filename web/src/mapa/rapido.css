@@ -51,7 +51,7 @@
 .mr-dlg .pie button, .mr-dlg .pie .boton { min-height: 42px; padding: 9px 14px; }
 .mr-dlg .pie button:disabled { opacity: .55; cursor: default; }
 .mr-dlg .pie .mr-izq { margin-right: auto; }
-.mr-dlg .wa { color: #fff; background: #16a34a; }
+.mr-dlg .wa { color: #fff; background: #198048; }
 .mr-dlg .peligro { color: #b91c1c; background: #fef2f2; }
 .toast .mr-toast-acc { margin-left: 12px; padding: 6px 12px; min-height: 34px; color: #fff; background: rgba(255, 255, 255, .18); border-radius: 8px; font-weight: 700; }
 @media (max-width: 760px) {

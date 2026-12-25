@@ -1,4 +1,4 @@
-:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #64748b; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
+:root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --ok: #15803d; --ok-bg: #dcfce7; --aviso: #92400e; --aviso-bg: #fef3c7; --pend: #b91c1c; --pend-bg: #fee2e2; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

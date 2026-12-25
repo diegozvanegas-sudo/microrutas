@@ -35,7 +35,7 @@ import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, 
 import { crearLibreta } from './lugares.js';
 import { supabase } from '../supabase.js';
 import { pendientesDeVisita, resumen as resumenRec } from '../mapa/recordatorios.js';
-import { colorCuadrilla as colorDeCuadrilla } from '../mapa/colores_cuadrilla.js';
+import { colorCuadrilla as colorDeCuadrilla, colorTextoCuadrilla } from '../mapa/colores_cuadrilla.js';
 import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
@@ -338,6 +338,8 @@ export function iniciar(api, CFG) {
     }
     // Mismos colores por cuadrilla que el mapa rápido; pre-ruta sin cuadrilla en gris
     function colorCuadrilla(c) { return c ? colorDeCuadrilla(c) : '#64748b'; }
+    // Color y letra de la etiqueta (C4, C5, C8 y C10 llevan letra oscura: la blanca no se leía)
+    function estiloCuadrilla(c) { return '--c:' + colorCuadrilla(c) + ';--t:' + (c ? colorTextoCuadrilla(c) : '#fff'); }
     // Lista por páginas: con muchas visitas la página no se vuelve pesada. Al cambiar un filtro vuelve a la primera.
     // Cuántas por página lo elige el usuario y queda guardado en este equipo
     var TAMANOS = [5, 10, 15, 20, 25, 30], POR_PAGINA = 10, paginaLista = 1, firmaFiltros = '';
@@ -570,7 +572,7 @@ export function iniciar(api, CFG) {
         var semaforo = function (p) { return p >= 90 ? 'bien' : p >= 70 ? 'medio' : 'mal'; };
         var fila = function (f, total) {
             var p = porcentaje(f.ejecutadas, f.programadas), pd = porcentaje(f.aldia, f.lotes);
-            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad === 'sin' ? 'Sin cuadrilla' : '<span class="cuad-pill" style="--c:' + colorCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>') + '</td>' +
+            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad === 'sin' ? 'Sin cuadrilla' : '<span class="cuad-pill" style="' + estiloCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>') + '</td>' +
                 '<td>' + f.lotes + '</td><td>' + f.ejecutadas + ' / ' + f.programadas + '</td>' +
                 '<td><span class="pct ' + semaforo(p) + '">' + p + '%</span></td>' +
                 '<td>' + f.aldia + ' <span class="sub">(' + pd + '%)</span></td><td>' + f.vencidos + '</td><td>' + f.sin + '</td></tr>';
@@ -603,7 +605,7 @@ export function iniciar(api, CFG) {
         ultimoVenc = res;
         var celda = function (n, t) { return '<td class="' + (n ? 'g-' + t.grupo : 'cero') + '">' + (n || '·') + '</td>'; };
         var fila = function (f, total) {
-            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad ? '<span class="cuad-pill" style="--c:' + colorCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>' : 'Sin cuadrilla') + '</td>' +
+            return '<tr' + (total ? ' class="total"' : '') + '><td>' + (total ? 'Total' : f.cuad ? '<span class="cuad-pill" style="' + estiloCuadrilla(f.cuad) + '">C' + esc(f.cuad) + '</span>' : 'Sin cuadrilla') + '</td>' +
                 TRAMOS_VENC.map(function (t) { return celda(f[t.id], t); }).join('') + '<td><b>' + f.descuento + '</b> / ' + f.total + '</td></tr>';
         };
         $('venc-tabla').innerHTML = '<div class="cumpl-scroll"><table class="cumpl venc"><thead>' +
@@ -2148,8 +2150,8 @@ export function iniciar(api, CFG) {
             var prev = posicion, prevUsted = !!posicion;
             var plegada = !abiertas[ruta.cuad || ''];
             // Cada pre-ruta con el color de su cuadrilla (el mismo del mapa rápido) para distinguirlas de un vistazo
-            var col = colorCuadrilla(ruta.cuad);
-            return '<div class="ruta-card' + (plegada ? ' plegada' : '') + '" style="--c:' + col + '">' +
+            var col = estiloCuadrilla(ruta.cuad);
+            return '<div class="ruta-card' + (plegada ? ' plegada' : '') + '" style="' + col + '">' +
                 '<div class="ruta-cab">' +
                     '<button type="button" class="ruta-plegar" data-ruta="plegar" data-ri="' + ri + '" aria-expanded="' + !plegada + '" aria-label="Plegar o desplegar">▾</button>' +
                     '<div data-ruta="plegar" data-ri="' + ri + '"><span class="cuad-pill">' + (ruta.cuad ? 'C' + esc(ruta.cuad) : '—') + '</span><b>' + (ruta.cuad ? 'Cuadrilla ' + esc(ruta.cuad) : 'Pre-ruta') + '</b>' +
