@@ -6,6 +6,7 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
+import { borrarFila } from '../borrar.js';
 import { esc, hoy, nombreDia } from '../diario/comun.js';
 import { esFestivo } from '../horas/distribucion.js';
 import { respaldoGuardar, respaldoBorrar, respaldoTodo, fallaLocalStorage } from '../almacen.js';
@@ -318,12 +319,14 @@ async function cargar() {
     leerBase(supabase).then(function (b) { baseInfo = b; pintarReporte(); });
     sincronizar();
 }
+// El administrador ve las de todos, pero la base solo deja cambiar o borrar a quien la registró
+function esAjena(r) { return !!(r.usuario && usuarioId && r.usuario !== usuarioId); }
 async function eliminar(id) {
     if (!window.confirm('¿Eliminar esta revisión? No se puede deshacer.')) return;
     if (cola[id]) { delete cola[id]; escribir(COLA, cola); }
     if (revisiones.some(function (r) { return r.id === id; })) {
-        var res = await supabase.from('revisiones').delete().eq('id', id);
-        if (res.error) return toast('No se eliminó: ' + res.error.message);
+        try { if (await borrarFila(supabase, 'revisiones', id) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
+        catch (e) { return toast('No se eliminó: ' + e.message); }
         revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones);
     }
     pintarLista();
@@ -468,8 +471,8 @@ function pintarLista() {
                 '<td class="c-extra">' + (nov.length ? nov.map(function (x) { return '<span class="chip-no">' + esc(x) + '</span>'; }).join('') : '<span class="sub">Ninguna</span>') + '</td>' +
                 '<td class="acciones"><button type="button" class="secundario pequeno" data-ver="' + esc(r.id) + '" aria-expanded="' + !!abiertos[r.id] + '">' + (abiertos[r.id] ? 'Ocultar ▴' : 'Ver detalles ▾') + '</button>' +
                     '<button type="button" class="secundario pequeno" data-mensaje="' + esc(r.id) + '">📋 Mensaje</button>' +
-                    '<button type="button" class="secundario pequeno" data-editar="' + esc(r.id) + '">Editar</button>' +
-                    '<button type="button" class="peligro pequeno" data-eliminar="' + esc(r.id) + '">Eliminar</button></td></tr>' +
+                    (esAjena(r) ? '' : '<button type="button" class="secundario pequeno" data-editar="' + esc(r.id) + '">Editar</button>' +
+                    '<button type="button" class="peligro pequeno" data-eliminar="' + esc(r.id) + '">Eliminar</button>') + '</td></tr>' +
                 '<tr class="fila-detalle"' + (abiertos[r.id] ? '' : ' hidden') + '><td colspan="7">' + detalle(r) + '</td></tr>';
         }).join('') + '</tbody></table>' + paginador(lista.length);
 }

@@ -10,6 +10,7 @@ import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { revisarRespuesta, huecosDe } from './validar.js';
+import { borrarFila } from '../borrar.js';
 import { camposDe } from './campos.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
@@ -101,11 +102,11 @@ function pintarLista() {
             '<span class="dir">' + esc([p.direccion, p.barrio].filter(Boolean).join(' · ') || 'Sin dirección') + '</span>' +
             '<span class="sub">' + esc((p.queja || '').slice(0, 140)) + (p.queja && p.queja.length > 140 ? '…' : '') + '</span>' +
             (res ? '<span class="sub">Visita: ' + esc(res) + '</span>' : '') +
-            '<span class="acciones-item"><button type="button" class="primario pequeno" data-responder>' + (cerrado(p) ? '📄 Ver respuesta' : '✍️ Responder') + '</button>' +
-            '<button type="button" class="secundario pequeno" data-editar>✏️ Editar</button>' +
+            '<span class="acciones-item"><button type="button" class="primario pequeno" data-responder>' + (cerrado(p) ? '📄 Ver respuesta' : esAjeno(p) ? '👁 Ver' : '✍️ Responder') + '</button>' +
+            (esAjeno(p) ? '' : '<button type="button" class="secundario pequeno" data-editar>✏️ Editar</button>') +
             (p.direccion ? '<a class="boton secundario pequeno" target="_blank" rel="noopener" href="mapa_rapido.html?q=' + encodeURIComponent(p.direccion) +
                 '" title="Abre el mapa con el pin en la dirección">🗺️ Ver en el mapa</a>' : '') +
-            '<button type="button" class="peligro pequeno" data-borrar>🗑 Borrar</button></span></div>';
+            (esAjeno(p) ? '' : '<button type="button" class="peligro pequeno" data-borrar>🗑 Borrar</button>') + '</span></div>';
     }).join('');
     if (!$('recorrido').hidden) pintarRecorrido();
 }
@@ -273,7 +274,8 @@ function abrir(p) {
     (v.clausulas || []).forEach(function (c) { if (c && c.k) elegidas[c.k] = c; });
     $('contrato-buscar').value = '';
     pintarBusqueda();
-    $('btn-eliminar').hidden = !actual;
+    $('btn-eliminar').hidden = !actual || esAjeno(actual);
+    if (esAjeno(actual)) toast(SOLO_SUYO + ' Aquí lo puede ver y copiar.');
     $('ocr').hidden = true;
     yaLeido = '';
     automaticos = {};
@@ -843,6 +845,7 @@ function fila(estado) {
     };
 }
 async function guardar(estado) {
+    if (esAjeno(actual)) return toast(SOLO_SUYO);
     var f = fila(estado);
     if (!f.radicado && !f.direccion && !f.queja) return toast('Escriba o lea la queja antes de guardar.');
     if (revisarRepetido()) return toast('El ID ' + f.radicado + ' ya se encuentra guardado: abra ese PQR.');
@@ -874,10 +877,13 @@ async function eliminar() {
     if (!actual || !confirm('¿Eliminar el PQR ' + (actual.radicado || '') + '? No se puede deshacer.')) return;
     if (await borrar(actual)) cerrarPqr();
 }
+// El administrador ve los de todos, pero la base solo deja cambiar o borrar a quien lo registró
+function esAjeno(p) { return !!(p && p.usuario && usuarioSesion && p.usuario !== usuarioSesion.id); }
+var SOLO_SUYO = 'Lo registró otra persona: solo ella lo puede cambiar o borrar.';
 // Borra el PQR de la base y de la copia del equipo -> true si se borró
 async function borrar(p) {
-    var res = await supabase.from('pqrs').delete().eq('id', p.id);
-    if (res.error) { toast('No se eliminó: ' + res.error.message); return false; }
+    try { if (await borrarFila(supabase, 'pqrs', p.id) === 'ajeno') { toast(SOLO_SUYO); return false; } }
+    catch (e) { toast('No se eliminó: ' + e.message); return false; }
     pqrs = pqrs.filter(function (x) { return x.id !== p.id; });
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
     toast('PQR ' + (p.radicado ? p.radicado + ' ' : '') + 'eliminado.');

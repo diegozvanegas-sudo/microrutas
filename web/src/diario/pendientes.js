@@ -4,6 +4,7 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
+import { borrarFila } from '../borrar.js';
 import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, MOMENTOS } from './comun.js';
 
 var CACHE = 'pendientes_cache';
@@ -107,8 +108,8 @@ async function cambiar(p, cambios, aviso) {
 }
 async function eliminar(p) {
     if (!confirm('¿Eliminar «' + p.texto + '»?')) return;
-    var res = await supabase.from('pendientes').delete().eq('id', p.id);
-    if (res.error) return toast('No se eliminó: ' + res.error.message);
+    try { if (await borrarFila(supabase, 'pendientes', p.id) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
+    catch (e) { return toast('No se eliminó: ' + e.message); }
     pendientes = pendientes.filter(function (x) { return x.id !== p.id; });
     guardarCopia();
     pintar();
