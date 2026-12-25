@@ -2,6 +2,7 @@
 // ➕ pre-ruta, ✓ subsanar con evidencia y ✅ sin novedad en rutas LV/RyT y tramos. Una sola ventana (<dialog class="mr-dlg">)
 // que se arma en cada acción y se vacía al cerrarse. La página pone window.mapaToast(texto, { texto, fn }) para los avisos
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
+import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
 import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
@@ -34,17 +35,17 @@ export function crearRapido(supabase, configurado) {
         if (!api) return null;
         try { var s = await supabase.auth.getSession(); return s.data && s.data.session ? s.data.session.user : null; } catch (e) { return null; }
     }
-    function copia() { return leer('subsanaciones_cache', null) || {}; }
+    function copia() { return leerCopia() || {}; }
     function ponerEnCopia(nuevos, quitar) {
         var c = copia(), ids = (nuevos || []).map(function (r) { return r.ID; }).concat(quitar || []);
         c.registros = (nuevos || []).concat((c.registros || []).filter(function (r) { return ids.indexOf(r.ID) === -1; }));
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
         cambio('subs-cambio');
     }
     function reemplazarEnCopia(r) {
         var c = copia();
         c.registros = (c.registros || []).map(function (x) { return x.ID === r.ID ? r : x; });
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
         cambio('subs-cambio');
     }
     function interventor() {
@@ -324,7 +325,7 @@ export function crearRapido(supabase, configurado) {
                     if (res.error) throw res.error;
                     var c = copia();
                     c.rutas = (c.rutas || []).filter(function (x) { return String(x.cuadrilla) !== g.cuad; }).concat(aCopia(res.data || []));
-                    guardarLS('subsanaciones_cache', c);
+                    guardarCopia(c);
                     hechos.push('C' + g.cuad + ': ' + [m.agregados.length && m.agregados.length + ' agregado' + (m.agregados.length === 1 ? '' : 's'),
                         m.actualizados.length && m.actualizados.length + ' con fecha nueva', m.iguales.length && m.iguales.length + ' ya estaba' + (m.iguales.length === 1 ? '' : 'n')].filter(Boolean).join(', ') +
                         ' (' + m.paradas.length + ' en total)');
@@ -348,7 +349,7 @@ export function crearRapido(supabase, configurado) {
         if (res.error) throw res.error;
         var c = copia();
         c.rutas = (c.rutas || []).filter(function (x) { return cuadDe(x.cuadrilla) !== cuad; }).concat(aCopia(res.data || []));
-        guardarLS('subsanaciones_cache', c);
+        guardarCopia(c);
     }
     async function quitarPreruta(d) {
         var u = await usuario();
@@ -370,7 +371,7 @@ export function crearRapido(supabase, configurado) {
                     var r = await supabase.from('rutas').select('*').eq('cuadrilla', cuad).eq('usuario', u.id);
                     if (r.error) throw r.error;
                     var q = quitarParadas(r.data, d.id);
-                    if (!q.quitado) { var c = copia(); c.rutas = (c.rutas || []).filter(function (x) { return !(cuadDe(x.cuadrilla) === cuad && cuadrillasConLote([x], d.id).length); }); guardarLS('subsanaciones_cache', c); continue; }
+                    if (!q.quitado) { var c = copia(); c.rutas = (c.rutas || []).filter(function (x) { return !(cuadDe(x.cuadrilla) === cuad && cuadrillasConLote([x], d.id).length); }); guardarCopia(c); continue; }
                     await guardarParadas(cuad, q.paradas);
                     antes[cuad] = q.antes;
                     hechos.push('C' + cuad + (q.paradas.length ? ' (quedan ' + q.paradas.length + ')' : ' (quedó vacía)'));

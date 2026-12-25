@@ -1711,8 +1711,18 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // subsanaciones.html guarda en el celular la última copia de la hoja: se lee de ahí al instante.
     // Si la visita no está en esa copia, el enlace abre subsanaciones como antes.
     var copiaSubs = null;
+    // Los nombres de columna van una sola vez (src/visitas_copia.js: es la misma lectura, aquí adentro para pintar sin esperar)
+    function abrirCopia(c) {
+        if (!c || !c.cols) return c;
+        c.registros = c.filas.map(function (f) {
+            var r = {};
+            f.forEach(function (v, i) { if (v !== null) r[c.cols[i]] = Array.isArray(v) && v[0] === 0 && v.length === 1 ? null : v; });
+            return r;
+        });
+        return c;
+    }
     function copia() {
-        if (copiaSubs == null) try { copiaSubs = JSON.parse(localStorage.getItem('subsanaciones_cache')) || false; } catch (e) { copiaSubs = false; }
+        if (copiaSubs == null) try { copiaSubs = abrirCopia(JSON.parse(localStorage.getItem('subsanaciones_cache'))) || false; } catch (e) { copiaSubs = false; }
         return copiaSubs;
     }
     // Al volver con "atrás" desde subsanaciones (p. ej. tras marcar subsanado) se relee la copia y se repintan los colores

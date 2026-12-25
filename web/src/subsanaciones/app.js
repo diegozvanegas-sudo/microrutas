@@ -1,5 +1,6 @@
 // Página de subsanaciones: listado de visitas, formulario, buscador, pre-rutas, WhatsApp y Excel.
 // Viene del <script> de la página original; lo que no depende del estado de la página ya está en módulos aparte.
+import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { esc, norm, valorItem, hoy, aInput, aTexto, dias, claveFecha, claveRegistro, textoDias, marca, textoCarga, cargaDeTexto, horaCarga, metros, textoDist } from './util.js';
 import { $, toast, aviso, confirmar } from './ui.js';
 import { permitida } from '../sesion.js';
@@ -202,17 +203,14 @@ export function iniciar(api, CFG) {
         if (alCargar) { var f = alCargar; alCargar = null; f(); }
     }
     // Copia de la hoja en este celular (también la usa el mapa rápido para "Ver detalles" al instante)
-    var CACHE = 'subsanaciones_cache', ultimasRutas = null;
+    var ultimasRutas = null;
     function leerCache() {
-        try { var c = JSON.parse(localStorage.getItem(CACHE)); return c && c.registros ? c : null; } catch (e) { return null; }
+        var c = leerCopia(); return c && c.registros ? c : null;
     }
     function guardarCache() {
-        try {
-            localStorage.setItem(CACHE, JSON.stringify({ t: Date.now(), items: items, columnas: columnas,
-                itemsOperacion: hayOperacion ? itemsOp : undefined, columnasOperacion: columnasOp, recordatorios: recordatorios,
-                registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null }));
-            return true;
-        } catch (e) { return false; }
+        return guardarCopia({ t: Date.now(), items: items, columnas: columnas,
+            itemsOperacion: hayOperacion ? itemsOp : undefined, columnasOperacion: columnasOp, recordatorios: recordatorios,
+            registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null });
     }
     // Visitas que la base todavía no aceptó. Van en otra clave: si la copia no cabe, la cola no se borra con ella.
     function leerCola() {

@@ -8,6 +8,7 @@
 //                 en blanco, prepararImagen(file) → { blob }, abrir(d, plantillaId, archivos: [{ file, pie, grupo }]),
 //                 abrirGuardado(idRequerimiento) })
 // Devuelve { cargar(), pintar(), crearDe(idVisita) }
+import { leerCopia } from '../visitas_copia.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { valorItem, hoy } from '../subsanaciones/util.js';
 import { crearApi } from '../api.js';
@@ -30,8 +31,7 @@ export function iniciarListos(dep) {
             return { registros: d.registros || [], items: d.items || [] };
         } catch (e) {
             // Sin señal: la copia que Subsanaciones deja en este equipo
-            var c = null;
-            try { c = JSON.parse(localStorage.getItem('subsanaciones_cache')); } catch (x) { c = null; }
+            var c = leerCopia();
             if (!c || !c.registros) throw new Error('No se pudieron leer las visitas: ' + ((e && e.message) || 'revise la conexión') + '.');
             origen = 'Sin conexión: se usan las visitas guardadas en este equipo (pueden estar desactualizadas).';
             return { registros: c.registros, items: c.items || [] };

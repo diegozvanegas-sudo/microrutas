@@ -4,6 +4,7 @@
 // Lógica en descuentos.js y tipos.js, imágenes en imagen.js, PDF en pdf.js y guardado (base 0027 o este equipo) en guardado.js.
 // En el equipo quedan: el borrador (sin fotos) «desc_borrador», el membrete «desc_membrete» (o el de Requerimientos,
 // «req_membrete») y la copia del historial.
+import { leerCopia } from '../visitas_copia.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -842,7 +843,7 @@ async function abrirDeVisita(id) {
     try {
         v = await crearApi(supabase).leer();
     } catch (e) {
-        v = leer('subsanaciones_cache', null);
+        v = leerCopia();
         if (!v || !v.registros) return toast('No se pudo leer la visita: ' + e.message + '.');
     }
     fijarItems(v.items || [], v.itemsOperacion || []);

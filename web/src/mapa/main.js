@@ -5,6 +5,7 @@
 //   (o, si aún no hay, descuentos_lista), req_historial, pqr_cache, oz_propuesta_lotes (🛣️ Programación por cercanía)
 //   y mapa_auditorias (sin señal)
 //   Base (con sesión): reportes_ejecucion (75 días, solo lo nuevo; todo una vez al día), descuentos (igual) y auditorias_zv
+import { leerCopia } from '../visitas_copia.js';
 import { supabase, configurado } from '../supabase.js';
 import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
@@ -27,7 +28,7 @@ function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezone
 
 var base = { reportes: null, descuentos: null, auditorias: null };
 function fuentes() {
-    var c = leer('subsanaciones_cache', null) || {};
+    var c = leerCopia() || {};
     // Pre-ruta: la de la base (copia en subsanaciones_cache.rutas) y la de este equipo (subsanaciones_rutas)
     var rutas = (c.rutas || []).map(function (r) { return { id: r.lote, fecha: r.fecha, cuad: r.cuadrilla }; });
     leer('subsanaciones_rutas', []).forEach(function (r) { (r.paradas || []).forEach(function (p) { rutas.push({ id: p.id, fecha: p.fecha, cuad: r.cuad }); }); });
