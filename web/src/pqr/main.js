@@ -12,6 +12,7 @@ import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.j
 import { revisarRespuesta, huecosDe } from './validar.js';
 import { borrarFila } from '../borrar.js';
 import { camposDe } from './campos.js';
+import { crearBorradores, cambio as cambioFila, hayAlgo } from './borrador.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
@@ -19,6 +20,7 @@ import { textoError } from '../errores.js';
 
 var CACHE = 'pqr_cache', MARCA_PQR = 'pqr_cache_marca';
 var $ = function (id) { return document.getElementById(id); };
+var falloLectura = '';   // por qué no se pudo leer la base la última vez
 var pqrs = [], actual = null, filtro = '', posLista = 0;
 // abierto · respondido · trasladado (daño durante el corte: lo gestiona el grupo de Precoodes) ·
 // trasladopoda (poda de árboles o sus residuos: se remite al contratista de poda y se le da cierre con la respuesta)
@@ -76,7 +78,9 @@ function pintarLista() {
         n.textContent = todos.filter(function (p) { return enFiltro(p, b.dataset.estado); }).length;
     });
     $('estado').hidden = !!vis.length;
-    if (!vis.length) $('estado').textContent = pqrs.length ? 'No hay PQR con ese filtro.' : 'Aún no hay PQR. Toque «+ Nuevo PQR» y tome la foto de la queja.';
+    // Si la lectura falló, no se dice «no hay»: se dice que no se pudo leer y se ofrece reintentar
+    if (!vis.length && !pqrs.length && falloLectura) $('estado').innerHTML = '⚠ No se pudieron leer los PQR: ' + esc(falloLectura) + '.<br><button type="button" class="secundario" data-reintentar>↻ Reintentar</button>';
+    else if (!vis.length) $('estado').textContent = pqrs.length ? 'No hay PQR con ese filtro.' : 'Aún no hay PQR. Toque «+ Nuevo PQR» y tome la foto de la queja.';
     var total = Math.max(1, Math.ceil(vis.length / porPagina));
     pagina = Math.min(Math.max(1, pagina), total);
     var desde = (pagina - 1) * porPagina, hasta = Math.min(vis.length, desde + porPagina);
@@ -222,12 +226,14 @@ async function cargar() {
         });
     } catch (e) {
         if (!pqrs.length) pqrs = leerCopiaPqr();
+        falloLectura = textoError(e);
         pintarLista();
         var msg = e && e.message || String(e);
         if (/pqrs/.test(msg) && /exist|schema/i.test(msg)) toast('Falta crear la tabla de PQR en Supabase (migración 0009_pqr.sql).');
         else toast('Se muestra la última copia: ' + textoError(e) + '.');
         return;
     }
+    falloLectura = '';
     var ap = aplicarDelta(copia, llegaron, p.completo, marca, usuario, dia, 'id');
     pqrs = ap.filas.sort(porCreado);
     var guardo = true;
@@ -242,9 +248,40 @@ async function cargar() {
 // ---------- Un PQR ----------
 var CAMPOS = { 'f-id': 'radicado', 'f-fecha': 'fecha_pqr', 'f-nombre': 'nombre', 'f-telefono': 'telefono', 'f-direccion': 'direccion', 'f-barrio': 'barrio' };
 
+// Lo escrito y sin guardar queda en este equipo (borrador.js): al volver a la lista, recargar o quedarse sin batería no se pierde
+var borradores = crearBorradores(localStorage), alAbrir = null, esperaBorrador = null;
+function guardarBorrador() {
+    clearTimeout(esperaBorrador); esperaBorrador = null;
+    if (!alAbrir || $('vista-pqr').hidden || esAjeno(actual)) return true;
+    var f = fila(), id = actual && actual.id;
+    if (cambioFila(alAbrir, f) && hayAlgo(f)) return borradores.poner(id, f, actual && actual.actualizado);
+    borradores.quitar(id);
+    return true;
+}
+function programarBorrador() { if (alAbrir) { clearTimeout(esperaBorrador); esperaBorrador = setTimeout(guardarBorrador, 400); } }
+function pintarBorradores() {
+    var lista = borradores.lista();
+    $('borradores').hidden = !lista.length;
+    $('borradores').innerHTML = lista.map(function (b) {
+        var f = b.fila, que = f.radicado ? 'ID ' + f.radicado : (f.direccion || f.queja || f.nombre || 'sin datos').slice(0, 60);
+        return '<div class="borrador-pqr"><span>📝 <b>' + (b.id ? 'Cambios sin guardar' : 'PQR sin terminar') + '</b> · ' + esc(que) + '</span>' +
+            '<span class="borrador-bot"><button type="button" class="primario" data-seguir="' + esc(b.id) + '">Seguir</button>' +
+            '<button type="button" class="secundario" data-descartar="' + esc(b.id) + '">Descartar</button></span></div>';
+    }).join('');
+}
 function abrir(p) {
+    clearTimeout(esperaBorrador); alAbrir = null;
     actual = p || null;
     p = p || { visita: {} };
+    ponerFormulario(p);
+    alAbrir = fila();
+    var b = esAjeno(actual) ? null : borradores.de(actual && actual.id);
+    if (!b) return;
+    ponerFormulario(Object.assign({}, p, b.fila));
+    toast(actual && b.desde !== actual.actualizado ? '⚠ Se recuperó lo que escribió sin guardar, pero este PQR cambió después en la base: revíselo antes de guardar.'
+        : 'Se recuperó lo que había escrito sin guardar.');
+}
+function ponerFormulario(p) {
     var v = p.visita || {};
     $('texto').value = p.queja || '';
     Object.keys(CAMPOS).forEach(function (id) { $(id).value = p[CAMPOS[id]] || ''; });
@@ -280,7 +317,7 @@ function abrir(p) {
     $('ocr').hidden = true;
     yaLeido = '';
     automaticos = {};
-    posLista = window.scrollY;
+    if (!$('vista-lista').hidden) posLista = window.scrollY;
     $('vista-lista').hidden = true;
     $('vista-pqr').hidden = false;
     window.scrollTo(0, 0);
@@ -290,6 +327,7 @@ function cerrarPqr() {
     $('vista-pqr').hidden = true;
     $('vista-lista').hidden = false;
     pintarLista();
+    pintarBorradores();
     window.scrollTo(0, posLista);   // donde estaba en la lista
 }
 
@@ -615,6 +653,7 @@ function leerTexto(escribiendo) {
         Object.keys(CAMPOS).forEach(function (id) { $(id).value = ''; });
         automaticos = {};
         actualizar();
+        programarBorrador();
         return false;
     }
     var ids = { id: 'f-id', fecha: 'f-fecha', nombre: 'f-nombre', telefono: 'f-telefono', direccion: 'f-direccion', barrio: 'f-barrio' }, hay = {};
@@ -627,6 +666,7 @@ function leerTexto(escribiendo) {
         $('v-barrido').checked = hablaDeBarrido(r.queja);
     }
     actualizar();
+    programarBorrador();
     return true;
 }
 
@@ -866,6 +906,8 @@ async function guardar(estado) {
                      : await supabase.from('pqrs').insert(f).select().single();
     ['btn-guardar', 'btn-respondido', 'btn-trasladado', 'btn-poda'].forEach(function (id) { $(id).disabled = false; });
     if (res.error) return toast('No se guardó: ' + textoError(res.error) + '.');
+    borradores.quitar(actual && actual.id);
+    alAbrir = null;
     actual = res.data;
     pqrs = [actual].concat(pqrs.filter(function (p) { return p.id !== actual.id; }));
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
@@ -876,7 +918,7 @@ async function guardar(estado) {
 }
 async function eliminar() {
     if (!actual || !confirm('¿Eliminar el PQR ' + (actual.radicado || '') + '? No se puede deshacer.')) return;
-    if (await borrar(actual)) cerrarPqr();
+    if (await borrar(actual)) { alAbrir = null; cerrarPqr(); }
 }
 // El administrador ve los de todos, pero la base solo deja cambiar o borrar a quien lo registró
 function esAjeno(p) { return !!(p && p.usuario && usuarioSesion && p.usuario !== usuarioSesion.id); }
@@ -886,6 +928,8 @@ async function borrar(p) {
     try { if (await borrarFila(supabase, 'pqrs', p.id) === 'ajeno') { toast(SOLO_SUYO); return false; } }
     catch (e) { toast('No se eliminó: ' + textoError(e) + '.'); return false; }
     pqrs = pqrs.filter(function (x) { return x.id !== p.id; });
+    borradores.quitar(p.id);
+    pintarBorradores();
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
     toast('PQR ' + (p.radicado ? p.radicado + ' ' : '') + 'eliminado.');
     return true;
@@ -1124,7 +1168,24 @@ async function arrancar() {
         var b = ev.target.closest('[data-abrir-repetido]');
         if (b) abrir(pqrs.find(function (p) { return p.id === b.dataset.abrirRepetido; }));
     };
-    $('btn-volver').onclick = cerrarPqr;
+    $('btn-volver').onclick = function () {
+        if (!guardarBorrador() && !confirm('Este equipo no tiene espacio para guardar el borrador. Si vuelve a la lista se pierde lo que no ha guardado. ¿Volver?')) return;
+        var quedo = borradores.de(actual && actual.id);
+        alAbrir = null;
+        cerrarPqr();
+        if (quedo) toast('Quedó como borrador en este equipo: toque «Seguir» para terminarlo.');
+    };
+    ['input', 'change', 'click'].forEach(function (ev) { $('vista-pqr').addEventListener(ev, programarBorrador); });
+    window.addEventListener('pagehide', guardarBorrador);
+    $('borradores').onclick = function (ev) {
+        var s = ev.target.closest('[data-seguir]'), d = ev.target.closest('[data-descartar]');
+        if (s) {
+            var id = s.dataset.seguir, p = id && pqrs.find(function (x) { return x.id === id; });
+            if (id && !p) return toast('Ese PQR no está en la lista: toque ↻ Actualizar e intente de nuevo.');
+            abrir(p || null);
+        }
+        if (d && confirm('¿Descartar lo escrito sin guardar? No se puede deshacer.')) { borradores.quitar(d.dataset.descartar); pintarBorradores(); }
+    };
     $('btn-guardar').onclick = function () { guardar(); };
     $('btn-respondido').onclick = function () { guardar('respondido'); };
     // Desde la queja: marca «Daño durante el corte» y lleva a los mensajes (no guarda ni envía nada)
@@ -1190,6 +1251,7 @@ async function arrancar() {
     };
     $('lista').onkeydown = function (ev) { if (ev.key === 'Enter' && ev.target.matches('.item-pqr')) ev.target.click(); };
     $('btn-recargar').onclick = cargar;
+    $('estado').addEventListener('click', function (ev) { if (ev.target.closest('[data-reintentar]')) cargar(); });
     $('btn-recorrido').onclick = function () {
         var ver = $('recorrido').hidden;
         $('recorrido').hidden = !ver;
@@ -1207,8 +1269,9 @@ async function arrancar() {
     salir.hidden = false;
     salir.title = 'Cerrar sesión de ' + usuario.email;
     // Al salir se borra la copia del equipo: trae datos personales
-    salir.onclick = function () { try { localStorage.removeItem(CACHE); localStorage.removeItem(MARCA_PQR); localStorage.removeItem(CACHE_CONTRATO); } catch (e) {} cerrarSesion(supabase); };
+    salir.onclick = function () { if (borradores.lista().length && !confirm('Hay PQR escritos sin guardar en este equipo. Si sale, se borran. ¿Salir?')) return; borradores.borrarTodo(); try { localStorage.removeItem(CACHE); localStorage.removeItem(MARCA_PQR); localStorage.removeItem(CACHE_CONTRATO); } catch (e) {} cerrarSesion(supabase); };
     aplicarPermisos(supabase, usuario).then(cargarContrato);
+    pintarBorradores();
     cargar();
 }
 
