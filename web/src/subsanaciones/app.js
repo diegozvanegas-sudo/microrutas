@@ -2093,6 +2093,7 @@ export function iniciar(api, CFG) {
         if (!rutas.length) {
             cont.innerHTML = '<button type="button" class="ruta-vacia" data-ruta="nueva">📋 <b>Cargar lotes a revisar</b>' +
                 '<span class="sub">Pegue el mensaje de WhatsApp con los lotes y arme su pre-ruta del día.</span></button>';
+            soltarAlto(cont);
             return;
         }
         seguirUbicacion();
@@ -2211,13 +2212,22 @@ export function iniciar(api, CFG) {
                 }).join('') + '</ol></div>';
         }).join('');
         avisarVencidos(vencidos);
+        if (!esperar) soltarAlto(cont);
         if (esperar) setTimeout(function () {
             if (n !== pintadaN) return;   // ya se volvió a pintar: esa pintada pone lo suyo
             rutaYaVista = true;
             var url = urlMapaTodas(), boton = $('rcalc-mapa'), card = $('rcalc-card');
             if (boton) { if (url) boton.outerHTML = botonMapaTodas(url); else boton.remove(); }
             if (card) card.outerHTML = pintarRutaCompleta();
+            soltarAlto(cont);
         }, 0);
+    }
+    // El HTML reserva al abrir el alto que tuvo la pre-ruta (para que la lista no salte): al terminar de pintar se suelta y se anota el nuevo
+    function soltarAlto(cont) {
+        cont.style.minHeight = '';
+        requestAnimationFrame(function () {
+            try { localStorage.setItem('subsanaciones_alto_ruta', JSON.stringify([innerWidth, cont.offsetHeight])); } catch (e) { /* sin espacio: solo se pierde la reserva */ }
+        });
     }
     var pintadaN = 0, rutaYaVista = false;
     function botonMapaTodas(url) {
