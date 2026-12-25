@@ -7,7 +7,7 @@
 .cz-panel > .sub { margin: 0; font-size: 13px; }
 .cz-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .cz-caja { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; min-width: 0; }
-.cz-caja textarea { width: 100%; min-height: 110px; resize: vertical; }
+.cz-caja textarea { width: 100%; min-height: 110px; resize: vertical; border: 1px solid #b8c6cd; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; }
 .cz-ancho { width: 100%; min-height: 44px; border: 2px dashed #9fd3bd; }
 .cz-fila { display: flex; flex-wrap: wrap; gap: 8px; }
 .cz-fila button { min-height: 42px; }
