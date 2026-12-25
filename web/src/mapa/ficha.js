@@ -12,6 +12,7 @@
 //   pqrs: [{ radicado, fecha_pqr, estado, queja, direccion, respuesta, visita }]                     (📝 PQR)
 //   propuesta: { mes, lotes: { 'MR|lote': [{ q, fecha, n, total, km, vecinos: [] }] } }   (🛣️ Programación por cercanía)
 // }
+import { htmlHistoria } from './historia.js';
 import { fijarItems, itemsEnNo, plazoVisita, plazoNovedad, esOp } from '../subsanaciones/estado.js';
 import { frase } from '../subsanaciones/util.js';
 
@@ -54,7 +55,8 @@ export function infoLote(lote, fuentes, hoy) {
         if (obs && !/^SIN NOVEDAD$/i.test(obs)) items.push({ t: frase(obs).replace(/\.$/, ''), plazo: plazoNovedad(obs, op) });
         return { id: x.r.ID, fecha: x.f, op: op, items: items, plazo: plazoVisita(x.r) };
     });
-    var ultimas = visitas.slice(0, 4).map(function (x) { return { id: x.r.ID, fecha: x.f, estado: x.r.ESTADO || '', op: esOp(x.r), nNo: itemsEnNo(x.r).length }; });
+    var todas = visitas.map(function (x) { return { id: x.r.ID, fecha: x.f, estado: x.r.ESTADO || '', op: esOp(x.r), nNo: itemsEnNo(x.r).length, subsanada: x.r.ESTADO === 'SUBSANADO' ? iso(x.r['FECHA SUBSANACIÓN']) : '' }; });
+    var ultimas = todas.slice(0, 4);
     // Último reporte de ejecución de las cuadrillas que trae el lote: los de WhatsApp cargados en 📊 Cruce y los lotes puestos
     // en la pre-ruta de Subsanaciones (que se arma con ese mismo reporte y guarda la fecha de ejecución)
     // reporte: el más reciente; reportes: todos (aaaa-mm-dd), para ubicar cada uno en su quincena de la programación
@@ -108,7 +110,7 @@ export function infoLote(lote, fuentes, hoy) {
     // Día propuesto por cercanía
     var prop = fuentes.propuesta && fuentes.propuesta.lotes ? (fuentes.propuesta.lotes[lote.mr + '|' + (lote.lote || 'NA')] || fuentes.propuesta.lotes[lote.mr + '|' + lote.lote] || []) : [];
     // areaBase: la del lote completo en el descuento o la adición (el polígono tocado en el mapa puede ser solo una parte del lote)
-    return { lote: lote, pendientes: pendientes, visitas: ultimas, reporte: reporte, reportes: todos.sort(), enPreruta: enPreruta, descuentos: desc, areaDescontada: desc.filter(function (x) { return x.clave !== 'no_subsanado'; }).reduce(function (s, x) { return s + x.area; }, 0),
+    return { lote: lote, pendientes: pendientes, visitas: ultimas, todasVisitas: todas, reporte: reporte, reportes: todos.sort(), enPreruta: enPreruta, descuentos: desc, areaDescontada: desc.filter(function (x) { return x.clave !== 'no_subsanado'; }).reduce(function (s, x) { return s + x.area; }, 0),
         adiciones: adic, areaAdicionada: adic.reduce(function (s, x) { return s + x.area; }, 0),
         areaBase: desc.concat(adic).reduce(function (m, x) { return Math.max(m, x.base || 0); }, 0),
         auditoria: auditoria, requerimientos: reqs, pqrs: pqrs, propuesta: prop, mesPropuesta: fuentes.propuesta ? fuentes.propuesta.mes : '' };
@@ -193,6 +195,8 @@ export function htmlMas(info, abierta) {
                 (p.vecinos && p.vecinos.length ? '<div class="sub-f">Con ' + esc(p.vecinos.slice(0, 6).join(', ')) + (p.vecinos.length > 6 ? '…' : '') + '</div>' : '') + '</li>';
         }).join('') + '</ul><a class="enlace-f" href="optimizar.html">Ver en Programación por cercanía ›</a></div>');
     }
+    var historia = htmlHistoria(info, esc);
+    if (historia) b.push(historia);
     if (!b.length) return '';
     var resumen = [info.visitas.length ? plural(info.visitas.length, 'visita', 'visitas') : '', a ? 'auditoría ZIP' : '', info.propuesta.length ? 'propuesta' : ''].filter(Boolean).join(' · ');
     return '<details class="mas-f" data-sec="hist"' + (abierta ? ' open' : '') + '><summary>📚 Historial y análisis <span class="sub-f">· ' + esc(resumen) + '</span></summary>' + b.join('') + '</details>';
