@@ -301,8 +301,13 @@ function pintarMedios() {
             (md.error ? '<p class="dz-aviso-lote">' + esc(md.error) + '</p>' : '') + '</div>';
     }).join('') || '<p class="sub">Agregue un lote para ver sus imágenes y agregarle fotos.</p>';
 }
+// Lo que falta se dice al pedir la vista previa, el Word o el PDF, no mientras apenas se empieza a llenar
+var pidio = false;
 function avisos() {
     var falta = revisar(leerForm());
+    $('dz-faltan').hidden = !pidio && !!falta.length;
+    document.querySelectorAll('#dz-campos [data-campo], #dz-filas [data-desc], #dz-filas [data-base], #dz-filas [data-dir]').forEach(function (i) { i.classList.toggle('dz-vacio', pidio && !String(i.value).trim()); });
+    $('dz-buscar').classList.toggle('dz-vacio', pidio && !d.filas.length);
     $('dz-faltan').innerHTML = falta.length ? '⚠ Falta: ' + falta.map(esc).join(' · ') : '✓ Listo para generar el PDF.';
     $('dz-faltan').classList.toggle('ok', !falta.length);
 }
@@ -480,7 +485,7 @@ async function formatoDeLaBase() {
     try {
         var r = await supabase.from('convenio_secciones').select('items').eq('documento', 'DESC-FORMATO').eq('id', 'formato').maybeSingle();
         if (r.error) { formatoFallo = 'no se pudo leer de la base (' + r.error.message + ')'; formatoBase = undefined; return null; }
-        if (!r.data) formatoFallo = 'su usuario no lo puede ver (en 👥 Usuarios le falta «Puede ver el contrato») o no está cargado en la base (npm run guia)';
+        if (!r.data) formatoFallo = 'su usuario no lo puede ver (en 👥 Usuarios le falta «Puede ver el contrato») o no está cargado en la base: pídale al administrador de la app que lo cargue';
         var items = (r.data && r.data.items) || [], dato = function (k) { return ((items.filter(function (i) { return i.clave === k; })[0]) || {}).t || ''; };
         var b64 = dato('formato_docx');
         if (b64) {
@@ -559,7 +564,7 @@ function bajar(doc) {
 }
 // que: 'pdf' | 'word'
 async function generar(que) {
-    leerForm();
+    pidio = true; avisos();
     var falta = revisar(d), nombreDoc = que === 'word' ? 'el Word' : 'el PDF';
     if (falta.length && !(await confirmar('Falta algo', 'Falta: ' + falta.join(' · ') + '. ¿Generar ' + nombreDoc + ' así?', 'Generar igual'))) return;
     var b = $(que === 'word' ? 'dz-word' : 'dz-pdf'), texto0 = b.textContent;
@@ -576,7 +581,7 @@ async function abrirPrevia() {
     $('dz-previa-pdf').disabled = true;
     $('dz-previa-marco').hidden = true; $('dz-previa-sin').hidden = true; $('dz-previa-abrir').hidden = true;
     $('dz-previa-estado').hidden = false; $('dz-previa-estado').textContent = 'Armando el documento…';
-    leerForm();
+    pidio = true; avisos();
     var falta = revisar(d);
     $('dz-previa-faltan').hidden = !falta.length;
     $('dz-previa-faltan').textContent = falta.length ? '⚠ Todavía falta: ' + falta.join(' · ') : '';
@@ -825,7 +830,7 @@ async function excelHistorial() {
 
 async function empezarOtro() {
     if (d.filas.length && !(await confirmar('Empezar otro', 'Se borra el formulario (si no lo guardó en el historial, se pierde) y las fotos.', 'Empezar otro'))) return;
-    d = vacio(); medios = []; activa = -1; vezFotos++;
+    d = vacio(); medios = []; activa = -1; vezFotos++; pidio = false;
     quitar(BORRADOR);
     $('dz-dibujo').hidden = true; $('dz-buscar-estado').textContent = ''; $('dz-guardado').textContent = '';
     pintarTodo(); pintarHistorial();
@@ -846,7 +851,7 @@ async function abrirDeVisita(id) {
     var x = descuentoDeVisita(r, LOTES, vacio());
     if (x.error) return toast(x.error);
     if (d.filas.length && !(await confirmar('Hay un documento sin terminar', 'En el formulario está ' + textoLotes(d.filas) + '. Si sigue, se reemplaza por el de la visita ' + id + ' (lo guardado en el historial no cambia).', 'Reemplazar'))) return;
-    d = x.descuento; medios = [{ fotos: [] }]; activa = -1; vezFotos++;
+    d = x.descuento; medios = [{ fotos: [] }]; activa = -1; vezFotos++; pidio = false;
     pintarTodo();
     await abrirDibujo(0);
     var f = d.filas[0], c = centroAnillos(geometrias[f.mr + '|' + f.lote]), n = c ? comunaDe(c[0], c[1], await cargarComunas()) : '';
