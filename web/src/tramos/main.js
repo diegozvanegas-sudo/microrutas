@@ -15,6 +15,7 @@ import { TIPOS, HALLAZGOS, nombreTipo, mensajeTramo, nuevoIdTramo, normalTramo, 
     cuentaTramos, geoVacia, textoZona } from './tramos.js';
 // Zona de cada tramo y su color: los mismos del filtro del Mapa rápido (se usan, no se cambian)
 import { zonaDe, zonas as zonasDe, colorZona } from '../mapa/tramos_filtro.js';
+import { textoError } from '../errores.js';
 
 var BASE = 'tramos_base', LOCALES = 'tramos_locales', PREF = 'tramos_pref';
 var COLUMNAS = 'id, fecha, zona, tramo, tipo, estado, hallazgos, companero, menciones, admin, nota, mensaje, geo, quitado, actualizado';
@@ -36,7 +37,7 @@ async function traer() {
     if (r.error) {
         sinTabla = /tramos_revisar|does not exist|schema cache/i.test(r.error.message || '');
         avisoBase(sinTabla ? 'Falta crear la tabla de tramos en la base (migración 0034_tramos_revisar.sql). Mientras tanto, lo que anote queda solo en este equipo.' :
-            'No se pudo leer la base (' + r.error.message + '). Se muestra lo guardado en este equipo.');
+            'No se pudo leer la base (' + textoError(r.error) + '). Se muestra lo guardado en este equipo.');
         return;
     }
     sinTabla = false; avisoBase('');

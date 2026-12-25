@@ -10,6 +10,7 @@ import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porComp
 import { CLASES_MENSAJE, leerBase as leerBaseInfo, copiaBase as copiaBaseInfo, viasPorZona, mensajesDe, ordenZonas } from '../base_info.js';
 import { resolverDia } from './dia_pendiente.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
+import { textoError } from '../errores.js';
 
 var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base', SIN_SUBIR = 'informes_sin_subir', VISTOS = 'informes_vistos';
 var $ = function (id) { return document.getElementById(id); };
@@ -168,7 +169,7 @@ async function abrirDia(f) {
     if (f !== fecha) return;
     if (res.error) {
         if (/informes/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla del informe en Supabase (migración 0010_informe_pendientes.sql).');
-        else toast('Sin conexión: se muestra la última copia. ' + res.error.message);
+        else toast('Se muestra la última copia: ' + textoError(res.error) + '.');
     } else if (!espera) {
         var dia = resolverDia(copia[f], !!sinSubir[f], res.data, vistos[f]);
         actividades = dia.actividades;
@@ -253,7 +254,7 @@ async function guardarBase(lista) {
     try { localStorage.setItem(BASE_COPIA, JSON.stringify(base)); } catch (e) {}
     if (!usuario) return toast('Guardado solo en este equipo (sin sesión).');
     var r = await supabase.from('informes').upsert({ usuario: usuario.id, fecha: FECHA_BASE, actividades: base, actualizado: new Date().toISOString() }, { onConflict: 'usuario,fecha' });
-    toast(r.error ? 'Quedó en este equipo, pero no en la base: ' + r.error.message : 'Listo: así va a salir en cada día nuevo.');
+    toast(r.error ? 'Quedó en este equipo, pero no en la base: ' + textoError(r.error) : 'Listo: así va a salir en cada día nuevo.');
 }
 function contarBase() {
     var n = leerBase($('base-texto').value).length;

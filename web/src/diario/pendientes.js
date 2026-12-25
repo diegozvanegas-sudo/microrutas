@@ -6,6 +6,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { borrarFila } from '../borrar.js';
 import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, MOMENTOS } from './comun.js';
+import { textoError } from '../errores.js';
 
 var CACHE = 'pendientes_cache';
 var $ = function (id) { return document.getElementById(id); };
@@ -41,7 +42,7 @@ async function agregar() {
     $('btn-agregar').disabled = true;
     var res = await supabase.from('pendientes').insert(lista).select();
     $('btn-agregar').disabled = false;
-    if (res.error) return toast('No se guardó: ' + res.error.message);
+    if (res.error) return toast('No se guardó: ' + textoError(res.error) + '.');
     pendientes = pendientes.concat(res.data);
     guardarCopia();
     $('nuevo').value = '';
@@ -102,14 +103,14 @@ async function cambiar(p, cambios, aviso) {
     Object.assign(p, cambios);
     pintar();
     var res = await supabase.from('pendientes').update(cambios).eq('id', p.id);
-    if (res.error) { Object.assign(p, antes); pintar(); return toast('No se guardó: ' + res.error.message); }
+    if (res.error) { Object.assign(p, antes); pintar(); return toast('No se guardó: ' + textoError(res.error) + '.'); }
     guardarCopia();
     if (aviso) toast(aviso);
 }
 async function eliminar(p) {
     if (!confirm('¿Eliminar «' + p.texto + '»?')) return;
     try { if (await borrarFila(supabase, 'pendientes', p.id) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
-    catch (e) { return toast('No se eliminó: ' + e.message); }
+    catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
     pendientes = pendientes.filter(function (x) { return x.id !== p.id; });
     guardarCopia();
     pintar();
@@ -129,7 +130,7 @@ async function cargar() {
         try { pendientes = JSON.parse(localStorage.getItem(CACHE)) || []; } catch (e) { pendientes = []; }
         pintar();
         if (/pendientes/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla de pendientes en Supabase (migración 0010_informe_pendientes.sql).');
-        else toast('Sin conexión: se muestra la última copia. ' + res.error.message);
+        else toast('Se muestra la última copia: ' + textoError(res.error) + '.');
         return;
     }
     pendientes = res.data;

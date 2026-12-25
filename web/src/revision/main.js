@@ -18,6 +18,7 @@ import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarca
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
+import { textoError } from '../errores.js';
 
 var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', MARCA_REV = 'revisiones_marca', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
@@ -326,7 +327,7 @@ async function eliminar(id) {
     if (cola[id]) { delete cola[id]; escribir(COLA, cola); }
     if (revisiones.some(function (r) { return r.id === id; })) {
         try { if (await borrarFila(supabase, 'revisiones', id) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
-        catch (e) { return toast('No se eliminó: ' + e.message); }
+        catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
         revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones);
     }
     pintarLista();

@@ -13,6 +13,7 @@ import { leerReportes, cruzar, soloCuadrillas, cierresDeCuadrillas, sumarDias, d
 import { crearGuardado } from './guardado.js';
 import { iniciarLlenar } from './llenar_ui.js';
 import { iniciarDetalle } from './detalle_ui.js';
+import { textoError } from '../errores.js';
 
 var PROG_CACHE = 'programacion_cache';
 var LOTES = window.direccionesLotes || {};
@@ -204,7 +205,7 @@ async function cargarProg(file) {
         pintar();
     } catch (e) {
         pintar();
-        $('cz-prog-estado').innerHTML = '<span class="cz-falta">No se pudo leer el Excel: ' + esc(e.message) + '. Revise que sea el de programación del mes.</span>';
+        $('cz-prog-estado').innerHTML = '<span class="cz-falta">No se pudo leer el Excel: ' + esc(textoError(e)) + '. Revise que sea el de programación del mes.</span>';
     } finally {
         $('cz-elegir').disabled = false; $('cz-archivo').value = '';
     }

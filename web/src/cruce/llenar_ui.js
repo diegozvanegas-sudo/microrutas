@@ -5,6 +5,7 @@ import { esc } from '../subsanaciones/util.js';
 import { filasHoja } from '../subsanaciones/programacion.js';
 import { diaCorto } from './cruce.js';
 import { leerDestinos, ejecuciones, planLlenado, aplicar, nombreLleno } from './llenar_excel.js';
+import { textoError } from '../errores.js';
 
 var turno = 0, libro = null, archivo = '', plan = null;
 
@@ -124,7 +125,7 @@ async function leer(file, op) {
         $('ll-bajar').disabled = !plan.cambios.length;
     } catch (e) {
         if (t !== turno) return;
-        $('ll-estado').innerHTML = '<span class="cz-falta">No se pudo leer el Excel: ' + esc(e.message) + '. Revise que sea el de programación del mes.</span>';
+        $('ll-estado').innerHTML = '<span class="cz-falta">No se pudo leer el Excel: ' + esc(textoError(e)) + '. Revise que sea el de programación del mes.</span>';
     } finally {
         if (t === turno) $('ll-elegir').disabled = false;
         $('ll-archivo').value = '';

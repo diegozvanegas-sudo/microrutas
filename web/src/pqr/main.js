@@ -15,6 +15,7 @@ import { camposDe } from './campos.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
+import { textoError } from '../errores.js';
 
 var CACHE = 'pqr_cache', MARCA_PQR = 'pqr_cache_marca';
 var $ = function (id) { return document.getElementById(id); };
@@ -224,7 +225,7 @@ async function cargar() {
         pintarLista();
         var msg = e && e.message || String(e);
         if (/pqrs/.test(msg) && /exist|schema/i.test(msg)) toast('Falta crear la tabla de PQR en Supabase (migración 0009_pqr.sql).');
-        else toast('Sin conexión: se muestra la última copia. ' + msg);
+        else toast('Se muestra la última copia: ' + textoError(e) + '.');
         return;
     }
     var ap = aplicarDelta(copia, llegaron, p.completo, marca, usuario, dia, 'id');
@@ -668,7 +669,7 @@ async function leerFoto(file) {
         if (leerTexto()) aviso.textContent = '✓ Foto leída. Revise los datos: el lector a veces cambia letras o números.';
         else aviso.hidden = true;   // repetida: lo dice el aviso rojo
     } catch (e) {
-        aviso.textContent = 'No se pudo leer la foto (' + (e && e.message || e) + '). Copie el texto y péguelo.';
+        aviso.textContent = 'No se pudo leer la foto (' + textoError(e) + '). Copie el texto y péguelo.';
     } finally {
         if (worker) worker.terminate();
         $('btn-foto').disabled = false;
@@ -777,7 +778,7 @@ async function leerVarias(files) {
                 var texto = r.data.text.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n');
                 if (!texto) it.error = 'no tiene texto';
                 else { var c = camposDeTexto(texto); it.texto = c.texto; it.campos = c.campos; }
-            } catch (e) { it.error = String(e && e.message || e); }
+            } catch (e) { it.error = textoError(e); }
             if (vez !== loteVez) return;
             it.listo = true;
             $('va-lista').insertAdjacentHTML('beforeend', filaVarias(it, i));
@@ -785,7 +786,7 @@ async function leerVarias(files) {
         }
         estado.textContent = '✓ Listo: ' + lote.length + (lote.length === 1 ? ' foto leída' : ' fotos leídas') + '. Revise los datos: el lector a veces cambia letras o números.';
     } catch (e) {
-        if (vez === loteVez) estado.textContent = 'No se pudo preparar el lector (' + (e && e.message || e) + '). Revise la conexión a internet e intente de nuevo.';
+        if (vez === loteVez) estado.textContent = 'No se pudo preparar el lector (' + textoError(e) + '). Intente de nuevo.';
     } finally {
         if (worker) worker.terminate();
         if (vez === loteVez) { loteLeyendo = false; $('va-elegir').disabled = false; refrescarVarias(); }
@@ -798,7 +799,7 @@ async function guardarVarias() {
     var b = $('va-guardar'), ahora = new Date().toISOString();
     b.disabled = true; b.textContent = 'Guardando…';
     var res = await supabase.from('pqrs').insert(elegidos.map(function (it) { return filaDeLote(it, ahora); })).select();
-    if (res.error) { refrescarVarias(); return toast('No se guardaron: ' + res.error.message + '. Revise la conexión e intente de nuevo.'); }
+    if (res.error) { refrescarVarias(); return toast('No se guardaron: ' + textoError(res.error) + '.'); }
     pqrs = res.data.concat(pqrs);
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
     $('dlg-varias').close();
@@ -864,7 +865,7 @@ async function guardar(estado) {
     var res = actual ? await supabase.from('pqrs').update(f).eq('id', actual.id).select().single()
                      : await supabase.from('pqrs').insert(f).select().single();
     ['btn-guardar', 'btn-respondido', 'btn-trasladado', 'btn-poda'].forEach(function (id) { $(id).disabled = false; });
-    if (res.error) return toast('No se guardó: ' + res.error.message);
+    if (res.error) return toast('No se guardó: ' + textoError(res.error) + '.');
     actual = res.data;
     pqrs = [actual].concat(pqrs.filter(function (p) { return p.id !== actual.id; }));
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
@@ -883,7 +884,7 @@ var SOLO_SUYO = 'Lo registró otra persona: solo ella lo puede cambiar o borrar.
 // Borra el PQR de la base y de la copia del equipo -> true si se borró
 async function borrar(p) {
     try { if (await borrarFila(supabase, 'pqrs', p.id) === 'ajeno') { toast(SOLO_SUYO); return false; } }
-    catch (e) { toast('No se eliminó: ' + e.message); return false; }
+    catch (e) { toast('No se eliminó: ' + textoError(e) + '.'); return false; }
     pqrs = pqrs.filter(function (x) { return x.id !== p.id; });
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
     toast('PQR ' + (p.radicado ? p.radicado + ' ' : '') + 'eliminado.');

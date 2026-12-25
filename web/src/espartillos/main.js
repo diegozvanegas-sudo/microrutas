@@ -13,6 +13,7 @@ import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
 import { leerDatos } from '../subsanaciones/lotegps.js';
 import { armarLista, filtrar, resumenPorZona, enlaces, SIN_ZONA } from './espartillos.js';
+import { textoError } from '../errores.js';
 
 var PROG_CACHE = 'programacion_cache', PREF = 'es_pref', MAX = 150, progBase = null;
 var datos = null, progDatos = null, cargadas = null, mostrar = MAX, ocupado = false;
@@ -91,7 +92,7 @@ async function cargarProg(file) {
         toast('Programación de ' + prog.mes + ' cargada: ' + plural((prog.sif.esp || { total: 0 }).total, 'espartillo programado', 'espartillos programados') + '.');
         await armar(false);
     } catch (e) {
-        $('es-prog-msg').innerHTML = '<span class="es-falta">No se pudo leer el Excel: ' + esc(e.message) + '. Revise que sea el de programación del mes.</span>';
+        $('es-prog-msg').innerHTML = '<span class="es-falta">No se pudo leer el Excel: ' + esc(textoError(e)) + '. Revise que sea el de programación del mes.</span>';
     } finally {
         if ($('es-elegir')) $('es-elegir').disabled = false;
         $('es-archivo').value = '';

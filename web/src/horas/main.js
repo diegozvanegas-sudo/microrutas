@@ -14,6 +14,7 @@ import { textoDias, NOMBRES_DIAS, TURNO } from '../horarios/horarios.js';
 import { horariosGuardados, textoGuardados } from '../horarios/guardado.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
 import { sinFormulasCompartidas, hojaDeTrabajo } from './libro.js';
+import { textoError } from '../errores.js';
 
 var $ = function (id) { return document.getElementById(id); };
 var archivos = { extras: null, cumplimiento: null };   // extras: { nombre, buffer }; cumplimiento: [{ nombre, buffer }] (uno o varios)
@@ -110,7 +111,7 @@ async function procesar() {
         $('resultado').hidden = false;
         pintar();
     } catch (e) {
-        $('estado').textContent = '⚠ ' + e.message;
+        $('estado').textContent = '⚠ ' + textoError(e);
     }
 }
 

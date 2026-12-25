@@ -41,6 +41,7 @@ import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId, elegirCarpeta as driveElegirCarpeta, cancelarSelector as driveCancelarSelector } from '../drive.js';
 import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola } from './cola_visitas.js';
 import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
+import { textoError } from '../errores.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
@@ -3564,7 +3565,7 @@ export function iniciar(api, CFG) {
                     hechos.push(mesCorto(r.mes) + ' (' + r.n + ' lotes' + (b.estado === 'equipo' ? ', solo en este equipo' : b.estado === 'ya' ? ', ya estaba en la base' : '') + ')' +
                         (r.corrido ? ' — el nombre decía ' + mesCorto(mesNombre) + ', pero las fechas son de ' + mesCorto(r.mes) : ''));
                     if (b.aviso) progAviso = b.aviso;
-                } catch (e) { errores.push(files[i].name + ': ' + e.message); }
+                } catch (e) { errores.push(files[i].name + ': ' + textoError(e)); }
             }
             if (hechos.length) { guardarHist(); cargarHistBase(); }
         } catch (e) { errores.push('No se pudo abrir el lector de Excel: ' + e.message); }
@@ -3975,7 +3976,7 @@ export function iniciar(api, CFG) {
             pintarProg();
             toast('Programación de ' + prog.mes + ' cargada: ' + (prog.q1.length + prog.q2.length) + ' lotes.');
         } catch (e) {
-            $('prog-estado').innerHTML = '<span class="aviso-fotos">No se pudo leer el Excel: ' + esc(e.message) + '</span>';
+            $('prog-estado').innerHTML = '<span class="aviso-fotos">No se pudo leer el Excel: ' + esc(textoError(e)) + '</span>';
         } finally {
             $('prog-elegir').disabled = false;
         }
