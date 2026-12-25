@@ -1014,6 +1014,7 @@ export function iniciar(api, CFG) {
     function guardarVisita(r) {
         ocupado(true);
         var era = editando, veniaDeRuta = desdeRuta, local = era && esLocal(era.ID);
+        if (local && era.CLAVE) r.CLAVE = era.CLAVE;   // el mismo identificador: si ya había entrado, no se repite (0047)
         var peticion = era && !local ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
         peticion.then(function (d) {
             var nuevo = canonico(d.registro);

@@ -145,6 +145,7 @@ function conRed() { if (typeof navigator !== 'undefined' && navigator.onLine ===
 export function crearApi(supabase) {
     // Nombres de todos los ítems (activos o no) por tipo: sirven para separar las respuestas del resto del registro
     var nombres = null;
+    var sinClave = false;
 
     async function cargarItems() {
         var filas = revisar(await supabase.from('items').select('tipo, nombre, activo, orden').order('orden'));
@@ -244,7 +245,21 @@ export function crearApi(supabase) {
             var u = (await supabase.auth.getUser()).data.user;
             if (u) f.registrado_por = u.email;
         }
-        return { registro: aRegistro(revisar(await supabase.from('visitas').insert(f).select().single())) };
+        // Identificador del equipo (0047): queda en el registro, así la cola manda el mismo y la base no acepta dos
+        if (!registro.CLAVE) registro.CLAVE = crypto.randomUUID();
+        if (!sinClave) f.clave = registro.CLAVE;
+        var res = await supabase.from('visitas').insert(f).select().single();
+        if (res.error && f.clave && (res.error.code === 'PGRST204' || res.error.code === '42703') && /clave/.test(res.error.message || '')) {
+            sinClave = true;   // la base todavía no tiene la 0047
+            delete f.clave;
+            res = await supabase.from('visitas').insert(f).select().single();
+        }
+        if (res.error && res.error.code === '23505' && /visitas_clave/.test(res.error.message || '')) {
+            // Ya había entrado. Si después se corrigió en el equipo, queda lo último
+            res = await supabase.from('visitas').select('*').eq('clave', f.clave).single();
+            if (res.data && !mismaVisita(res.data, f)) res = await supabase.from('visitas').update(f).eq('id', res.data.id).select().single();
+        }
+        return { registro: aRegistro(revisar(res)) };
     }
 
     async function actualizar(id, registro) {

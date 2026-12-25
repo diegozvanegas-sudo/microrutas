@@ -48,8 +48,9 @@ export function encolar(cola, op) {
         return cola;
     }
     if (i !== -1 && cola[i].accion === 'crear') {
+        var clave = (cola[i].registro || {}).CLAVE;   // el identificador de la visita no cambia al corregirla (0047)
         cola[i] = Object.assign({}, cola[i], {
-            registro: op.registro, tipo: op.tipo || cola[i].tipo, t: op.t, pendiente: true, subiendo: 0
+            registro: clave ? Object.assign({}, op.registro, { CLAVE: clave }) : op.registro, tipo: op.tipo || cola[i].tipo, t: op.t, pendiente: true, subiendo: 0
         });
         return cola;
     }
