@@ -76,6 +76,7 @@
             </div>
             <span id="cz-quincena" class="sub"></span>
             <button type="button" class="secundario cz-copiar" id="cz-copiar">📋 Copiar resumen</button>
+            <button type="button" class="secundario" id="cz-mes" title="Cumplimiento, visitas vencidas y descuentos del mes, por cuadrilla">📄 Cierre del mes</button>
         </div>
         <div id="cz-cuenta" class="cz-cuenta"></div>
         <details id="cz-avisos" class="cz-plegable cz-avisos" hidden>
@@ -92,6 +93,20 @@
     <p class="nota-privada">Los reportes pegados quedan guardados para cruzarlos cualquier día; el texto del cuadro se borra al cargarlos.</p>
 </main>
 <div class="toast" id="toast"></div>
+<dialog id="dlg-mes" aria-labelledby="ms-titulo">
+    <div class="cuerpo">
+        <h2 id="ms-titulo">📄 Cierre del mes por cuadrilla</h2>
+        <p class="sub cz-ll-ayuda">Lo ejecutado contra lo programado, las visitas del mes con el plazo vencido y el área descontada, comparado con el mes anterior.
+            Si arriba eligió cuadrillas, salen solo esas.</p>
+        <label class="cz-ms-mes">Mes <select id="ms-mes"></select></label>
+        <div id="ms-res" class="cz-ll-res" aria-live="polite"></div>
+        <div class="pie">
+            <button type="button" class="secundario" id="ms-cerrar">Cerrar</button>
+            <button type="button" class="secundario" id="ms-copiar" disabled>📋 Copiar</button>
+            <button type="button" class="primario" id="ms-excel" disabled>⬇️ Excel</button>
+        </div>
+    </div>
+</dialog>
 <dialog id="dlg-detalle" aria-labelledby="dt-titulo">
     <div class="cuerpo">
         <h2 id="dt-titulo">📋 Detalle de los reportes</h2>

@@ -13,6 +13,7 @@ import { leerReportes, cruzar, soloCuadrillas, cierresDeCuadrillas, sumarDias, d
 import { crearGuardado } from './guardado.js';
 import { iniciarLlenar } from './llenar_ui.js';
 import { iniciarDetalle } from './detalle_ui.js';
+import { iniciarCierreMes } from './cierre_mes_ui.js';
 import { textoError } from '../errores.js';
 
 var PROG_CACHE = 'programacion_cache';
@@ -277,6 +278,8 @@ async function arrancar() {
     iniciarDetalle(function () { return reportes; });
     $('cz-texto').addEventListener('input', function () { $('cz-limpiar').hidden = !this.value; });
     $('cz-limpiar').onclick = function () { $('cz-texto').value = ''; $('cz-rep-estado').textContent = ''; this.hidden = true; $('cz-texto').focus(); };
+    iniciarCierreMes({ supabase: configurado ? supabase : null, prog: function () { return progDatos && progDatos.prog; }, reportes: function () { return reportes; },
+        cuads: function () { return progDatos ? cuadActivas(todasCuad(progDatos.prog)) : []; }, hoy: hoy, toast: toast, copiar: copiar });
     $('cz-fecha').onchange = pintar;
     $('cz-antes').onclick = function () { moverFecha(-1); };
     $('cz-despues').onclick = function () { moverFecha(1); };
