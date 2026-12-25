@@ -9,7 +9,8 @@
 //   api.enviar('crear', { registro, tipo })      -> { registro }
 //     con unaVez: true (cola sin señal), si ya hay una idéntica de la misma persona devuelve esa y no crea otra
 //   api.enviar('actualizar', { id, registro })   -> { registro }
-//   api.enviar('eliminar', { id })               -> { eliminado }
+//   api.enviar('eliminar', { id })               -> { eliminado, fila, propia }
+//   api.enviar('restaurar', { fila })            -> { registro }   (la fila que devolvió «eliminar»; solo las propias)
 //   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
 
 import { marcaDe, porPartes } from './delta.js';
@@ -273,9 +274,16 @@ export function crearApi(supabase) {
     }
 
     async function eliminar(id) {
-        var filas = revisar(await supabase.from('visitas').delete().eq('id', id).select('id'));
+        var filas = revisar(await supabase.from('visitas').delete().eq('id', id).select('*'));
         if (!filas.length) throw new Error('No existe el registro ' + id);
-        return { eliminado: id };
+        var u = (await supabase.auth.getUser()).data.user;
+        return { eliminado: id, fila: filas[0], propia: !!u && filas[0].creado_por === u.id };
+    }
+    // ↶ Deshacer: la misma visita, con su número. La base pone como dueña a quien guarda: solo se ofrece con las propias
+    async function restaurar(fila) {
+        var u = (await supabase.auth.getUser()).data.user;
+        if (!u || fila.creado_por !== u.id) throw new Error('La registró otra persona');
+        return { registro: aRegistro(revisar(await supabase.from('visitas').insert(fila).select().single())) };
     }
 
     async function guardarRuta(cuadrilla, paradas) {
@@ -294,6 +302,7 @@ export function crearApi(supabase) {
             if (accion === 'crear') return await crear(datos.registro || {}, datos.tipo, datos.unaVez);
             if (accion === 'actualizar') return await actualizar(datos.id, datos.registro || {});
             if (accion === 'eliminar') return await eliminar(datos.id);
+            if (accion === 'restaurar') return await restaurar(datos.fila);
             if (accion === 'guardar_ruta') return await guardarRuta(datos.cuadrilla, datos.paradas);
         } catch (e) { throw error(e); }
         throw new Error('Acción no válida: ' + accion);

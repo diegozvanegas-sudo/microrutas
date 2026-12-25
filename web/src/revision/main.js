@@ -6,7 +6,8 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
-import { borrarFila } from '../borrar.js';
+import { borrarFila, reponerFila } from '../borrar.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { esc, hoy, nombreDia } from '../diario/comun.js';
 import { subirSN } from '../mapa/cola_sn.js';
 import { esFestivo } from '../horas/distribucion.js';
@@ -333,14 +334,20 @@ async function cargar() {
 // El administrador ve las de todos, pero la base solo deja cambiar o borrar a quien la registró
 function esAjena(r) { return !!(r.usuario && usuarioId && r.usuario !== usuarioId); }
 async function eliminar(id) {
-    if (!window.confirm('¿Eliminar esta revisión? No se puede deshacer.')) return;
+    if (!window.confirm('¿Eliminar esta revisión?')) return;
+    var sinSubir = cola[id], fila = null;
     if (cola[id]) { delete cola[id]; escribir(COLA, cola); }
     if (revisiones.some(function (r) { return r.id === id; })) {
-        try { if (await borrarFila(supabase, 'revisiones', id) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
+        try { if (await borrarFila(supabase, 'revisiones', id, function (f) { fila = f; }) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
         catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
         revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones);
     }
     pintarLista();
+    if (fila || sinSubir) ofrecerDeshacer('Revisión eliminada.', async function () {
+        if (fila) { fila = await reponerFila(supabase, 'revisiones', fila); revisiones = revisiones.filter(function (r) { return r.id !== id; }).concat([fila]); escribir(CACHE, revisiones); }
+        if (sinSubir) { cola[id] = sinSubir; escribir(COLA, cola); sincronizar(); }
+        pintarLista();
+    });
 }
 
 // ---------- Lo revisado en el día y el reporte ----------

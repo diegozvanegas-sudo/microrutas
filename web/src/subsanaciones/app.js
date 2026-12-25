@@ -3,6 +3,7 @@
 import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { esc, norm, valorItem, hoy, aInput, aTexto, dias, claveFecha, claveRegistro, textoDias, marca, textoCarga, cargaDeTexto, horaCarga, metros, textoDist } from './util.js';
 import { $, toast, aviso, confirmar } from './ui.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { permitida } from '../sesion.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
@@ -499,15 +500,29 @@ export function iniciar(api, CFG) {
     }
     function borrar(id) {
         if (esLocal(id)) {
+            var op = colaVisitas.find(function (x) { return x.id === id; });
             try { dejarBajaEnCola(id); } catch (e) { toast('No se eliminó: el almacenamiento del equipo está lleno.'); return Promise.resolve(false); }
-            toast('Eliminada de este equipo');
+            if (!op) toast('Eliminada de este equipo');
+            else ofrecerDeshacer('Visita eliminada de este equipo.', async function () {
+                cambiarCola(function (c) { return encolar(c, op); });
+                ponerColaEnLista();
+                pintar();
+            });
             return Promise.resolve(true);
         }
         toast('Eliminando ' + id + '…');
-        return enviar('eliminar', { id: id }).then(function () {
+        return enviar('eliminar', { id: id }).then(function (d) {
             try { cambiarCola(function (c) { return confirmarCola(c, id, null); }); } catch (e) { /* la fila ya no está; se limpia al leer */ }
             quitarDeLaLista(id);
-            toast('Eliminado ' + id);
+            if (!d.propia) toast('Eliminado ' + id);
+            else ofrecerDeshacer('Visita ' + id + ' eliminada.', async function () {
+                var r = canonico((await enviar('restaurar', { fila: d.fila })).registro);
+                try { cambiarCola(function (c) { return c.filter(function (x) { return x.id !== id; }); }); } catch (e) { /* la visita ya está en la base */ }
+                registros = [r].concat(registros.filter(function (x) { return x.ID !== r.ID; }));
+                ordenarRegistros();
+                guardarCache();
+                pintar();
+            });
             return true;
         }).catch(function (err) {
             if (!esErrorDeRed(err)) throw err;

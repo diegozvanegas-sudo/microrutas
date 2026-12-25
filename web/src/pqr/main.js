@@ -10,7 +10,8 @@ import { textoLlamado, PUNTOS } from './llamados.js';
 import { hojaPqr, descargarPqr, respondidoEl, enFechas, filasPqrParaCopiar } from './excel.js';
 import { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } from './lote.js';
 import { revisarRespuesta, huecosDe } from './validar.js';
-import { borrarFila } from '../borrar.js';
+import { borrarFila, reponerFila } from '../borrar.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { camposDe } from './campos.js';
 import { crearBorradores, cambio as cambioFila, hayAlgo } from './borrador.js';
 import { subirCola } from './cola.js';
@@ -977,7 +978,7 @@ async function guardar(estado) {
     cerrarPqr();   // vuelve a la lista con el mismo filtro (Todos, Abiertos…)
 }
 async function eliminar() {
-    if (!actual || !confirm('¿Eliminar el PQR ' + (actual.radicado || '') + '? No se puede deshacer.')) return;
+    if (!actual || !confirm('¿Eliminar el PQR ' + (actual.radicado || '') + '?')) return;
     if (await borrar(actual)) { alAbrir = null; cerrarPqr(); }
 }
 // El administrador ve los de todos, pero la base solo deja cambiar o borrar a quien lo registró
@@ -985,13 +986,22 @@ function esAjeno(p) { return !!(p && p.usuario && usuarioSesion && p.usuario !==
 var SOLO_SUYO = 'Lo registró otra persona: solo ella lo puede cambiar o borrar.';
 // Borra el PQR de la base y de la copia del equipo -> true si se borró
 async function borrar(p) {
-    try { if (await borrarFila(supabase, 'pqrs', p.id) === 'ajeno') { toast(SOLO_SUYO); return false; } }
+    var fila = null;
+    try { if (await borrarFila(supabase, 'pqrs', p.id, function (f) { fila = f; }) === 'ajeno') { toast(SOLO_SUYO); return false; } }
     catch (e) { toast('No se eliminó: ' + textoError(e) + '.'); return false; }
     pqrs = pqrs.filter(function (x) { return x.id !== p.id; });
     borradores.quitar(p.id);
     pintarBorradores();
     try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) {}
-    toast('PQR ' + (p.radicado ? p.radicado + ' ' : '') + 'eliminado.');
+    var txt = 'PQR ' + (p.radicado ? p.radicado + ' ' : '') + 'eliminado.';
+    if (!fila) toast(txt);
+    else ofrecerDeshacer(txt, async function () {
+        var r = await reponerFila(supabase, 'pqrs', fila);
+        pqrs = [r].concat(pqrs.filter(function (x) { return x.id !== r.id; }));
+        try { localStorage.setItem(CACHE, JSON.stringify(pqrs)); } catch (e) { /* queda en la base */ }
+        pintarLista();
+        toast('✓ PQR recuperado.');
+    });
     return true;
 }
 

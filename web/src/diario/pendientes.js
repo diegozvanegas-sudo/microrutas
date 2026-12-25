@@ -4,7 +4,8 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { borrarFila } from '../borrar.js';
+import { borrarFila, reponerFila } from '../borrar.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, MOMENTOS } from './comun.js';
 import { textoError } from '../errores.js';
 
@@ -111,11 +112,18 @@ async function cambiar(p, cambios, aviso) {
 }
 async function eliminar(p) {
     if (!confirm('¿Eliminar «' + p.texto + '»?')) return;
-    try { if (await borrarFila(supabase, 'pendientes', p.id) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
+    var fila = null;
+    try { if (await borrarFila(supabase, 'pendientes', p.id, function (f) { fila = f; }) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
     catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
     pendientes = pendientes.filter(function (x) { return x.id !== p.id; });
     guardarCopia();
     pintar();
+    if (fila) ofrecerDeshacer('Pendiente eliminado.', async function () {
+        var r = await reponerFila(supabase, 'pendientes', fila);
+        pendientes = pendientes.filter(function (x) { return x.id !== r.id; }).concat([r]);
+        guardarCopia();
+        pintar();
+    });
 }
 function terminarEdicion(guardar) {
     var input = $('lista').querySelector('.editar'), p = pendientes.find(function (x) { return x.id === editando; });
