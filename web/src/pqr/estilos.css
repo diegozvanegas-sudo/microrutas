@@ -1,3 +1,4 @@
+@import '../ventanas.css';
 :root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --ok: #15803d; --ok-bg: #dcfce7; --aviso: #92400e; --aviso-bg: #fef3c7; --pend: #b91c1c; --pend-bg: #fee2e2; }
 * { box-sizing: border-box; }
@@ -68,7 +69,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .propuesta .cab b { flex: 1; }
 .propuesta p { margin: 0; font-size: 14px; white-space: normal; }
 
-.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
          font-size: 14px; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; }
 #toast.ver { opacity: 1; }
@@ -78,8 +78,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 }
 /* Ventana de ingreso (src/sesion.js) */
 /* Llamado de atención a la cuadrilla */
-/* Mientras está abierta una ventana, la página de atrás no se mueve */
-html:has(dialog[open]) { overflow: hidden; }
 /* Se agranda o achica arrastrando la esquina de abajo a la derecha, o con ⤢ a pantalla completa; el mensaje ocupa lo que sobra */
 #dlg-llamado { border: 0; width: min(720px, calc(100% - 24px)); height: min(780px, calc(100dvh - 24px)); max-width: 100vw; max-height: 100dvh;
                min-width: 300px; min-height: 360px; border-radius: 14px; padding: 0; box-shadow: 0 20px 50px rgba(15, 45, 35, .3);
@@ -220,10 +218,6 @@ html:has(dialog[open]) { overflow: hidden; }
     #vista-pqr > :not(.tarjeta-pqr) { grid-column: 1 / -1; }
 }
 
-/* Margen interno de todas las ventanas: nada pegado al borde (cada ventana puede cambiarlo con su id) */
-dialog > .cuerpo { padding: 18px; }
-dialog h2 { font-size: 18px; }
-@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
 
 /* Plantilla aprobada por EMVARIAS: primera y marcada */
 .propuesta.oficial { order: -1; border-color: #86c5a8; background: #f1f8f4; }

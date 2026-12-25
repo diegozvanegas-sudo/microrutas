@@ -1,3 +1,4 @@
+@import '../ventanas.css';
 :root { --brand: #167a55; --brand-dark: #0f6847; --ink: #1f2937; --muted: #586779; --line: #dce4e8; --surface: #ffffff; --bg: #f3f6f5;
         --pend: #b91c1c; --pend-bg: #fee2e2; --ok: #15803d; --ok-bg: #dcfce7; --sn: #1d4ed8; --sn-bg: #dbeafe; }
 * { box-sizing: border-box; }
@@ -12,7 +13,6 @@ button, .boton { font: inherit; border-radius: 8px; border: 0; padding: 8px 14px
 .secundario { color: var(--brand); background: #edf8f3; }
 .peligro { color: var(--pend); background: var(--pend-bg); }
 .pequeno { padding: 5px 10px; font-size: 12px; }
-.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .tarjeta { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
@@ -72,11 +72,6 @@ td.acciones { white-space: nowrap; width: 1%; text-align: right; }
 .cargando { padding: 30px; text-align: center; color: var(--muted); }
 dialog { border: 0; border-radius: 14px; padding: 0; width: min(820px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 20px 50px rgba(15, 45, 35, .3); }
 dialog::backdrop { background: rgba(15, 30, 25, .45); }
-/* Margen interno de todas las ventanas: nada pegado al borde (cada ventana puede cambiarlo con su id) */
-dialog > .cuerpo { padding: 18px; }
-@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
-/* Con un formulario abierto la página de atrás no se mueve; el scroll se queda dentro del formulario */
-html:has(dialog[open]) { overflow: hidden; }
 dialog { overscroll-behavior: contain; }
 /* Título del formulario fijo arriba, con la X siempre a mano */
 #dlg h2 { position: sticky; top: 0; z-index: 5; background: var(--surface); margin: -18px -18px 14px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }

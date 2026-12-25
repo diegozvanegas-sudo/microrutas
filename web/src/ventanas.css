@@ -1,0 +1,9 @@
+/* Lo común de todas las ventanas (<dialog>) y la nota gris del final. Lo importan las hojas de contrato, diario, pqr y
+   subsanaciones (de ellas salen todas las páginas). Va primero: cada sección puede cambiarlo con el id de su ventana. */
+/* Mientras está abierta una ventana, la página de atrás no se mueve */
+html:has(dialog[open]) { overflow: hidden; }
+/* Margen interno: nada pegado al borde */
+dialog > .cuerpo { padding: 18px; }
+@media (max-width: 560px) { dialog > .cuerpo { padding: 14px; } }
+dialog h2 { font-size: 18px; }
+.nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
