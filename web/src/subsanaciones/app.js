@@ -2796,7 +2796,14 @@ export function iniciar(api, CFG) {
         var n = FILTROS.filter(function (id) { return $(id).value && id !== 'f-desde' && id !== 'f-hasta'; }).length;
         $('btn-limpiar-filtros').hidden = !n;
         $('btn-limpiar-filtros').textContent = '✕ Quitar filtros' + (n > 1 ? ' (' + n + ')' : '');
+        // Celular: con los filtros plegados, el botón dice cuáles están puestos
+        var puestos = FILTROS.filter(function (id) { return $(id).tagName === 'SELECT' && $(id).value; }).map(function (id) { return $(id).selectedOptions[0] ? $(id).selectedOptions[0].text.replace(/^💸\s*/, '').replace(/\s*\(.*/, '') : ''; });
+        $('btn-filtrar').textContent = '⚙️ Filtrar' + (puestos.length ? ' (' + puestos.length + '): ' + puestos.join(', ') : '');
+        $('btn-filtrar').classList.toggle('activo', !!puestos.length);
     }
+    [['btn-filtrar', 'ver-filtros'], ['btn-informes', 'ver-informes']].forEach(function (x) {
+        $(x[0]).onclick = function () { this.setAttribute('aria-expanded', $('filtros').classList.toggle(x[1])); };
+    });
     $('btn-limpiar-filtros').onclick = function () { FILTROS.forEach(function (id) { $(id).value = ''; }); pintar(); };
     $('btn-nuevo').onclick = function () { abrir(null); };
     $('btn-recargar').onclick = cargar;

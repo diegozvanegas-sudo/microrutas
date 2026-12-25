@@ -59,8 +59,13 @@
     </div>
     <div id="aviso"></div>
     <div class="resumen" id="resumen"></div>
-    <div class="filtros">
+    <div class="filtros" id="filtros">
         <input type="search" id="f-texto" placeholder="Buscar por microrruta, lote, interventor… (varios lotes: 481, 429, 397)" title="Pegue varios lotes (uno por renglón o separados por coma) para traerlos todos">
+        <!-- Solo en el celular: los filtros y los informes se abren con un toque (en el PC se ven siempre) -->
+        <div class="filtros-abrir">
+            <button type="button" class="secundario" id="btn-filtrar" aria-expanded="false">⚙️ Filtrar</button>
+            <button type="button" class="secundario" id="btn-informes" aria-expanded="false">📊 Informes</button>
+        </div>
         <select id="f-estado" aria-label="Estado">
             <option value="">Estado: todos</option><option value="PENDIENTE">Pendiente</option><option value="DESCUENTO">💸 Para descuento (plazo vencido)</option><option value="SUBSANADO">Subsanado</option><option value="SIN NOVEDAD">Sin novedad</option><option value="CERRADO">Lote cerrado</option>
         </select>

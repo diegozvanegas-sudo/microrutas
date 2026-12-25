@@ -32,6 +32,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .filtros input, .filtros select { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: #fff; color: var(--ink); }
 .filtros input { flex: 1; min-width: 200px; }
+.filtros-abrir { display: none; }
 .filtros #btn-resumen { min-height: 38px; }
 .filtros .rango-fechas { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; grid-column: 1 / -1; }
 .filtros .rango-fechas[hidden] { display: none; }
@@ -509,6 +510,11 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
     .filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .filtros input { grid-column: 1 / -1; min-width: 0; }
     .filtros select { min-width: 0; font-size: 13px; }
+    .filtros-abrir { display: flex; gap: 6px; grid-column: 1 / -1; }
+    .filtros-abrir button { min-height: 42px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .filtros-abrir button.activo { flex-grow: 2; box-shadow: inset 0 0 0 2px var(--brand); }
+    #filtros:not(.ver-filtros) > select, #filtros:not(.ver-filtros) > .rango-fechas { display: none; }
+    #filtros:not(.ver-informes) > button.secundario { display: none; }
     .escritorio { display: none; }
     .movil { display: block; }
     /* "+ Nueva visita" flotante, siempre a mano con el pulgar */
