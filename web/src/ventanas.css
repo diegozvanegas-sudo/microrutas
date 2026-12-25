@@ -33,3 +33,7 @@ dialog.con-x h2 { padding-right: 48px; }
 .cb-fila > div { flex: 1; min-width: 0; }
 .cb-fila > button { flex: none; min-height: 40px; }
 @media (max-width: 480px) { .cb-fila { flex-wrap: wrap; } .cb-fila > div { flex-basis: 100%; } }
+
+/* 🎤 Dictar: debajo del cuadro de texto (src/dictado.js) */
+.dictar { display: block; width: auto; margin: 6px 0 0; padding: 6px 12px; min-height: 40px; font-size: 14px; font-weight: 600; color: #0f6847; background: #edf8f3; border: 0; border-radius: 9px; cursor: pointer; }
+.dictar[aria-pressed="true"] { color: #fff; background: #b91c1c; }

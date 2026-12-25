@@ -6,6 +6,7 @@ import { $, toast, aviso, confirmar } from './ui.js';
 import { ofrecerDeshacer } from '../deshacer.js';
 import { abrirHistorial } from '../cambios_ui.js';
 import { permitida } from '../sesion.js';
+import { ponerDictado } from '../dictado.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
@@ -49,6 +50,7 @@ import { textoError } from '../errores.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
+    document.querySelectorAll('textarea[data-campo^="OBSERVACI"]').forEach(function (t) { ponerDictado(t, toast); });
     var LOTES = window.direccionesLotes || {};
     // Espartillos (data/espartillos_lotes.js): aparte de LOTES para no sumarlos al cumplimiento ni a las listas de lotes
     var ESP = window.espartillosLotes || {};

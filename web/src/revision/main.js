@@ -21,6 +21,7 @@ import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } fr
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import { textoError } from '../errores.js';
+import { ponerDictado } from '../dictado.js';
 
 var COLA = 'revisiones_cola', CACHE = 'revisiones_cache', MARCA_REV = 'revisiones_marca', BORRADOR = 'revision_borrador';
 var $ = function (id) { return document.getElementById(id); };
@@ -581,6 +582,7 @@ function copiar() {
 }
 
 function arrancarEventos() {
+    ['r-despacho', 'r-vias', 'r-rcd', 'r-otras'].forEach(function (id) { ponerDictado($(id), toast); });
     $('tipos').onclick = function (ev) {
         var b = ev.target.closest('[data-tipo]');
         if (!b || b.dataset.tipo === form.tipo) return;

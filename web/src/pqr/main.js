@@ -16,6 +16,8 @@ import { camposDe } from './campos.js';
 import { crearBorradores, cambio as cambioFila, hayAlgo } from './borrador.js';
 import { subirCola } from './cola.js';
 import { plazoPqr, porVencer } from './plazo.js';
+import { pqrCercanos } from './cercanos.js';
+import { ponerDictado } from '../dictado.js';
 import { esErrorDeRed } from '../subsanaciones/cola_visitas.js';
 import { imagenDePegado, leerPortapapeles } from './pegar.js';
 import { htmlHoja } from '../subsanaciones/excel.js';
@@ -595,6 +597,21 @@ function pintarPunto(dir, c, capa, texto, aprox) {
     // La zona del formulario se llena sola (solo el número); lo que se escribió a mano se respeta
     var zona = $('v-zona');
     if (z && (!zona.value || zona.dataset.auto)) { zona.value = z.replace(/^zona\s*/i, ''); zona.dataset.auto = '1'; }
+    avisarCercanos(dir, c);
+}
+// PQR a menos de 100 m. Las demás direcciones se ubican solo con las placas guardadas en la app: no se consulta nada afuera
+function avisarCercanos(dir, c) {
+    pqrCercanos(c, dir, actual ? actual.id : '', pqrs, {
+        leer: function (t) { return window.leerDireccion ? window.leerDireccion(t) : null; }, coords: puntoEscrito, hoy: hoy(),
+        ubicar: function (d) { return window.placasOficiales ? window.placasOficiales.buscar(d).then(function (o) { return o && o.punto; }) : null; },
+    }).then(function (l) {
+        if (ubicada !== dir || !l.length) return;
+        var viejo = $('ubicacion').querySelector('.cercanos');
+        if (viejo) viejo.remove();
+        $('ubicacion').insertAdjacentHTML('beforeend', '<div class="cercanos"><b>⚠ Hay ' + l.length + ' PQR a menos de 100 m</b> <span class="sub">(últimos 4 meses). Puede ser el mismo caso.</span><div class="cercanos-lista">' +
+            l.slice(0, 5).map(function (x) { return '<button type="button" class="secundario pequeno" data-cercano="' + esc(x.p.id) + '">ID ' + esc(x.p.radicado || 'sin número') + ' · a ' + x.m + ' m</button>'; }).join('') +
+            (l.length > 5 ? '<span class="sub">y ' + (l.length - 5) + ' más</span>' : '') + '</div></div>');
+    }, function () { /* es solo un aviso */ });
 }
 function ubicar(dir) {
     ubicada = dir;
@@ -1237,6 +1254,13 @@ async function arrancar() {
     $('ya-existe').onclick = function (ev) {
         var b = ev.target.closest('[data-abrir-repetido]');
         if (b) abrir(pqrs.find(function (p) { return p.id === b.dataset.abrirRepetido; }));
+    };
+    ['texto', 'v-obs', 'respuesta'].forEach(function (id) { ponerDictado($(id), toast); });
+    $('ubicacion').onclick = function (ev) {
+        var b = ev.target.closest('[data-cercano]'), p = b && pqrs.find(function (x) { return x.id === b.dataset.cercano; });
+        if (!p) return;
+        if (!guardarBorrador() && !confirm('Este equipo no tiene espacio para guardar el borrador. Si abre el otro PQR se pierde lo que no ha guardado. ¿Abrirlo?')) return;
+        abrir(p);
     };
     $('btn-volver').onclick = function () {
         if (!guardarBorrador() && !confirm('Este equipo no tiene espacio para guardar el borrador. Si vuelve a la lista se pierde lo que no ha guardado. ¿Volver?')) return;
