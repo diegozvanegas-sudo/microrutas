@@ -1154,3 +1154,9 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
     .nota-estilos { gap: 10px; }
     .nota-estilos button { width: 36px; height: 36px; }
 }
+
+/* 📷 Fotos guardadas en este equipo que faltan por subir a Drive */
+.ev-cola { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 12px 14px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 12px; }
+.ev-cola[hidden] { display: none; }
+.ev-cola span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.ev-cola button { min-height: 44px; }

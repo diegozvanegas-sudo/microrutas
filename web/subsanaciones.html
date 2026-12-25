@@ -50,6 +50,7 @@
     </details>
 </header>
 <main>
+    <div class="ev-cola" id="ev-cola" role="status" hidden><span id="ev-cola-txt"></span><button type="button" class="primario" id="ev-cola-subir">📷 Subir ahora</button></div>
     <section class="ruta" id="ruta" aria-label="Pre-ruta del día"></section>
     <!-- Reserva el alto que tuvo la pre-ruta la última vez: sin esto, lo de abajo saltaba al llegar los datos (app.js lo quita) -->
     <script>try { var a = JSON.parse(localStorage.getItem('subsanaciones_alto_ruta')); if (a && a[0] === innerWidth) document.getElementById('ruta').style.minHeight = a[1] + 'px';

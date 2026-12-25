@@ -7,6 +7,8 @@ import { ofrecerDeshacer } from '../deshacer.js';
 import { abrirHistorial } from '../cambios_ui.js';
 import { permitida } from '../sesion.js';
 import { ponerDictado } from '../dictado.js';
+import { dejarEvidencia, leerEvidencias, pasarEvidencias, subirEvidencias } from '../evidencia_cola.js';
+import { respaldoLeer, respaldoGuardar, respaldoBorrar } from '../almacen.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
@@ -251,6 +253,8 @@ export function iniciar(api, CFG) {
         try { colaVisitas = tomada; persistirCola(); } catch (e) { subiendoVisitas = false; return; }
         subirCola(tomada, marca, enviarOp).then(function (res) {
             try { cambiarCola(function (c) { return fusionar(c, tomada, res.subidas); }); } catch (e) { /* la memoria sigue; se guarda en el próximo éxito */ }
+            pasarEvidencias(localStorage, res.subidas);
+            setTimeout(subirEvidenciasSolas, 0);
             res.subidas.forEach(function (s) {
                 if (!s.ok) { if (!s.red) toast('No se subió ' + s.id + ': ' + ((s.error && s.error.message) || 'la base la rechazó') + '. Sigue en este equipo.'); return; }
                 if (!s.registro) { registros = registros.filter(function (x) { return x.ID !== s.id; }); return; }
@@ -1035,15 +1039,17 @@ export function iniciar(api, CFG) {
         var era = editando, veniaDeRuta = desdeRuta, local = era && esLocal(era.ID);
         if (local && era.CLAVE) r.CLAVE = era.CLAVE;   // el mismo identificador: si ya había entrado, no se repite (0047)
         var peticion = era && !local ? enviar('actualizar', { id: era.ID, registro: r }) : enviar('crear', { registro: r, tipo: tipoForm });
-        peticion.then(function (d) {
+        peticion.then(async function (d) {
             var nuevo = canonico(d.registro);
+            pasarEvidencias(localStorage, [{ id: era ? era.ID : '', ok: true, registro: nuevo }]);
+            await dejarFotos(nuevo.ID, nuevo.EVIDENCIA);
             try { cambiarCola(function (c) { return confirmarCola(c, era ? era.ID : nuevo.ID, nuevo); }); } catch (e) { /* la visita ya está en la base */ }
             registros = registros.filter(function (x) { return x.ID !== nuevo.ID && (!era || x.ID !== era.ID); });
             registros.unshift(nuevo);
             ordenarRegistros();
             guardarCache();
             cerrarTrasGuardar(nuevo, era, veniaDeRuta, (era && !local ? 'Actualizado ' : 'Guardado ') + nuevo.ID + ' · ' + nuevo.ESTADO);
-        }).catch(function (err) {
+        }).catch(async function (err) {
             if (!esErrorDeRed(err)) { toast('No se guardó: ' + err.message); return; }
             var t = Date.now(), id = era ? era.ID : idLocal(t);
             var reg = Object.assign({}, r, { ID: id, TIPO: tipoForm === OP ? OP : EJ });
@@ -1055,6 +1061,7 @@ export function iniciar(api, CFG) {
             }
             ponerColaEnLista();
             guardarCache();
+            await dejarFotos(id, reg.EVIDENCIA);
             var nuevo = registros.find(function (x) { return x.ID === id; }) || reg;
             cerrarTrasGuardar(nuevo, era, veniaDeRuta, MARCA);
         }).then(function () { ocupado(false); });
@@ -1315,7 +1322,7 @@ export function iniciar(api, CFG) {
         pintarEvDrive('Los PDF vuelven a ' + destinoSubs() + ' › carpeta del día.');
     };
     $('ev-drive').onclick = function () {
-        if (driveConectado()) { $('ev-fotos').value = ''; return $('ev-fotos').click(); }
+        if (driveConectado() || !navigator.onLine) { $('ev-fotos').value = ''; return $('ev-fotos').click(); }   // sin señal: quedan en el equipo
         pintarEvDrive('Abriendo la ventana de Google…');
         driveConectar(false).then(function () { pintarEvDrive('✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'); },
             function (e) { pintarEvDrive('⚠ ' + e.message); });
@@ -1337,11 +1344,57 @@ export function iniciar(api, CFG) {
                 campo.value = sub.enlace; campo.dispatchEvent(new Event('input', { bubbles: true }));
                 evSubiendo = false; pintarEvDrive('✓ Subido a ' + (carpetaSubs() ? '📁 ' : 'Mi unidad › ') + nombreCarpeta(f, destino) + ' (' + sub.compartido + '). Enlace en EVIDENCIA: falta Guardar.');
             } catch (e) {
+                if (!navigator.onLine || esErrorDeRed(e)) {
+                    evFotos = { bytes: pdf.bytes, nombre: pdf.nombre, fecha: f, destino: carpetaSubs() || CARPETA_SUBS };
+                    evSubiendo = false; pintarEvDrive('📴 Sin señal: las fotos quedan en este equipo al tocar Guardar, y se suben a Drive después.');
+                    return;
+                }
                 descargar(pdf.bytes, pdf.nombre, 'application/pdf');
                 evSubiendo = false; pintarEvDrive('⚠ No se pudo subir (' + e.message + '). Se descargó el PDF: súbalo y pegue el enlace.' + (carpetaSubs() && / 40[34]/.test(e.message) ? ' Puede que ya no tenga acceso a la carpeta elegida: toque «📁 Cambiar carpeta» o «↺ Carpeta de siempre».' : ''));
             }
         } catch (e) { evSubiendo = false; pintarEvDrive('⚠ No se pudo armar el PDF: ' + e.message); }
     };
+    // ---------- 📷 Fotos sin señal: quedan con la visita y se suben después (src/evidencia_cola.js) ----------
+    var evFotos = null, subiendoEv = false;
+    var depEv = { almacen: localStorage, guardarPdf: respaldoGuardar, leerPdf: respaldoLeer, borrarPdf: respaldoBorrar, subir: subirPdf,
+        espera: function (id) { return dlg.open && !!editando && editando.ID === id || leerCola().some(function (op) { return op.pendiente && op.id === id; }); },
+        visita: function (id) { return registros.find(function (r) { return r.ID === id; }); },
+        actualizar: function (id, cambio) { return enviar('actualizar', { id: id, registro: cambio }).then(function (d) { return canonico(d.registro); }); } };
+    async function dejarFotos(id, antes) {
+        var f = evFotos;
+        if (!f) return;
+        evFotos = null;
+        try { await dejarEvidencia(depEv, Object.assign({ visita: id, antes: antes }, f), Date.now()); }
+        catch (e) { descargar(f.bytes, f.nombre, 'application/pdf'); toast('Este equipo no tiene espacio para guardar las fotos: se descargó el PDF.'); }
+        pintarEvCola();
+        setTimeout(subirEvidenciasSolas, 0);
+    }
+    function pintarEvCola(texto) {
+        var n = leerEvidencias(localStorage).length;
+        $('ev-cola').hidden = !n && !texto;
+        $('ev-cola-txt').textContent = texto || '📷 ' + n + (n === 1 ? ' PDF de fotos está' : ' PDF de fotos están') + ' en este equipo, sin subir a Drive.';
+        $('ev-cola-subir').hidden = !n; $('ev-cola-subir').disabled = subiendoEv;
+        $('ev-cola-subir').textContent = driveConectado() ? '📷 Subir ahora' : '☁️ Conectar Drive y subir';
+    }
+    async function subirFotos() {
+        if (subiendoEv || !leerEvidencias(localStorage).length) return;
+        subiendoEv = true; pintarEvCola('Subiendo las fotos a Drive…');
+        var r = await subirEvidencias(depEv);
+        subiendoEv = false;
+        r.subidas.forEach(function (n) { registros = registros.map(function (x) { return x.ID === n.ID ? n : x; }); });
+        if (r.subidas.length) { guardarCache(); pintar(); toast('📷 ' + (r.subidas.length === 1 ? 'Se subieron las fotos de ' + r.subidas[0].ID : 'Se subieron las fotos de ' + r.subidas.length + ' visitas')); }
+        pintarEvCola(r.error ? '⚠ No se subieron todas las fotos: ' + textoError(r.error).replace(/\.?$/, '.') + ' Siguen en este equipo.' : r.conEnlace.length ? 'Las fotos subieron a Drive, pero ' + r.conEnlace.join(', ') + ' ya tenía otro enlace y no se cambió.'
+            : r.esperan ? '📷 Hay fotos esperando a que se guarde su visita.' : '');
+    }
+    // Sola solo si Drive ya está conectado: pedir el permiso necesita un toque
+    function subirEvidenciasSolas() { if (navigator.onLine && driveConectado()) subirFotos(); else pintarEvCola(); }
+    $('ev-cola-subir').onclick = function () {
+        if (driveConectado()) return subirFotos();
+        driveConectar(false).then(subirFotos, function (e) { pintarEvCola('⚠ ' + textoError(e)); });
+    };
+    window.addEventListener('online', subirEvidenciasSolas);
+    dlg.addEventListener('close', function () { evFotos = null; setTimeout(subirEvidenciasSolas, 500); });
+    pintarEvCola();
     // Al abrir la visita, el estado del botón vuelve a empezar (no queda el mensaje de la anterior)
     dlg.addEventListener('close', function () { if (!evSubiendo) pintarEvDrive(); });
     pintarEvDrive();

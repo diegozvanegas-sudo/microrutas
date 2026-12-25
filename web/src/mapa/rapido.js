@@ -14,6 +14,8 @@ import { revisionSinNovedad, repetidaDe, filaRevision, mensajeRevision, tramoSin
 import { aFilaTramo } from '../tramos/tramos.js';
 import { ponerSN, quitarSN, filasSN, enSN, subirSN } from './cola_sn.js';
 import { nombreRevision } from '../revision/comun.js';
+import { dejarEvidencia, pasarEvidencias } from '../evidencia_cola.js';
+import { respaldoGuardar, respaldoBorrar } from '../almacen.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId } from '../drive.js';
 import { filaNueva, cambioHecho, REABRIR, ordenar, cuentas, pendientesDe, textoMotivo, resumen, plazo } from './recordatorios.js';
 import * as H from './rapido_html.js';
@@ -400,7 +402,7 @@ export function crearRapido(supabase, configurado) {
         if (!(await usuario())) return { abrir: true };
         var c = copia(), r = (c.registros || []).filter(function (x) { return x.ID === d.id; })[0];
         if (!r || r.ESTADO !== 'PENDIENTE') return { abrir: true };
-        var plan = planSubsanar(r, c.items, c.itemsOperacion), h = hoy(), subiendo = false, avisadoSin = false;
+        var plan = planSubsanar(r, c.items, c.itemsOperacion), h = hoy(), subiendo = false, avisadoSin = false, fotos = null;   // fotos: el PDF que no se pudo subir por falta de señal
         var carpeta = (function () { var x = leer('subs_drive_carpeta', null); return x && x.id ? x : null; })();
         function textoBoton() { return driveConectado() ? '📷 Fotos → PDF → Drive' : '☁️ Conectar Drive para subir fotos'; }
         abrir({
@@ -411,10 +413,17 @@ export function crearRapido(supabase, configurado) {
             acciones: [{ texto: 'Subsanar sin evidencia', clase: 'primario', id: 'ok', fn: guardar }]
         });
         var ev = el('evidencia');
-        function pintarOk() { boton('ok').textContent = ev.value.trim() ? '✓ Subsanar' : 'Subsanar sin evidencia'; }
+        function pintarOk() { boton('ok').textContent = ev.value.trim() ? '✓ Subsanar' : fotos ? '✓ Subsanar (fotos después)' : 'Subsanar sin evidencia'; }
+        // Las fotos quedan con la visita en este equipo; se suben a Drive desde Subsanaciones
+        async function dejarFotos(id) {
+            if (!fotos || ev.value.trim()) return '';
+            var f = fotos; fotos = null;
+            try { await dejarEvidencia({ almacen: localStorage, guardarPdf: respaldoGuardar, borrarPdf: respaldoBorrar }, Object.assign({ visita: id, antes: r.EVIDENCIA }, f), Date.now()); return ' 📷 Las fotos quedaron en este equipo: con señal, súbalas en Subsanaciones.'; }
+            catch (e) { (await import('../subsanaciones/zippdf.js')).descargar(f.bytes, f.nombre, 'application/pdf'); return ' ⚠ No hubo espacio para las fotos: se descargó el PDF.'; }
+        }
         ev.addEventListener('input', function () { avisadoSin = false; pintarOk(); });
         el('fotos').addEventListener('click', function () {
-            if (driveConectado()) { el('archivos').value = ''; return el('archivos').click(); }
+            if (driveConectado() || !navigator.onLine) { el('archivos').value = ''; return el('archivos').click(); }   // sin señal: quedan en el equipo
             // El permiso de Google se pide en este mismo toque (si no, el navegador bloquea la ventana)
             el('drive-txt').textContent = 'Abriendo la ventana de Google…';
             driveConectar(false).then(function () { el('fotos').textContent = textoBoton(); el('drive-txt').textContent = '✓ Drive conectado. Ahora toque «📷 Fotos → PDF → Drive».'; },
@@ -433,10 +442,13 @@ export function crearRapido(supabase, configurado) {
                 if (!pdf.bytes) throw new Error('ninguna foto se pudo poner en el PDF');
                 txt.textContent = 'Subiendo a Drive…';
                 var destino = carpeta || 'Subsanaciones', sub = await subirPdf(pdf.bytes, pdf.nombre, f, destino);
-                ev.value = sub.enlace;
+                ev.value = sub.enlace; fotos = null;
                 txt.textContent = '✓ Subido a ' + (carpeta ? '📁 ' : 'Mi unidad › ') + nombreCarpeta(f, destino) + ' (' + sub.compartido + '). Falta tocar «✓ Subsanar».';
             } catch (e) {
-                if (pdf && pdf.bytes) {
+                if (pdf && pdf.bytes && (!navigator.onLine || esErrorDeRed(e))) {
+                    fotos = { bytes: pdf.bytes, nombre: pdf.nombre, fecha: f, destino: carpeta || 'Subsanaciones' };
+                    txt.textContent = '📴 Sin señal: las fotos quedan en este equipo al tocar «✓ Subsanar», y se suben a Drive después.';
+                } else if (pdf && pdf.bytes) {
                     var zp = await import('../subsanaciones/zippdf.js');
                     zp.descargar(pdf.bytes, pdf.nombre, 'application/pdf');
                     txt.textContent = '⚠ No se pudo subir (' + mensajeError(e) + '). Se descargó el PDF: súbalo y pegue el enlace.';
@@ -448,7 +460,7 @@ export function crearRapido(supabase, configurado) {
             if (subiendo) return;
             var f = fechaEscrita(el('fecha').value, h);
             if (!f) { estado('Elija la fecha de subsanación (no puede ser futura).', 'error'); return el('fecha').focus(); }
-            if (!ev.value.trim() && !avisadoSin) {
+            if (!ev.value.trim() && !fotos && !avisadoSin) {
                 avisadoSin = true;
                 return estado('No hay evidencia: la interventoría la pide al momento de subsanar. Toque otra vez «Subsanar sin evidencia» para seguir igual.', 'aviso');
             }
@@ -459,8 +471,9 @@ export function crearRapido(supabase, configurado) {
                 if (esLocal(r.ID)) { await dejarSubsanacionEnEquipo(cambio); return; }
                 var res = await api.enviar('actualizar', { id: r.ID, registro: cambio });
                 reemplazarEnCopia(res.registro);
+                var nota = await dejarFotos(res.registro.ID);
                 trabajando(false); dlg.close();
-                avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
+                avisar('✓ ' + d.nombre + ' · ' + res.registro.ID + ' · ' + res.registro.ESTADO + (ev.value.trim() || nota ? '' : ' (sin evidencia)') + '.' + nota);
             } catch (e) {
                 if (!esErrorDeRed(e)) { trabajando(false); estado('No se subsanó: ' + mensajeError(e) + '. Intente de nuevo.', 'error'); return; }
                 try { await dejarSubsanacionEnEquipo(cambio); }
@@ -471,11 +484,12 @@ export function crearRapido(supabase, configurado) {
                 var op = { accion: esLocal(r.ID) ? 'crear' : 'actualizar', id: r.ID, registro: completo, tipo: r.TIPO || 'EJECUCIÓN', t: Date.now() };
                 dejarEnCola(op);
                 reemplazarEnCopia(filaPendiente(op, r.ESTADO));
+                var nota = await dejarFotos(r.ID);
                 var sub = await subirColaMapa();
                 var hecha = sub && (sub.subidas || []).filter(function (s) { return s.ok && s.id === r.ID && s.registro; })[0];
                 trabajando(false); dlg.close();
-                if (hecha) avisar('✓ ' + d.nombre + ' · ' + hecha.registro.ID + ' · ' + hecha.registro.ESTADO + (ev.value.trim() ? '' : ' (sin evidencia)') + '.');
-                else avisar(MARCA + ' ' + d.nombre + '.');
+                if (hecha) avisar('✓ ' + d.nombre + ' · ' + hecha.registro.ID + ' · ' + hecha.registro.ESTADO + (ev.value.trim() || nota ? '' : ' (sin evidencia)') + '.' + nota);
+                else avisar(MARCA + ' ' + d.nombre + '.' + nota);
             }
         }
         return { abierta: true };
@@ -760,6 +774,7 @@ export function crearRapido(supabase, configurado) {
             var res = await subirCola(tomada, marca, enviarOp);
             var queda = fusionar(leer(CLAVE_COLA, []), tomada, res.subidas);
             guardarLS(CLAVE_COLA, queda);
+            pasarEvidencias(localStorage, res.subidas);
             var nuevos = [], quitar = [];
             res.subidas.forEach(function (s) {
                 if (!s.ok) return;

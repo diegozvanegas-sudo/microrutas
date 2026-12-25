@@ -24,6 +24,7 @@ export function sinSubir(almacen) {
     var c = function (k) { return cuantos(leer(almacen, k)); };
     return [
         [c('subsanaciones_visitas_cola'), 'visita', 'visitas', 'subsanaciones.html'],
+        [c('evidencias_cola'), 'PDF de fotos', 'PDF de fotos', 'subsanaciones.html'],
         [c('revisiones_cola'), 'revisión de LV o RyT', 'revisiones de LV o RyT', 'revision.html'],
         [diasDespacho(almacen), 'reporte de despacho', 'reportes de despacho', 'despacho.html'],
         [pqrEnCola(almacen), 'PQR', 'PQR', 'pqr.html'],
