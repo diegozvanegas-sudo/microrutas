@@ -32,6 +32,6 @@
 - 📴 **Sin señal y errores**: el aviso común de lo que falta por subir sale de `src/sin_subir.js` (una cola nueva se agrega ahí). Borrar una fila va por `src/borrar.js`, que avisa si es ajena, y los errores se muestran con `textoError` de `src/errores.js`.
 - 📷 **Fotos sin señal**: el PDF queda con su visita (`src/evidencia_cola.js`) y se sube a Drive desde Subsanaciones. «Deshacer» tras borrar, `src/deshacer.js`; 🎤 dictar, `src/dictado.js`; 🌧 lluvia del Cruce, `src/lluvia.js` (solo sale el centro de Medellín).
 - **PQR**: plazo de 15 días hábiles (`src/pqr/plazo.js`); lo guardado sin señal sube solo (`cola.js`). El tipo de descuento `no_subsanado` no achica el lote.
-- **Migraciones 0045-0052** (24/12/2026, sin aplicar): la app funciona con y sin ellas. 🕘 Historial y 🗑 Papelera (0050) y 🔔 avisos (0051, `docs/AVISOS_CELULAR.md`) no salen hasta activarlas.
+- ⚠ **Subir `main` aplica solas en la base real las migraciones nuevas** (Supabase está conectado a GitHub): pedir confirmación antes de cada push que lleve una. 0045-0053 aplicadas el 24/12/2026. Los 🔔 avisos siguen apagados (`docs/AVISOS_CELULAR.md`).
 - Lo común de las ventanas (margen, título, fondo quieto, `.nota-privada`) está en `src/ventanas.css`; la barra de abajo con «⋯ Más», en `src/barra_mas.js`.
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.
