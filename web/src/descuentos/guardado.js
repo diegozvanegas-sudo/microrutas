@@ -16,6 +16,7 @@ var MARCA = 'descuentos_marca';
 // La tabla la ve todo el equipo y al salir no se borra la copia: la marca no depende de la cuenta.
 var USUARIO = 'todos';
 export var SIN_TABLA = 'Los descuentos se guardan solo en este equipo: falta aplicar la migración 0027_descuentos.sql en Supabase para verlos en el celular y en otros computadores.';
+export var CAMBIO_OTRO = 'Otra persona cambió después un descuento que usted corrigió sin señal: quedó el de ella. Revíselo.';
 export var SIN_BASE = 'Sin conexión con la base: los descuentos quedan en este equipo y se suben cuando vuelva.';
 
 function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message || '')); }
@@ -53,17 +54,24 @@ export function crearGuardado(supabase, almacen) {
             });
             var llegaron = filas.map(deFila);
             var ap = aplicarDelta(mios, llegaron, p.completo, marca, USUARIO, dia, 'id');
-            var base = ap.filas, enLlegaron = {};
-            llegaron.forEach(function (d) { enLlegaron[d.id] = 1; });
-            var faltan = mios.filter(function (d) { return d.pendiente && !enLlegaron[d.id]; });
+            var base = ap.filas, deBase = {}, aviso = '';
+            llegaron.forEach(function (d) { deBase[d.id] = d; });
+            // Lo corregido sin señal manda sobre lo de la base, salvo que otra persona lo haya cambiado después
+            var faltan = mios.filter(function (d) {
+                if (!d.pendiente) return false;
+                if (!deBase[d.id] || !(Date.parse(deBase[d.id].actualizado) > Date.parse(d.actualizado))) return true;
+                aviso = CAMBIO_OTRO;
+                return false;
+            });
             if (faltan.length) {
                 var sub = await supabase.from('descuentos').upsert(faltan.map(aFila), { onConflict: 'id' });
-                if (!sub.error) faltan.forEach(function (d) { var c = Object.assign({}, d); delete c.pendiente; base = unir(base, c); });
+                faltan.forEach(function (d) { var c = Object.assign({}, d); if (!sub.error) delete c.pendiente; base = unir(base, c); });
+                if (sub.error) aviso = motivo(sub.error);
             }
             pudoGuardar = true;
             var lista = aLocal(base);
             guardarMarca(pudoGuardar ? ap.marca : null);
-            return { lista: lista, donde: 'base', aviso: '' };
+            return { lista: lista, donde: 'base', aviso: aviso };
         } catch (e) { return { lista: aLocal(mios), donde: 'equipo', aviso: motivo(e) }; }
     }
     async function guardar(d) {
