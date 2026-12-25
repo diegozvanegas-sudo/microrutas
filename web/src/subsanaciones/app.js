@@ -35,6 +35,7 @@ import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, 
 import { crearLibreta } from './lugares.js';
 import { supabase } from '../supabase.js';
 import { pendientesDeVisita, resumen as resumenRec } from '../mapa/recordatorios.js';
+import { colorCuadrilla as colorDeCuadrilla } from '../mapa/colores_cuadrilla.js';
 import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
@@ -336,8 +337,7 @@ export function iniciar(api, CFG) {
             : '<span class="tag-a-tiempo">⏳ ' + (p.resta === 0 ? 'Vence hoy' : 'Vence en ' + p.resta + (p.resta === 1 ? ' día' : ' días')) + '</span>';
     }
     // Mismos colores por cuadrilla que el mapa rápido; pre-ruta sin cuadrilla en gris
-    var COLORES_CUAD = ['#16a34a', '#2563eb', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#be123c', '#4d7c0f', '#ca8a04', '#0f766e'];
-    function colorCuadrilla(c) { var n = Number(c); return c && Number.isFinite(n) ? COLORES_CUAD[Math.abs(n) % COLORES_CUAD.length] : '#64748b'; }
+    function colorCuadrilla(c) { return c ? colorDeCuadrilla(c) : '#64748b'; }
     // Lista por páginas: con muchas visitas la página no se vuelve pesada. Al cambiar un filtro vuelve a la primera.
     // Cuántas por página lo elige el usuario y queda guardado en este equipo
     var TAMANOS = [5, 10, 15, 20, 25, 30], POR_PAGINA = 10, paginaLista = 1, firmaFiltros = '';
