@@ -132,7 +132,7 @@ dialog { overscroll-behavior: contain; }
 .rc-visita b { display: block; margin-bottom: 4px; font-size: 13px; }
 .rc-visita ul { margin: 0 0 6px; padding-left: 18px; }
 .rc-visita li + li { margin-top: 3px; }
-#dlg-confirmar { width: min(420px, calc(100% - 32px)); height: auto; margin: auto; border-radius: 14px; }
+#dlg-confirmar { width: min(420px, calc(100% - 32px)); height: fit-content; margin: auto; border-radius: 14px; }
 #dlg-confirmar .cuerpo { padding: 18px; }
 #dlg-confirmar h2 { margin: 0 0 8px; font-size: 17px; }
 #dlg-confirmar p { margin: 0; line-height: 1.45; color: #475569; white-space: pre-line; }
