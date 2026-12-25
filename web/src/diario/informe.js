@@ -6,11 +6,12 @@ import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS } from './comun.js';
+import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, fraseTramos, frasesRevisiones, fraseCriticos, frasesDescuentos, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS } from './comun.js';
 import { CLASES_MENSAJE, leerBase as leerBaseInfo, copiaBase as copiaBaseInfo, viasPorZona, mensajesDe, ordenZonas } from '../base_info.js';
 import { resolverDia } from './dia_pendiente.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { textoError } from '../errores.js';
+import { tieneNovedad } from '../revision/comun.js';
 
 var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base', SIN_SUBIR = 'informes_sin_subir', VISTOS = 'informes_vistos';
 var $ = function (id) { return document.getElementById(id); };
@@ -196,13 +197,18 @@ async function abrirDia(f) {
 // Lo que ya está registrado ese día en la app: cada fuente por aparte, si una falla las otras igual salen
 async function cargarSugerencias(f) {
     // Los PQR respondidos se reconocen por la hora del último cambio, en la hora de Colombia
-    var [vis, sub, pqr, resp, pend] = await Promise.all([
+    var desde = f + 'T00:00:00-05:00', hasta = sumarDias(f, 1) + 'T00:00:00-05:00';
+    var [vis, sub, pqr, resp, pend, tra, rev, cri, des] = await Promise.all([
         supabase.from('visitas').select('tipo, cuadrilla, estado').eq('creado_por', usuario.id).eq('fecha_visita', f),
         supabase.from('visitas').select('cuadrilla').eq('subsanado_por_id', usuario.id).eq('fecha_subsanacion', f).neq('fecha_visita', f),
         supabase.from('pqrs').select('radicado, barrio, direccion').eq('usuario', usuario.id).eq('visita->>fechaVisita', f),
         supabase.from('pqrs').select('radicado').eq('usuario', usuario.id).eq('estado', 'respondido')
             .gte('actualizado', f + 'T00:00:00-05:00').lt('actualizado', sumarDias(f, 1) + 'T00:00:00-05:00'),
         supabase.from('pendientes').select('texto').eq('usuario', usuario.id).eq('hecho_en', f),
+        supabase.from('tramos_revisar').select('zona, hallazgos').eq('usuario', usuario.id).eq('estado', 'revisado').eq('quitado', false).gte('actualizado', desde).lt('actualizado', hasta),
+        supabase.from('revisiones').select('*').eq('usuario', usuario.id).eq('fecha', f),
+        supabase.from('puntos_criticos').select('nombre, direccion').eq('usuario', usuario.id).eq('origen', 'campo').eq('quitado', false).gte('creado', desde).lt('creado', hasta),
+        supabase.from('descuentos').select('tipo, filas').eq('usuario', usuario.id).eq('fecha', f),
     ]);
     if (f !== fecha) return;
     var lista = [];
@@ -216,6 +222,10 @@ async function cargarSugerencias(f) {
         lista.push({ texto: 'Se realizó visita de inspección para verificar la PQRS' + (p.radicado ? ' ' + p.radicado : '') +
             (p.barrio ? ' en el barrio ' + p.barrio : p.direccion ? ' en ' + p.direccion : '') + '.', origen: '📝 PQR' });
     });
+    if (!rev.error) frasesRevisiones(rev.data, tieneNovedad).forEach(function (x) { lista.push({ texto: x.texto, origen: '✅ ' + x.n + ' revisión(es) de LV y RyT' }); });
+    if (!tra.error && tra.data.length) lista.push({ texto: fraseTramos(tra.data), origen: '🚶 ' + tra.data.length + ' tramo(s) revisado(s)' });
+    if (!cri.error && cri.data.length) lista.push({ texto: fraseCriticos(cri.data), origen: '🗑 ' + cri.data.length + ' punto(s) crítico(s) agregado(s)' });
+    if (!des.error) frasesDescuentos(des.data).forEach(function (x) { lista.push({ texto: x.texto, origen: '📐 Descuentos y adiciones' }); });
     if (!pend.error) pend.data.forEach(function (p) {
         var t = p.texto.trim();
         lista.push({ texto: t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.'), origen: '📌 Pendiente hecho' });

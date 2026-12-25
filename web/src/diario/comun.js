@@ -143,6 +143,50 @@ export function frasePqrRespondidas(radicados) {
     return 'Se dio respuesta y cierre a ' + (ids.length === 1 ? 'la PQRS con ID ' : 'las PQRS con ID ') + unir(ids) + '.';
 }
 
+// Lista corta para una frase: hasta `tope` nombres y cuántos más hay
+function unirCorto(lista, tope) { return lista.length <= tope ? unir(lista) : lista.slice(0, tope).join(', ') + ' y ' + (lista.length - tope) + ' más'; }
+function sinRepetir(lista) { return lista.map(function (x) { return String(x || '').trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
+function numeros(lista) { return sinRepetir(lista.map(function (z) { var m = /\d+/.exec(String(z || '')); return m ? String(+m[0]) : ''; })).sort(function (a, b) { return a - b; }); }
+function enZonas(zonas) { return !zonas.length ? '' : zonas.length === 1 ? ' de la zona ' + zonas[0] : ' de las zonas ' + unir(zonas); }
+
+// 🚶 Tramos revisados ese día (tabla tramos_revisar: zona, hallazgos)
+export function fraseTramos(tramos) {
+    if (!tramos.length) return '';
+    var con = tramos.some(function (t) { return (t.hallazgos || []).length; });
+    return 'Se realizó recorrido de verificación por ' + (tramos.length === 1 ? 'un tramo' : tramos.length + ' tramos') + enZonas(numeros(tramos.map(function (t) { return t.zona; }))) +
+        (con ? '; las novedades identificadas se reportaron en los grupos correspondientes para su gestión.' : ', sin novedades.');
+}
+// ✅ Revisiones de LV, RyT y plan de choque: una frase por tipo. conNovedad(r) -> true si alguna novedad (la da revision/comun.js)
+var QUE_REVISION = { lv: ['ruta de limpieza vial', 'rutas de limpieza vial'], ryt: ['ruta de recolección y transporte', 'rutas de recolección y transporte'], plan: ['plan de choque', 'planes de choque'] };
+export function frasesRevisiones(revisiones, conNovedad) {
+    return Object.keys(QUE_REVISION).map(function (k) {
+        var l = revisiones.filter(function (r) { return r.tipo === k; });
+        if (!l.length) return null;
+        var rutas = sinRepetir(l.map(function (r) { return r.ruta; }));
+        return { n: l.length, texto: 'Se realizó en campo la revisión de ' + (l.length === 1 ? (k === 'plan' ? 'un ' : 'una ') : l.length + ' ') + QUE_REVISION[k][l.length === 1 ? 0 : 1] +
+            (rutas.length ? ' (' + unirCorto(rutas, 6) + ')' : '') +
+            (l.some(conNovedad) ? '; se reportaron las novedades encontradas al grupo correspondiente.' : ', sin novedades.') };
+    }).filter(Boolean);
+}
+// 🗑 Puntos críticos agregados ese día
+export function fraseCriticos(puntos) {
+    if (!puntos.length) return '';
+    var sitios = sinRepetir(puntos.map(function (p) { return p.nombre || p.direccion; }));
+    return 'Se ' + (puntos.length === 1 ? 'identificó un punto crítico' : 'identificaron ' + puntos.length + ' puntos críticos') + ' por arrojo de residuos' +
+        (sitios.length ? ' en ' + unirCorto(sitios, 4) : '') + '; se ' + (puntos.length === 1 ? 'reportó' : 'reportaron') + ' a los grupos correspondientes para su recolección y seguimiento.';
+}
+// 📐 Descuentos y adiciones de área con fecha de ese día: una frase por clase
+export function frasesDescuentos(descuentos) {
+    return [false, true].map(function (adicion) {
+        var l = descuentos.filter(function (d) { return /^adicion_/.test(String(d.tipo || '')) === adicion; });
+        if (!l.length) return null;
+        var lotes = sinRepetir([].concat.apply([], l.map(function (d) { return (d.filas || []).map(function (f) { return f.lote || f.mr; }); })));
+        var donde = lotes.length ? ' en ' + (lotes.length === 1 ? 'el lote ' : 'los lotes ') + unirCorto(lotes, 6) : '';
+        return { n: l.length, texto: adicion ? 'Se realizó verificación de áreas verdes' + donde + ' para evaluar su inclusión en la base de datos de corte de césped.'
+            : 'Se verificaron en campo áreas que no se pueden intervenir' + donde + ' y se elaboró el documento de descuento de área correspondiente.' };
+    }).filter(Boolean);
+}
+
 // Frases que se repiten casi todos los días: se tocan y quedan en el cuadro para completarlas
 export var FRASES = [
     { t: 'Posoperación', texto: 'Se realizaron visitas de posoperación a los lotes correspondientes a las cuadrillas … , verificando en campo las condiciones de las zonas verdes intervenidas; se reportaron las respectivas novedades encontradas al grupo correspondiente.' },
