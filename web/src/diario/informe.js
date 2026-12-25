@@ -8,9 +8,10 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS } from './comun.js';
 import { CLASES_MENSAJE, leerBase as leerBaseInfo, copiaBase as copiaBaseInfo, viasPorZona, mensajesDe, ordenZonas } from '../base_info.js';
+import { resolverDia } from './dia_pendiente.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 
-var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base';
+var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base', SIN_SUBIR = 'informes_sin_subir', VISTOS = 'informes_vistos';
 var $ = function (id) { return document.getElementById(id); };
 var usuario = null, fecha = hoy(), actividades = [], sugerencias = [], historial = [], descartadas = {};
 var copia = {};   // { 'aaaa-mm-dd': [actividades] } la última copia en el equipo, para abrir sin señal
@@ -35,6 +36,15 @@ function avisarIncompletas() {
     if (f.length) setTimeout(function () { toast('Ojo: ' + (f.length === 1 ? 'una actividad quedó' : f.length + ' actividades quedaron') + ' sin completar: «' + f[0].slice(0, 70) + '…»'); }, 1200);
 }
 function guardarCopia() { try { localStorage.setItem(CACHE, JSON.stringify(copia)); } catch (e) {} }
+// Días escritos en este equipo que la base todavía no tiene: { 'aaaa-mm-dd': hora del último cambio }
+var sinSubir = {};
+function marcarSinSubir(f, t) {
+    if (t) sinSubir[f] = t; else delete sinSubir[f];
+    try { localStorage.setItem(SIN_SUBIR, JSON.stringify(sinSubir)); } catch (e) { /* sin espacio */ }
+}
+// «actualizado» de la última versión de la base que se mostró de cada día (dia_pendiente.js)
+var vistos = {}, diaLeido = '';   // diaLeido: el día abierto que sí se alcanzó a leer de la base
+function marcarVisto(f, t) { vistos[f] = t || ''; try { localStorage.setItem(VISTOS, JSON.stringify(vistos)); } catch (e) { /* sin espacio */ } }
 function alto(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 
 // ---------- Actividades ----------
@@ -75,8 +85,34 @@ function pintarSugerencias() {
 var espera = null;
 function programarGuardado() {
     $('guardado').textContent = 'Sin guardar…';
+    // Queda en el equipo de una vez: si se cierra la página o no hay señal, se sube al volver
+    copia[fecha] = actividades.filter(function (a) { return a.trim(); });
+    guardarCopia();
+    marcarSinSubir(fecha, new Date().toISOString());
     clearTimeout(espera);
     espera = setTimeout(guardar, 900);
+}
+// -> true si la base lo guardó. Si se siguió escribiendo mientras subía, el día sigue pendiente
+async function subirDia(f, lista) {
+    var t = sinSubir[f], ahora = new Date().toISOString();
+    var res = await supabase.from('informes').upsert({ usuario: usuario.id, fecha: f, actividades: lista, actualizado: ahora }, { onConflict: 'usuario,fecha' });
+    if (res.error) return false;
+    marcarVisto(f, ahora);
+    if (sinSubir[f] === t) marcarSinSubir(f, null);
+    return true;
+}
+// Al abrir y al volver la señal: los días que quedaron en este equipo
+async function subirPendientes() {
+    if (!usuario) return;
+    var dias = Object.keys(sinSubir).filter(function (f) { return f !== fecha; });
+    for (var i = 0; i < dias.length; i++) {
+        var f = dias[i], res = await supabase.from('informes').select('actividades, actualizado').eq('usuario', usuario.id).eq('fecha', f).maybeSingle();
+        if (res.error) return;
+        var d = resolverDia(copia[f], !!sinSubir[f], res.data, vistos[f]);
+        copia[f] = d.actividades;
+        guardarCopia();
+        if (d.subir && !(await subirDia(f, d.actividades))) return;
+    }
 }
 async function guardar() {
     clearTimeout(espera); espera = null;
@@ -84,9 +120,23 @@ async function guardar() {
     copia[f] = lista;
     guardarCopia();
     if (!usuario) return;
-    var res = await supabase.from('informes').upsert({ usuario: usuario.id, fecha: f, actividades: lista, actualizado: new Date().toISOString() }, { onConflict: 'usuario,fecha' });
-    if (res.error) { $('guardado').textContent = '⚠ Sin guardar'; return toast('No se guardó el informe: ' + res.error.message); }
-    if (f === fecha) $('guardado').textContent = '✓ Guardado';
+    // Se escribió sin haber podido leer la base: primero se mira qué hay allá, para no borrarlo
+    if (diaLeido !== f) {
+        var hay = await supabase.from('informes').select('actividades, actualizado').eq('usuario', usuario.id).eq('fecha', f).maybeSingle();
+        if (!hay.error) {
+            lista = copia[f] = resolverDia(lista, true, hay.data, vistos[f]).actividades;
+            guardarCopia();
+            if (f === fecha) {
+                diaLeido = f;
+                if (!espera && lista.length !== actividades.length) { actividades = lista.slice(); pintarActividades(); }
+            }
+        }
+    }
+    if (!(await subirDia(f, lista))) {
+        if (f === fecha) $('guardado').textContent = '📴 Guardado en este equipo: se sube al volver la señal';
+        return;
+    }
+    if (f === fecha && !espera) $('guardado').textContent = '✓ Guardado';
     var h = historial.find(function (x) { return x.fecha === f; });
     if (h) h.n = lista.length; else historial.push({ fecha: f, n: lista.length });
     pintarHistorial();
@@ -104,6 +154,7 @@ function agregar(texto) {
 async function abrirDia(f) {
     if (espera) await guardar();
     fecha = f;
+    diaLeido = '';
     $('dia-fecha').value = f;
     $('dia-nombre').textContent = nombreDia(f);
     $('dia-despues').disabled = f >= sumarDias(hoy(), 1);
@@ -113,15 +164,21 @@ async function abrirDia(f) {
     pintarActividades();
     pintarHistorial();
     if (!usuario) return;
-    var res = await supabase.from('informes').select('actividades').eq('usuario', usuario.id).eq('fecha', f).maybeSingle();
+    var res = await supabase.from('informes').select('actividades, actualizado').eq('usuario', usuario.id).eq('fecha', f).maybeSingle();
     if (f !== fecha) return;
     if (res.error) {
         if (/informes/.test(res.error.message) && /exist|schema/i.test(res.error.message)) toast('Falta crear la tabla del informe en Supabase (migración 0010_informe_pendientes.sql).');
         else toast('Sin conexión: se muestra la última copia. ' + res.error.message);
     } else if (!espera) {
-        actividades = (res.data && res.data.actividades) || [];
+        var dia = resolverDia(copia[f], !!sinSubir[f], res.data, vistos[f]);
+        actividades = dia.actividades;
+        diaLeido = f;
+        marcarVisto(f, res.data && res.data.actualizado);
+        if (dia.subir) {
+            pintarActividades();
+            await guardar();
         // Día nuevo (de hoy en adelante) sin nada todavía: va «lo de siempre» y se guarda; lo demás se agrega
-        if (!res.data && f >= hoy() && base.length) {
+        } else if (!res.data && f >= hoy() && base.length) {
             actividades = base.slice();
             pintarActividades();
             programarGuardado();
@@ -222,6 +279,8 @@ function gruposBaseInfo(base) {
 async function arrancar() {
     iniciarEncabezado();
     try { copia = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (e) { copia = {}; }
+    try { sinSubir = JSON.parse(localStorage.getItem(SIN_SUBIR)) || {}; } catch (e) { sinSubir = {}; }
+    try { vistos = JSON.parse(localStorage.getItem(VISTOS)) || {}; } catch (e) { vistos = {}; }
     try { $('con-fecha').checked = localStorage.getItem(PREF_FECHA) === '1'; } catch (e) {}
 
     // Un renglón de frases por servicio; al final, las de la 📚 Base de información (base.html), que se leen aparte
@@ -295,6 +354,7 @@ async function arrancar() {
     };
     // Si se cierra la página con algo sin guardar, al menos queda la copia en el equipo
     window.addEventListener('pagehide', function () { if (espera) { copia[fecha] = actividades.filter(function (a) { return a.trim(); }); guardarCopia(); } });
+    window.addEventListener('online', function () { if (usuario && sinSubir[fecha]) abrirDia(fecha); subirPendientes(); });
 
     $('btn-base-poner').onclick = function () {
         var faltan = faltanDeBase(actividades, base);
@@ -332,12 +392,18 @@ async function arrancar() {
     var salir = $('btn-salir');
     salir.hidden = false;
     salir.title = 'Cerrar sesión de ' + usuario.email;
-    salir.onclick = function () { try { localStorage.removeItem(CACHE); } catch (e) {} cerrarSesion(supabase); };
+    salir.onclick = async function () {
+        if (sinSubir[fecha]) await guardar();
+        await subirPendientes();
+        if (Object.keys(sinSubir).length && !confirm('Hay un informe escrito en este equipo que no se ha subido (no hay señal). Si sale ahora, se pierde. ¿Salir de todos modos?')) return;
+        try { localStorage.removeItem(CACHE); localStorage.removeItem(SIN_SUBIR); localStorage.removeItem(VISTOS); } catch (e) {}
+        cerrarSesion(supabase);
+    };
     aplicarPermisos(supabase, usuario);
     leerBaseInfo(supabase).then(pintarFrases);
     await cargarBase();
-    abrirDia(fecha);
-    cargarHistorial();
+    await abrirDia(fecha);
+    subirPendientes().then(cargarHistorial);
 }
 
 arrancar();
