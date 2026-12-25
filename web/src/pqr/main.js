@@ -103,7 +103,7 @@ function pintarLista() {
             '<span class="cab"><b>' + esc(p.radicado ? 'ID ' + p.radicado : 'Sin ID') + '</b>' +
             (esHoy(p) ? '<span class="badge hoy">🆕 Hoy</span>' : '') +
             '<span class="badge ' + esc(p.estado) + '">' + (ESTADOS[p.estado] || 'Abierto') + '</span>' +
-            (p.fecha_pqr ? '<span class="sub">' + esc(p.fecha_pqr) + '</span>' : '') + '</span>' +
+            (p.fecha_pqr ? '<span class="sub">' + esc(fechaCorta(p.fecha_pqr) || p.fecha_pqr) + '</span>' : '') + '</span>' +
             '<span class="dir">' + esc([p.direccion, p.barrio].filter(Boolean).join(' · ') || 'Sin dirección') + '</span>' +
             '<span class="sub">' + esc((p.queja || '').slice(0, 140)) + (p.queja && p.queja.length > 140 ? '…' : '') + '</span>' +
             (res ? '<span class="sub">Visita: ' + esc(res) + '</span>' : '') +
