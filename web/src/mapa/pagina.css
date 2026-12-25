@@ -128,6 +128,8 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
     /* En el celular «Capas» y «Dónde estoy» viven abajo: el aviso va encima de ellos */
     .toast { left: 12px; right: 12px; bottom: calc(76px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom)); transform: none; max-width: none; }
 }
+/* Armando la pre-ruta, la barra de abajo tiene «Cancelar» y «Crear»: el aviso va encima y no los tapa */
+body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
 /* Ficha del lote: ventana en computador, panel desde abajo en el celular */
 .ficha-lote { font-size: var(--letra); line-height: 1.35; color: var(--ink); }
 .ficha-lote .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-right: 26px; }
