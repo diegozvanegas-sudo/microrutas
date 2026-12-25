@@ -397,13 +397,10 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
     .leaflet-bar.quitar-mapa { display: none; }
     .leaflet-bar.herramientas.con-nombre a:not(.acc-abrir) { display: none; }
     .leaflet-bar.herramientas.con-nombre a.acc-abrir { display: flex; width: 52px; height: 46px; }
-    .leaflet-bar.herramientas.con-nombre.abierta { width: min(240px, calc(100vw - 16px)); }
-    .leaflet-bar.herramientas.con-nombre.abierta a {
-        display: flex; flex-direction: row; justify-content: flex-start; align-items: center;
-        width: 100%; height: auto; min-height: 48px; padding: 8px 14px; gap: 10px; box-sizing: border-box;
-    }
-    .herramientas.abierta .h-txt { font-size: 16px; color: var(--ink); }
-    .herramientas.abierta .h-ico { font-size: 20px; }
+    /* Abierto: solo los íconos, en una columna (los nombres se salían de los botones). El nombre sigue en title y aria-label */
+    .leaflet-bar.herramientas.con-nombre.abierta a { display: flex; }
+    .herramientas.con-nombre.abierta .h-txt { display: none; }
+    .herramientas.con-nombre.abierta .h-ico { font-size: 20px; }
     #hoja-ubicar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
     #hoja-ubicar button { min-height: 44px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     #hoja-ubicar .etiq-movil { display: inline; }
