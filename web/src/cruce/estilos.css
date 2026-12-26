@@ -207,3 +207,6 @@
 .cz-ms-tabla th:first-child { position: sticky; left: 0; background: #fff; }
 .cz-ms-tabla .total th:first-child, .cz-ms-tabla thead th:first-child { background: #f1f5f9; }
 .cz-ms-faltan { margin: 6px 0; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Con el dedo */
+@media (pointer: coarse) { .cz-chip { min-height: 36px; } }

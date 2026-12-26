@@ -1,6 +1,7 @@
 // horarios.html: muestra los horarios de rutas de recolección (tabla horarios_rutas) con buscador. El administrador (o quien
 // tenga el permiso) carga el Excel, revisa lo que cambia antes de guardarlo y corrige, agrega o quita rutas una a una.
 // El Excel se lee en el navegador y solo se envían las filas. Horas extras (horas.html) revisa con ellos la H.I y la H.F.
+import { comoMover } from '../movimiento.js';
 import '../diario/estilos.css';
 import '../horas/estilos.css';
 import './estilos.css';
@@ -92,7 +93,7 @@ async function elegir(archivo) {
         revision.filtro = !datos ? 'todas' : c.cambian.length ? 'cambian' : c.nuevas.length ? 'nuevas' : c.quitadas.length ? 'quitadas' : 'todas';
         pintarRevision();
         $('revision').hidden = false;
-        $('revision').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('revision').scrollIntoView({ behavior: comoMover(), block: 'start' });
     } catch (e) {
         $('estado').textContent = '⚠ ' + textoError(e);
     }
@@ -166,7 +167,7 @@ async function guardarRevision() {
         toast('Listo: ' + datos.n + ' rutas guardadas. Horas extras ya las usa.');
         mostrar();
     } catch (e) {
-        toast('⚠ No se guardaron: ' + e.message);
+        toast('⚠ No se guardaron: ' + textoError(e));
         pintarRevision();
     }
     boton.disabled = false;
@@ -261,7 +262,7 @@ async function guardarRuta(ev) {
         toast((editando ? 'Ruta ' + h.ruta + ' corregida.' : 'Ruta ' + h.ruta + ' agregada.') + ' Horas extras ya la usa.');
         mostrar();
     } catch (e) {
-        toast('⚠ No se guardó: ' + e.message);
+        toast('⚠ No se guardó: ' + textoError(e));
     }
     boton.disabled = false; boton.textContent = 'Guardar';
 }
@@ -275,7 +276,7 @@ async function quitarRuta(r) {
         if (datos) mostrar();
         else { $('resultado').hidden = true; $('cargados').textContent = 'Todavía no hay horarios cargados: se cargan desde el Excel.'; }
     } catch (e) {
-        toast('⚠ No se quitó: ' + e.message);
+        toast('⚠ No se quitó: ' + textoError(e));
     }
 }
 
@@ -310,7 +311,7 @@ function arrancar() {
             datos = await horariosGuardados(supabase);
             if (datos) mostrar();
             else $('cargados').textContent = 'Todavía no hay horarios cargados: se cargan desde el Excel.';
-        } catch (e) { $('cargados').textContent = '⚠ No se pudieron leer los horarios: ' + e.message; }
+        } catch (e) { $('cargados').textContent = '⚠ No se pudieron leer los horarios: ' + textoError(e); }
         var salir = $('btn-salir');
         salir.hidden = false;
         salir.title = 'Cerrar sesión de ' + usuario.email;

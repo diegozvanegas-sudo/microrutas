@@ -10,6 +10,7 @@ function pendientesDe(almacen, clave) {
     if (t.indexOf('"pendiente":true') === -1) return 0;
     try { return JSON.parse(t).filter(function (x) { return x && x.pendiente; }).length; } catch (e) { return 0; }
 }
+function rutasEnCola(almacen) { var v = leer(almacen, 'subsanaciones_rutas_pendientes'); return cuantos(v && v.cambios); }
 function diasDespacho(almacen) {
     var n = 0;
     try { for (var i = 0; i < almacen.length; i++) if (/^despacho_.+_sin_enviar$/.test(almacen.key(i))) n++; } catch (e) { /* sin almacén */ }
@@ -24,6 +25,7 @@ export function sinSubir(almacen) {
     var c = function (k) { return cuantos(leer(almacen, k)); };
     return [
         [c('subsanaciones_visitas_cola'), 'visita', 'visitas', 'subsanaciones.html'],
+        [rutasEnCola(almacen), 'pre-ruta', 'pre-rutas', 'subsanaciones.html'],
         [c('evidencias_cola'), 'PDF de fotos', 'PDF de fotos', 'subsanaciones.html'],
         [c('revisiones_cola'), 'revisión de LV o RyT', 'revisiones de LV o RyT', 'revision.html'],
         [diasDespacho(almacen), 'reporte de despacho', 'reportes de despacho', 'despacho.html'],

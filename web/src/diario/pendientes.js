@@ -1,12 +1,13 @@
 // pendientes.html: lo que queda por hacer, por día y momento (mañana / tarde). Se anota como se escribe en el grupo,
 // un pendiente por renglón. Se guarda en Supabase (public.pendientes, 0010_informe_pendientes.sql), cada quien los suyos.
+import { confirmar } from '../subsanaciones/ui.js';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { borrarFila, reponerFila } from '../borrar.js';
 import { ofrecerDeshacer } from '../deshacer.js';
-import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, MOMENTOS } from './comun.js';
+import { esc, hoy, sumarDias, nombreDia, diaPorDefecto, leerPendientes, unaALaVez, MOMENTOS } from './comun.js';
 import { textoError } from '../errores.js';
 
 var CACHE = 'pendientes_cache';
@@ -38,7 +39,9 @@ function pintarPrevia() {
         ? lista.map(function (p) { return '<div>' + esc(nombreDia(p.fecha)) + (p.momento ? ' · ' + MOMENTOS[p.momento] : '') + ' — <b>' + esc(p.texto) + '</b></div>'; }).join('')
         : '';
 }
-async function agregar() {
+// Ctrl+Enter repetido no duplica: mientras se guarda, los demás toques no hacen nada
+var agregar = unaALaVez(agregarAhora);
+async function agregarAhora() {
     var lista = leidos();
     if (!lista.length) { $('nuevo').focus(); return toast('Escriba el pendiente.'); }
     $('btn-agregar').disabled = true;
@@ -64,9 +67,11 @@ function item(p, conDia) {
     var texto = editando === p.id
         ? '<input class="editar" value="' + esc(p.texto) + '" aria-label="Cambiar el pendiente" enterkeyhint="done">'
         : esc(p.texto) + etiquetas;
+    // Botón nativo: se llega con Tab y se edita con Enter o espacio
+    var editable = !p.hecho && editando !== p.id, caja = editable ? 'button' : 'span';
     return '<div class="pend' + (p.hecho ? ' hecho' : '') + '" data-id="' + esc(p.id) + '">' +
-        '<input type="checkbox" data-hecho' + (p.hecho ? ' checked' : '') + ' aria-label="Hecho">' +
-        '<span class="texto" data-editar title="Tocar para cambiar el texto">' + texto + '</span>' +
+        '<label class="marca"><input type="checkbox" data-hecho' + (p.hecho ? ' checked' : '') + ' aria-label="Hecho"></label>' +
+        '<' + caja + (editable ? ' type="button"' : '') + ' class="texto" data-editar title="Tocar para cambiar el texto">' + texto + '</' + caja + '>' +
         '<span class="botones">' +
         (p.hecho ? '' : '<button type="button" class="icono" data-posponer title="Pasar al día siguiente" aria-label="Pasar al día siguiente">↷</button>') +
         '<button type="button" class="icono quitar" data-eliminar title="Eliminar" aria-label="Eliminar">×</button></span></div>';
@@ -111,7 +116,7 @@ async function cambiar(p, cambios, aviso) {
     if (aviso) toast(aviso);
 }
 async function eliminar(p) {
-    if (!confirm('¿Eliminar «' + p.texto + '»?')) return;
+    if (!await confirmar('¿Eliminar este pendiente?', '«' + p.texto + '»', 'Eliminar')) return;
     var fila = null;
     try { if (await borrarFila(supabase, 'pendientes', p.id, function (f) { fila = f; }) === 'ajeno') return toast('Lo anotó otra persona: solo ella lo puede borrar.'); }
     catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
@@ -125,11 +130,14 @@ async function eliminar(p) {
         pintar();
     });
 }
-function terminarEdicion(guardar) {
+// conTeclado: se terminó con Enter o Esc, el cursor vuelve al mismo pendiente
+function terminarEdicion(guardar, conTeclado) {
     var input = $('lista').querySelector('.editar'), p = pendientes.find(function (x) { return x.id === editando; });
     editando = null;
     if (guardar && p && input && input.value.trim() && input.value.trim() !== p.texto) cambiar(p, { texto: input.value.trim() });
     else pintar();
+    var boton = conTeclado && p && $('lista').querySelector('[data-id="' + p.id + '"] button.texto');
+    if (boton) boton.focus();
 }
 
 async function cargar() {
@@ -183,8 +191,8 @@ async function arrancar() {
     });
     $('lista').addEventListener('keydown', function (ev) {
         if (!ev.target.matches('.editar')) return;
-        if (ev.key === 'Enter') { ev.preventDefault(); terminarEdicion(true); }
-        if (ev.key === 'Escape') terminarEdicion(false);
+        if (ev.key === 'Enter') { ev.preventDefault(); terminarEdicion(true, true); }
+        if (ev.key === 'Escape') terminarEdicion(false, true);
     });
     $('lista').addEventListener('focusout', function (ev) { if (ev.target.matches('.editar') && editando) terminarEdicion(true); });
 

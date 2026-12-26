@@ -3,6 +3,7 @@
 // Un alta usa id LOCAL-… El id SUB- u OPE- lo pone la base al aceptar.
 import { calcularEstado } from './estado.js';
 import { aTexto } from './util.js';
+import { esCaidaPasajera, esFallaServidor } from '../errores.js';
 
 export var CLAVE = 'subsanaciones_visitas_cola';
 export var MARCA = 'En este equipo · se sube al volver la señal';
@@ -22,6 +23,7 @@ export function esErrorDeRed(err) {
     if (err.red === false) return false;
     var nombre = String(err.name || ''), msg = String(err.message || err || '');
     if (nombre === 'TypeError' || /Retryable|Fetch/i.test(nombre)) return true;
+    if (esCaidaPasajera(err)) return true;
     return /failed to fetch|network|load failed|offline|timeout|aborted|sin conexión/i.test(msg);
 }
 
@@ -35,28 +37,53 @@ export function filaPendiente(op, anterior) {
     return r;
 }
 
+// La operación de una visita, se pida con el número de la base o con el LOCAL- que aún tenga la pantalla
+export function opDe(cola, id) {
+    return (cola || []).find(function (x) { return x.id === id || x.idLocal === id; });
+}
+export function idReal(cola, id) {
+    var op = opDe(cola, id);
+    return op && !esLocal(op.id) ? op.id : id;
+}
+// Se está subiendo ahora (en esta página o en otra): un cambio va a la cola, no directo a la base
+export function enVuelo(op, ahora) {
+    return !!(op && op.pendiente && op.subiendo && ahora - op.subiendo < 20000);
+}
+// Un alta con número de la base ya entró: es un cambio de esa visita (colas guardadas antes de este arreglo)
+function comoQuedo(op) {
+    return op.accion === 'crear' && !esLocal(op.id) ? Object.assign({}, op, { accion: 'actualizar' }) : op;
+}
+function conClave(registro) {
+    if (!registro || registro.CLAVE || !globalThis.crypto || !crypto.randomUUID) return registro;
+    return Object.assign({}, registro, { CLAVE: crypto.randomUUID() });
+}
+
 // Sustituye la operación de ese id. Borrar un LOCAL- lo quita de la cola y no llama a la base.
 // Editar un alta local sigue siendo un alta (mismo id).
 export function encolar(cola, op) {
     cola = (cola || []).slice();
-    var id = op.id;
-    var i = cola.findIndex(function (x) { return x.id === id || x.idLocal === id; });
-    if (op.accion === 'eliminar' && esLocal(id)) return cola.filter(function (x) { return x.id !== id && x.idLocal !== id; });
+    var i = cola.findIndex(function (x) { return x.id === op.id || x.idLocal === op.id; });
+    var ant = i === -1 ? null : comoQuedo(cola[i]);
+    // Si ya tiene número de la base, ese manda, aunque la pantalla todavía muestre el LOCAL-
+    var id = ant && !esLocal(ant.id) ? ant.id : op.id, idLocalDe = ant ? ant.idLocal : undefined;
+    var alta = !!ant && ant.accion === 'crear' && ant.pendiente;
+    var item;
     if (op.accion === 'eliminar') {
-        var baja = { accion: 'eliminar', id: id, t: op.t, pendiente: true, subiendo: 0 };
-        if (i === -1) cola.push(baja); else cola[i] = baja;
-        return cola;
-    }
-    if (i !== -1 && cola[i].accion === 'crear') {
-        var clave = (cola[i].registro || {}).CLAVE;   // el identificador de la visita no cambia al corregirla (0047)
-        cola[i] = Object.assign({}, cola[i], {
-            registro: clave ? Object.assign({}, op.registro, { CLAVE: clave }) : op.registro, tipo: op.tipo || cola[i].tipo, t: op.t, pendiente: true, subiendo: 0
+        // Un alta que nunca salió del equipo se quita y ya. Si se envió, pudo entrar: se sube con la marca y luego se borra
+        if (alta && (ant.enviada || ant.subiendo)) item = Object.assign({}, ant, { borrar: true, t: op.t, rechazo: undefined });
+        else if (esLocal(id)) return cola.filter(function (x) { return x.id !== op.id && x.idLocal !== op.id; });
+        else item = { accion: 'eliminar', id: id, idLocal: idLocalDe, t: op.t, pendiente: true, subiendo: 0 };
+    } else if (alta) {
+        var clave = (ant.registro || {}).CLAVE;   // el identificador de la visita no cambia al corregirla (0047)
+        // «subiendo» se conserva: mientras ese envío no responda no sale otro
+        item = Object.assign({}, ant, {
+            registro: clave ? Object.assign({}, op.registro, { CLAVE: clave }) : op.registro, tipo: op.tipo || ant.tipo, t: op.t, borrar: undefined, rechazo: undefined
         });
-        return cola;
+    } else {
+        var accion = esLocal(id) ? op.accion : 'actualizar';
+        var registro = accion === 'crear' ? conClave(op.registro) : op.registro && Object.assign({}, op.registro, id !== op.id ? { ID: id } : {});
+        item = { accion: accion, id: id, idLocal: idLocalDe, registro: registro, tipo: op.tipo || (ant && ant.tipo), t: op.t, pendiente: true, subiendo: 0 };
     }
-    var item = {
-        accion: op.accion, id: id, registro: op.registro, tipo: op.tipo, t: op.t, pendiente: true, subiendo: 0
-    };
     if (i === -1) cola.push(item); else cola[i] = item;
     return cola;
 }
@@ -67,6 +94,8 @@ export function confirmar(cola, id, registro) {
         if (op.id !== id && op.idLocal !== id) return op;
         if (op.accion === 'eliminar') return Object.assign({}, op, { pendiente: false, subiendo: 0 });
         var nid = registro && registro.ID ? registro.ID : op.id;
+        // Se eliminó mientras subía: ya se sabe el número, falta borrarla
+        if (op.borrar && !esLocal(nid)) return { accion: 'eliminar', id: nid, idLocal: op.id !== nid ? op.id : op.idLocal, t: op.t, pendiente: true, subiendo: 0 };
         return {
             accion: 'crear', id: nid, idLocal: op.id !== nid ? op.id : op.idLocal,
             registro: registro || op.registro, tipo: op.tipo, t: op.t, pendiente: false, subiendo: 0
@@ -88,7 +117,7 @@ export function mezclar(registros, cola, desde) {
         return vivas.some(function (op) { return op.id === r.ID; });
     });
     vivas.forEach(function (op) {
-        if (op.accion === 'eliminar') {
+        if (op.accion === 'eliminar' || op.borrar) {
             lista = lista.filter(function (r) { return r.ID !== op.id; });
             return;
         }
@@ -109,7 +138,12 @@ export function tomar(cola, ahora, espera) {
     return (cola || []).map(function (op) {
         if (!op.pendiente) return op;
         if (op.subiendo && ahora - op.subiendo < espera) return op;
-        return Object.assign({}, op, { subiendo: ahora });
+        var lista = Object.assign({}, comoQuedo(op), { subiendo: ahora });
+        if (lista.accion === 'crear') lista.enviada = true;
+        // El identificador se pone antes de enviar y queda guardado: si la base la recibe y no alcanza a responder,
+        // el reintento manda el mismo y no se crea dos veces (0047)
+        if (lista.accion === 'crear') lista.registro = conClave(lista.registro);
+        return lista;
     });
 }
 
@@ -117,18 +151,44 @@ export function tomar(cola, ahora, espera) {
 // Lo que no se envió queda igual; lo que se corrigió mientras subía sigue pendiente, ya con el id de la base.
 export function fusionar(actual, enviadas, subidas) {
     var cola = (actual || []).slice();
+    // Si un fallo cortó la vuelta, lo que no se alcanzó a enviar se suelta: el siguiente intento no tiene que esperar
+    var probadas = (subidas || []).map(function (s) { return s.id; });
+    var marca = ((enviadas || []).find(function (x) { return probadas.indexOf(x.id) !== -1; }) || {}).subiendo;
+    if (marca) cola = cola.map(function (x) { return x.subiendo === marca && probadas.indexOf(x.id) === -1 ? Object.assign({}, x, { subiendo: 0 }) : x; });
     (subidas || []).forEach(function (s) {
         var op = (enviadas || []).find(function (x) { return x.id === s.id; });
         var i = cola.findIndex(function (x) { return x.id === s.id || x.idLocal === s.id; });
         if (!op || i === -1) return;
         var igual = cola[i].t === op.t;
-        if (!s.ok) { if (igual) cola[i] = Object.assign({}, cola[i], { subiendo: 0 }); return; }
+        if (!s.ok) {
+            // Rechazo de la base (no es la señal): queda anotado para que el usuario pueda descartar el cambio.
+            // Una falla interna del servidor no es un rechazo: se conserva y se reintenta luego
+            var falla = s.error && (s.error.interna || esFallaServidor(s.error));
+            var motivo = s.red === false && s.error && !falla ? String(s.error.message || s.error) : '';
+            if (/sesión venció/i.test(motivo)) motivo = '';
+            // Se había eliminado y la base rechazó el alta: no hay nada que borrar
+            if (motivo && cola[i].borrar) { cola.splice(i, 1); return; }
+            cola[i] = Object.assign({}, cola[i], { subiendo: 0 }, igual && motivo ? { rechazo: motivo } : {});
+            return;
+        }
         if (igual || !cola[i].pendiente) { cola = confirmar(cola, s.id, s.registro); return; }
-        var nid = (s.registro && s.registro.ID) || s.id, sigue = cola[i];
-        cola[i] = sigue.accion === 'eliminar' ? Object.assign({}, sigue, { id: nid, subiendo: 0 })
-            : { accion: 'actualizar', id: nid, idLocal: s.id !== nid ? s.id : undefined, registro: sigue.registro, tipo: sigue.tipo, t: sigue.t, pendiente: true, subiendo: 0 };
+        var nid = (s.registro && s.registro.ID) || s.id, sigue = cola[i], antes = s.id !== nid ? s.id : sigue.idLocal;
+        cola[i] = sigue.accion === 'eliminar' || sigue.borrar ? { accion: 'eliminar', id: nid, idLocal: antes, t: sigue.t, pendiente: true, subiendo: 0 }
+            : { accion: 'actualizar', id: nid, idLocal: antes, registro: sigue.registro && Object.assign({}, sigue.registro, { ID: nid }), tipo: sigue.tipo, t: sigue.t, pendiente: true, subiendo: 0 };
     });
     return cola;
+}
+
+// Todo salió bien y quedó algo que se hizo mientras subía: se manda en otra vuelta. Con un fallo no, para no girar sin parar
+export function quedaPorSubir(cola, subidas) {
+    return !!(subidas || []).length && subidas.every(function (s) { return s.ok; }) && (cola || []).some(function (op) { return op.pendiente && !op.subiendo && !op.rechazo; });
+}
+// Cambios que la base rechazó y siguen en el equipo
+export function rechazadas(cola) {
+    return (cola || []).filter(function (op) { return op.pendiente && op.rechazo; });
+}
+export function descartar(cola, id) {
+    return (cola || []).filter(function (op) { return op.id !== id; });
 }
 
 export async function subirPendientes(cola, marca, enviar) {

@@ -1,5 +1,6 @@
 // whatsapp.html: conexión del número de envío (Evolution API, carpeta evolution-api/), sus grupos y una prueba de envío.
 // Todo pasa por el puente de Supabase (supabase/functions/whatsapp) con web/src/whatsapp/cliente.js.
+import { confirmar } from '../subsanaciones/ui.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -138,7 +139,7 @@ async function arrancar() {
     $('btn-estado').onclick = revisar;
     $('btn-conectar').onclick = conectar;
     $('btn-desconectar').onclick = async function () {
-        if (!confirm('¿Desconectar el número? La aplicación no podrá enviar hasta que lo vincule otra vez.')) return;
+        if (!await confirmar('¿Desconectar el número?', 'La aplicación no podrá enviar hasta que lo vincule otra vez.', 'Desconectar')) return;
         try { await desconectarWhatsapp(); toast('Número desconectado'); } catch (e) { toast('No se pudo: ' + motivo(e)); }
         revisar();
     };
@@ -152,7 +153,7 @@ async function arrancar() {
     $('btn-enviar').onclick = enviar;
     $('btn-bot-revisar').onclick = revisarBot;
     $('btn-bot-activar').onclick = function () { ponerBot(true); };
-    $('btn-bot-apagar').onclick = function () { if (confirm('¿Apagar el bot? Dejará de responder y de guardar los reportes que lleguen por WhatsApp.')) ponerBot(false); };
+    $('btn-bot-apagar').onclick = async function () { if (await confirmar('¿Apagar el bot?', 'Dejará de responder y de guardar los reportes que lleguen por WhatsApp.', 'Apagar')) ponerBot(false); };
     $('btn-recargar').onclick = revisar;
     if (!configurado) { pintarEstado('', 'Falta la conexión con Supabase (.env).'); return; }
     var usuario = await asegurarSesion(supabase);

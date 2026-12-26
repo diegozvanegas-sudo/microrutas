@@ -9,8 +9,16 @@ dialog h2 { font-size: 18px; }
 .nota-privada { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
 /* × de las ventanas que no la traían (encabezado.js) */
 .cerrar-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #eef2f1; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
-.cerrar-x:hover { background: #dfe7e4; }
+@media (hover: hover) { .cerrar-x:hover { background: #dfe7e4; } }
 dialog.con-x h2 { padding-right: 48px; }
+/* Confirmar antes de borrar (confirmar() de subsanaciones/ui.js), en las páginas que no la traen con su propio estilo */
+#dlg-confirmar { border: 0; width: min(420px, calc(100% - 32px)); height: fit-content; margin: auto; border-radius: 14px; padding: 0; box-shadow: 0 20px 50px rgba(15, 45, 35, .3); }
+#dlg-confirmar::backdrop { background: rgba(15, 30, 25, .45); }
+#dlg-confirmar h2 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+#dlg-confirmar p { margin: 0; line-height: 1.45; color: #475569; white-space: pre-line; overflow-wrap: anywhere; }
+#dlg-confirmar .pie { display: flex; gap: 8px; margin-top: 16px; }
+#dlg-confirmar .pie button { flex: 1; min-height: 44px; padding: 11px 14px; }
+.peligro-fuerte { color: #fff; background: var(--pend); }
 /* ↶ Deshacer después de borrar (deshacer.js) */
 .aviso-deshacer { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1200; display: flex; align-items: center; gap: 12px;
     width: max-content; max-width: min(520px, calc(100vw - 24px)); padding: 8px 8px 8px 16px; border-radius: 10px; background: #1f2937; color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); font-size: 14px; }
@@ -37,3 +45,14 @@ dialog.con-x h2 { padding-right: 48px; }
 /* 🎤 Dictar: debajo del cuadro de texto (src/dictado.js) */
 .dictar { display: block; width: auto; margin: 6px 0 0; padding: 6px 12px; min-height: 40px; font-size: 14px; font-weight: 600; color: #0f6847; background: #edf8f3; border: 0; border-radius: 9px; cursor: pointer; }
 .dictar[aria-pressed="true"] { color: #fff; background: #b91c1c; }
+
+/* Con el dedo (celular, también acostado, y tableta): menos de 16 px hace que el iPhone y el iPad acerquen la pantalla al
+   tocar un campo, y los botones necesitan alto para acertarles */
+@media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+    .primario, .secundario, .peligro, .peligro-suave { min-height: 40px; }
+    .pequeno { min-height: 36px; }
+    a.boton:not([hidden]), a.primario:not([hidden]), a.secundario:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+}
+/* El equipo pide menos movimiento: sin animaciones de paso */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

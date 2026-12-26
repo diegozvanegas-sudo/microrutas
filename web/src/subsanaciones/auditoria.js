@@ -6,6 +6,7 @@
 // celular, donde no hay motor: allí la ventana muestra lo guardado.
 import { esc } from './util.js';
 import { porPartes } from '../delta.js';
+import { crearSondeo } from './sondeo.js';
 import { $, toast, confirmar } from './ui.js';
 
 var API = '/api/zonas-verdes';
@@ -17,7 +18,7 @@ function baseMotor() {
 }
 
 var sb = null, usuario = null, base = '', conectado = false;
-var quincenas = [], archivos = { zips: [], informes: [] }, estados = {}, novedades = [], sondeo = null, subida = null;
+var quincenas = [], archivos = { zips: [], informes: [] }, estados = {}, novedades = [], sondeo = crearSondeo(), subida = null;
 // motor: opciones por defecto y arranque (GET /motor; null si el motor abierto es de antes). reintento: buscar el motor cada 5 s
 var motor = null, reintento = null, consolaAbierta = {}, consolaAbajo = {};
 
@@ -201,7 +202,7 @@ async function cambiarArranque(activo) {
     pintarMotor();
 }
 async function apagarMotor() {
-    if (!confirm('¿Apagar el motor de auditoría en este PC?\nNo se pierde nada. Para volver a usarlo, abra «Motor de auditoría» del escritorio' + (motor && motor.arranque && motor.arranque.activo ? ' o reinicie el PC.' : '.'))) return;
+    if (!await confirmar('¿Apagar el motor de auditoría en este PC?', 'No se pierde nada. Para volver a usarlo, abra «Motor de auditoría» del escritorio' + (motor && motor.arranque && motor.arranque.activo ? ' o reinicie el PC.' : '.'), 'Apagar')) return;
     try {
         await pedir('/motor/apagar', json('POST', { confirmar: true }), 10000);
         toast('Motor apagado.');
@@ -366,7 +367,7 @@ function irDetalle(id, editar) {
     seguir();
 }
 function irLista() {
-    clearTimeout(sondeo);
+    sondeo.parar();
     vista = 'lista';
     cerrarCambio();
     $('aud-vista-detalle').hidden = true; $('aud-vista-lista').hidden = false;
@@ -928,7 +929,7 @@ async function correr(fid, que) {
     }
     var pedido = o.paralelo || DEF_PARALELO;
     var aviso = avisoParalelo(pedido, otros);
-    if (otros && pedido + otros > TOPE_LLAMADAS && !confirm(aviso + '\n\n¿Arrancar igual?')) return false;
+    if (otros && pedido + otros > TOPE_LLAMADAS && !await confirmar('¿Arrancar igual?', aviso, 'Arrancar igual')) return false;
     estados[fid] = await pedir('/fuentes/' + fid + '/revision', json('POST', o));
     consolaAbajo[fid] = true;
     // El que empieza a leer pasa a ser el ZIP abierto (y sale de la fila si estaba)
@@ -950,13 +951,14 @@ async function detener(fid) {
 }
 // Estado de cada ZIP de la quincena; mientras alguno lee, se pregunta cada 2 s
 async function seguir() {
-    clearTimeout(sondeo);
+    var turno = sondeo.nuevo();
     var q = quincena();
     if (!q || vista !== 'detalle' || !$('dlg-auditoria').open || !conectado) return;
     var antes = Object.assign({}, estados);
     try {
         await Promise.all(q.fuentes.map(async function (f) { estados[f.id] = await pedir('/fuentes/' + f.id + '/revision', null, 10000); }));
-    } catch (e) { return; }
+    } catch (e) { sondeo.programar(turno, seguir, 5000); return; }   // un fallo suelto no deja de preguntar
+    if (!sondeo.vigente(turno)) return;
     var corren = q.fuentes.filter(function (f) { return (estados[f.id] || {}).estado === 'CORRIENDO'; });
     pintarQuincena();
     q.fuentes.forEach(function (f) { if (antes[f.id] && antes[f.id].estado === 'CORRIENDO' && (estados[f.id] || {}).estado !== 'CORRIENDO') { olvidarArchivos(f); revisarArchivos(f); } });
@@ -971,7 +973,7 @@ async function seguir() {
             textos.push(que + f.nombre + (e.tipo === 'avance' ? ' (sin Claude)' : ' con Claude') + (e.total ? ' · ' + miles(e.actual) + ' de ' + miles(e.total) + t : ' · ' + (e.mensaje || 'preparando las fotos…')));
         });
         barra(2, textos.join(' · '), tot ? act / tot * 100 : null);
-        sondeo = setTimeout(seguir, 2000);
+        sondeo.programar(turno, seguir, 2000);
         return;
     }
     // Nada sigue leyendo: el reporte de lo que acaba de terminar se arma solo
@@ -1251,7 +1253,7 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
     // Al cerrar: se para de preguntar y se olvida lo de esta vez (consolas abiertas, cuadrilla); las opciones quedan
     $('dlg-auditoria').addEventListener('close', function () {
         guardarMetricas(quincena(), true);
-        clearTimeout(sondeo); clearTimeout(reintento);
+        sondeo.parar(); clearTimeout(reintento);
         consolaAbierta = {}; consolaAbajo = {};
         guardarOpciones();
         $('aud-op-cuadrilla').value = '';
@@ -1263,6 +1265,8 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
         cerrarNueva(); masAbierto = {};
         $('aud-agregar-caja').hidden = true; $('aud-btn-agregar').setAttribute('aria-expanded', 'false');
         $('aud-donde').open = false;
+        if ($('aud-estima-texto')) $('aud-estima-texto').value = '';
+        pintarEstimacion();
     });
     $('aud-q-informe').addEventListener('click', function (ev) { if (ev.target.closest('#aud-btn-cambiar')) abrirCambio(); });
     $('aud-c-cancelar').onclick = cerrarCambio;
@@ -1275,7 +1279,7 @@ export function iniciarAuditoria(cliente, usuarioSesion) {
         if (!/\.xlsx$/i.test(archivo.name)) return toast('El informe debe ser .xlsx.');
         try {
             var r = await subir('informe', archivo);
-            barra(0, '✓ Informe ' + archivo.name + ' en el PC. Toque «Usar este informe».', 100, 'listo');
+            barra(0, '✓ Informe ' + archivo.name + ' en el PC. Toque «Guardar cambios».', 100, 'listo');
             archivos = await pedir('/archivos');
             abrirCambio();
             $('aud-c-informe').value = r.ruta;

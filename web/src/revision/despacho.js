@@ -1,16 +1,18 @@
 // despacho.html: reporte de Despacho por sección y turno. Se guarda solo, en Supabase (public.reportes_despacho,
 // 0016_revisiones.sql) y en este equipo por si no hay señal.
+import { confirmar } from '../subsanaciones/ui.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { esc, hoy, nombreDia, sumarDias, deIso } from '../diario/comun.js';
-import { SECCIONES_DESPACHO, ALIADOS, filaVolqueta, resumenVolquetas, textoDespacho, JORNADAS, jornadaPorHora } from './comun.js';
+import { SECCIONES_DESPACHO, ALIADOS, filaVolqueta, resumenVolquetas, textoDespacho, JORNADAS, jornadaPorHora, mezclarDespacho, tieneDatos } from './comun.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 
 var $ = function (id) { return document.getElementById(id); };
 var fecha = hoy(), datos = {}, tGuardar = null, listo = false;
+var leyendo = '', turnoCarga = 0;   // leyendo: el día que se está pidiendo a la base (mientras tanto no se sube)
 
 function clave() { return 'despacho_' + fecha; }
 function toast(msg) {
@@ -58,6 +60,18 @@ function pintarVolquetas() {
                 : '<div class="sub">Sin filas.</div>') + '</div>';
     }).join('') + '<datalist id="aliados">' + ALIADOS.map(function (a) { return '<option value="' + a + '">'; }).join('') + '</datalist>';
 }
+// Una fila con algo escrito no se quita sin preguntar
+async function quitarFila(turno, i) {
+    var dia = fecha, fila = tablaTurno(turno).filas[i];
+    if (!fila) return;
+    if (tieneDatos(fila, filaVolqueta()) && !await confirmar('¿Quitar esta fila?', [fila.zona && 'Zona ' + fila.zona, fila.control && 'Control ' + fila.control, fila.conductor].filter(Boolean).join(' · ') || 'Tiene datos escritos.', 'Quitar')) return;
+    // Mientras se preguntaba pudo llegar la base o cambiarse de día: solo se quita esa misma fila
+    var filas = tablaTurno(turno).filas, n = filas.indexOf(fila);
+    if (dia !== fecha || n === -1) return toast('El reporte cambió mientras tanto: vuelva a tocar la ×.');
+    filas.splice(n, 1);
+    pintarVolquetas();
+    cambio();
+}
 function iniciarVolquetas() {
     $('volquetas').addEventListener('input', function (ev) {
         var el = ev.target, caja = el.closest('[data-t]');
@@ -76,8 +90,8 @@ function iniciarVolquetas() {
         var caja = ev.target.closest('[data-t]');
         if (!caja) return;
         var t = tablaTurno(caja.dataset.t);
+        if (ev.target.closest('[data-quitar-fila]')) return quitarFila(caja.dataset.t, +ev.target.closest('tr').dataset.i);
         if (ev.target.closest('[data-mas-fila]')) t.filas.push(filaVolqueta());
-        else if (ev.target.closest('[data-quitar-fila]')) t.filas.splice(+ev.target.closest('tr').dataset.i, 1);
         else return;
         pintarVolquetas();
         cambio();
@@ -99,10 +113,13 @@ function pintarReporte() {
 function aviso(t) { $('guardado').textContent = t; }
 async function enviar() {
     if (!configurado || !listo || !navigator.onLine) return aviso('📴 Guardado en este equipo');
-    var res = await supabase.from('reportes_despacho').upsert({ fecha: fecha, datos: datos, actualizado: new Date().toISOString() }, { onConflict: 'usuario,fecha' });
-    if (res.error) { console.error(res.error); return aviso('📴 Guardado en este equipo'); }
-    try { localStorage.removeItem(clave() + '_sin_enviar'); } catch (e) {}
-    aviso('✓ Guardado');
+    if (leyendo === fecha) return;   // al llegar la base se juntan y se envía
+    var f = fecha, k = clave(), enviado = JSON.stringify(datos);
+    var res = await supabase.from('reportes_despacho').upsert({ fecha: f, datos: JSON.parse(enviado), actualizado: new Date().toISOString() }, { onConflict: 'usuario,fecha' });
+    if (res.error) { console.error(res.error); if (f === fecha) aviso('📴 Guardado en este equipo'); return; }
+    // La marca es la del día enviado, y solo se quita si no se escribió nada más mientras subía
+    try { if (localStorage.getItem(k) === null || localStorage.getItem(k) === enviado) localStorage.removeItem(k + '_sin_enviar'); } catch (e) {}
+    if (f === fecha) aviso('✓ Guardado');
 }
 function cambio() {
     try { localStorage.setItem(clave(), JSON.stringify(datos)); localStorage.setItem(clave() + '_sin_enviar', '1'); } catch (e) {}
@@ -119,13 +136,25 @@ async function cargarDia() {
     datos = local || {};
     aviso(sinEnviar ? '📴 Guardado en este equipo' : '');
     pintarSecciones(); pintarVolquetas(); pintarReporte();
+    var turno = ++turnoCarga;
+    leyendo = '';
     if (!configurado || !listo) return;
-    var pedido = fecha;
-    var res = await supabase.from('reportes_despacho').select('datos').eq('fecha', fecha).eq('usuario', listo.id).maybeSingle();
-    if (pedido !== fecha || res.error) return;
+    var antes = JSON.stringify(datos);
+    leyendo = fecha;
+    var res;
+    try { res = await supabase.from('reportes_despacho').select('datos').eq('fecha', fecha).eq('usuario', listo.id).maybeSingle(); }
+    catch (e) { res = { error: e }; }
+    if (turno !== turnoCarga) return;
+    leyendo = '';
+    var escribio = JSON.stringify(datos) !== antes;
     // Lo escrito sin señal en este equipo manda sobre lo de la base, y se envía
-    if (sinEnviar) return enviar();
-    if (res.data) { datos = res.data.datos || {}; pintarSecciones(); pintarVolquetas(); pintarReporte(); }
+    if (sinEnviar || res.error) { if (sinEnviar || escribio) return enviar(); return; }
+    if (!res.data) { if (escribio) return enviar(); return; }
+    // Lo que se escribió mientras llegaba no se reemplaza: va encima de lo de la base
+    var llego = res.data.datos || {};
+    datos = escribio ? mezclarDespacho(llego, JSON.parse(antes), datos) : llego;
+    pintarSecciones(); pintarVolquetas(); pintarReporte();
+    if (escribio) cambio();
 }
 
 async function arrancar() {

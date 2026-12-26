@@ -347,11 +347,11 @@ test('mensaje: lo que el lector de imágenes confunde en los códigos', () => {
 });
 
 test('PQR: datos de la queja como vienen del sistema', () => {
-    const p = leerPqr('441181\n2026-10-21\nMARIA CANO\n3009970182\nCR 38 # 91 83 MANRIQUE CENTRAL No.2\nSOLICITO LA LIMPIEZA DEL FRENTE DE MI CASA, A MI ME COBRAN\nPOR LIMPIEZA EN LOS SERVICIOS PÚBLICOS');
+    const p = leerPqr('441181\n2026-10-21\nNOMBRE APELLIDO\n3000000000\nCR 38 # 91 83 MANRIQUE CENTRAL No.2\nSOLICITO LA LIMPIEZA DEL FRENTE DE MI CASA, A MI ME COBRAN\nPOR LIMPIEZA EN LOS SERVICIOS PÚBLICOS');
     assert.equal(p.id, '441181');
     assert.equal(p.fecha, '2026-10-21');
-    assert.equal(p.nombre, 'MARIA CANO');
-    assert.equal(p.telefono, '3009970182');
+    assert.equal(p.nombre, 'NOMBRE APELLIDO');
+    assert.equal(p.telefono, '3000000000');
     assert.equal(p.direccion, 'CR 38 # 91 83');
     assert.equal(p.barrio, 'MANRIQUE CENTRAL No.2');
     assert.match(p.queja, /^SOLICITO LA LIMPIEZA/);

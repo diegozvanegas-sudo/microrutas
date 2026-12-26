@@ -1,10 +1,11 @@
 // cruce.html: 📊 Cruce programado / realizado (menú Zonas verdes). La lógica está en cruce.js y el guardado en guardado.js.
 // La programación es la misma de 📅 Programación del día (en la base, tabla programaciones, con copia en el equipo: «programacion_cache»).
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { crearProgBase, guardarLocal as guardarProgLocal } from '../programacion_base.js';
+import { crearProgBase, guardarLocal as guardarProgLocal, preguntaReemplazo } from '../programacion_base.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
@@ -229,7 +230,10 @@ async function cargarProg(file) {
         if (!prog.q1.length && !prog.q2.length) throw new Error('no se encontraron lotes (hojas Q1, Q2 o PROGRAMACION con la columna MICRORRUTA)');
         if (!prog.mes) throw new Error('no se pudo saber de qué mes es (ponga el año y el mes en el nombre: 2026_11_…)');
         [prog.q1, prog.q2].forEach(function (l) { l.forEach(function (x) { x.dir = x.dir.slice(0, 140); }); });
-        progDatos = { archivo: file.name, cargado: aTexto(hoy()), prog: prog };
+        var nuevo = { archivo: file.name, cargado: aTexto(hoy()), prog: prog };
+        var pregunta = await preguntaReemplazo(progBase, nuevo);
+        if (pregunta && !(await confirmar('¿Reemplazar la programación?', pregunta, 'Reemplazar'))) { pintar(); return; }
+        progDatos = nuevo;
         if (!guardarProgLocal(progDatos)) toast('No se pudo guardar en este equipo: habrá que subirlo otra vez.');
         // A la base para todos los equipos (programaciones, 0030): un Excel nuevo reemplaza el mes
         if (progBase) progBase.guardar(progDatos, { forzar: true }).then(function (r) { if (r.aviso) toast(r.aviso); });
@@ -272,7 +276,7 @@ async function cargarReportes() {
         if (progDatos && ult.slice(0, 7) === progDatos.prog.mes) $('cz-fecha').value = ult;
         pintar();
     } catch (e) {
-        $('cz-rep-estado').innerHTML = '<span class="cz-falta">No se pudieron guardar: ' + esc(e.message) + '</span>';
+        $('cz-rep-estado').innerHTML = '<span class="cz-falta">No se pudieron guardar: ' + esc(textoError(e)) + '</span>';
     } finally { $('cz-cargar').disabled = false; }
 }
 function moverFecha(n) { var f = $('cz-fecha').value || hoy(); $('cz-fecha').value = sumarDias(f, n); pintar(); }
@@ -324,7 +328,7 @@ async function arrancar() {
     $('cz-vista').addEventListener('click', function (ev) {
         var d = ev.target.closest('[data-dia]'), c = ev.target.closest('[data-ver-cuad]');
         if (d) { $('cz-fecha').value = d.dataset.dia; pintar(); }
-        if (c) { vista = 'lista'; filtroCuad = c.dataset.verCuad; filtroEstado = ''; pintar(); $('cz-pestanas').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+        if (c) { vista = 'lista'; filtroCuad = c.dataset.verCuad; filtroEstado = ''; pintar(); $('cz-pestanas').scrollIntoView({ block: 'start', behavior: comoMover() }); }
     });
     $('cz-vista').addEventListener('change', function (ev) {
         if (ev.target.id === 'cz-f-estado') { filtroEstado = ev.target.value; pintar(); }

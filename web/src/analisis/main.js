@@ -5,6 +5,8 @@
 // lotes_revisados, 0035): si no hay sesión o falta la tabla, la marca no aparece y lo demás funciona igual.
 // Preferencias del equipo («analisis_pref»): los límites, la revisión elegida, la vista y el orden. Los demás filtros
 // empiezan vacíos cada vez que se abre.
+import { textoError } from '../errores.js';
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -386,15 +388,26 @@ async function marcar(v) {
             res = await supabase.from('lotes_revisados').delete().eq('fid', x.f);
         }
     } catch (e) { res = { error: e }; }
+    // Mientras guardaba se pudo pasar a otro polígono (o cerrar la ficha): ese no se repinta ni se cambia por el anterior
+    var visto = filtrada[fichaI], sigue = visto === it;
     if (res.error) {
-        botonesMarca(false);
-        pintarMarca(it);
-        toast('No se guardó la marca: ' + (res.error.message || res.error) + '. Revise la conexión y vuelva a intentar.');
+        if (sigue) { botonesMarca(false); pintarMarca(it); }
+        toast('No se guardó la marca' + (sigue ? '' : ' de ' + rotulo(x)) + ': ' + textoError(res.error) + '. Revise la conexión y vuelva a intentar.');
         return;
     }
     it.m = v ? aMarca(res.data) : null;
     var antes = fichaI;
     pintar();
+    if (!sigue) {
+        if (visto) {
+            fichaI = filtrada.indexOf(visto);
+            $('fi-sub').textContent = $('fi-sub').textContent.replace(/\d[\d.]* de [\d.]+ en la lista/, (fichaI + 1) + ' de ' + n(filtrada.length) + ' en la lista');
+            $('fi-ant').disabled = fichaI <= 0;
+            $('fi-sig').disabled = fichaI >= filtrada.length - 1;
+        }
+        toast((v ? 'Guardado: ' + MARCAS[v] : 'Marca quitada') + ' (' + rotulo(x) + ').');
+        return;
+    }
     var pos = filtrada.indexOf(it);
     if (pos !== -1) { fichaI = pos; pintarMarca(it); $('fi-sub').textContent = $('fi-sub').textContent.replace(/\d[\d.]* de [\d.]+ en la lista/, (pos + 1) + ' de ' + n(filtrada.length) + ' en la lista'); }
     else if (filtrada.length) { toast((v ? 'Guardado: ' + MARCAS[v] : 'Marca quitada') + '. Sigue el siguiente.'); abrirFicha(Math.min(antes, filtrada.length - 1)); return; }
@@ -466,7 +479,7 @@ function prepararTooltip() {
             tip.hidden = true;
             vista = 'lista';
             aplicarFiltro(JSON.parse(m.dataset.filtro));
-            $('al-datos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            $('al-datos').scrollIntoView({ behavior: comoMover(), block: 'start' });
             return;
         }
         var p = cercanoDisp(ev);
@@ -518,7 +531,7 @@ function eventos() {
         var b = ev.target.closest('[data-pag]');
         if (!b) return;
         pagina += Number(b.dataset.pag); pintar();
-        $('vista-lista').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('vista-lista').scrollIntoView({ behavior: comoMover(), block: 'start' });
     });
     var abrirItem = function (ev) { var a = ev.target.closest('[data-pos]'); if (a) abrirFicha(Number(a.dataset.pos)); };
     $('al-lista').addEventListener('click', abrirItem);

@@ -8,7 +8,7 @@
 #chips .modo-mapa { display: none; }   /* siempre en zonas verdes: sin 🔀 Todo / 🌿 Césped / 🧹 Aseo */
 .mv-corto { display: none; }
 .mv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); padding: 0 var(--espacio-3); border: 1px solid #cbd5e1; border-radius: var(--radio-pill); background: var(--superficie); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
-.mv-chip:hover { border-color: var(--marca); }
+@media (hover: hover) { .mv-chip:hover { border-color: var(--marca); } }
 .mv-chip:focus-visible { outline: 3px solid #86efac; outline-offset: 1px; }
 .mv-chip:disabled { opacity: .5; cursor: default; }
 .mv-chip[aria-pressed="true"] { background: #fae8ff; border-color: #a21caf; color: #701a75; }

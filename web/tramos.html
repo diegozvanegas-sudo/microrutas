@@ -55,17 +55,17 @@
     <p class="nota-privada">Los tramos quedan en la base y los ve todo el equipo, en el computador y en el celular. Sin señal quedan en este equipo y se suben solos al volver.</p>
 </main>
 
-<dialog id="dlg-tramo">
+<dialog id="dlg-tramo" aria-labelledby="tr-form-titulo">
     <div class="cuerpo">
         <h2 id="tr-form-titulo">➕ Nuevo tramo</h2>
         <p class="sub">Escriba el tramo como se lo pasaron. Las calles con «entre», «con» o «desde … hasta» se ubican solas en el mapa; un sitio (La Macarena, el estadio) se busca por su nombre.</p>
         <div class="tr-form">
             <label>Fecha <input type="date" id="tr-fecha"></label>
-            <label>Zona <input type="text" id="tr-zona" list="tr-zonas" placeholder="Zona 4" maxlength="40" autocomplete="off"></label>
+            <label>Zona <input type="text" id="tr-zona" list="tr-zonas-lista" placeholder="Zona 4" maxlength="40" autocomplete="off"></label>
             <label>Tipo <select id="tr-tipo"></select></label>
             <label class="tr-ancho">Tramo o sitio <textarea id="tr-tramo" maxlength="600" rows="3" placeholder="calle 50 entre carreras 65 y 63A · alrededores de La Macarena"></textarea></label>
         </div>
-        <datalist id="tr-zonas"></datalist>
+        <datalist id="tr-zonas-lista"></datalist>
         <div class="pie">
             <button type="button" class="secundario" id="tr-form-cerrar">Cerrar</button>
             <button type="button" class="primario" id="tr-form-guardar">Guardar</button>
@@ -73,7 +73,7 @@
     </div>
 </dialog>
 
-<dialog id="dlg-revisar">
+<dialog id="dlg-revisar" aria-label="Revisión del tramo">
     <div class="cuerpo">
         <h2>✅ Revisión del tramo</h2>
         <p class="sub" id="rv-tramo"></p>
@@ -104,7 +104,7 @@
     </div>
 </dialog>
 
-<dialog id="dlg-confirmar">
+<dialog id="dlg-confirmar" aria-labelledby="conf-titulo">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
         <p id="conf-texto"></p>

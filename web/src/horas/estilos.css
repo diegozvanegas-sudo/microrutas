@@ -3,7 +3,8 @@
 body > main { max-width: var(--ancho-pagina); }
 .cargas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .carga { display: grid; gap: 2px; border: 2px dashed var(--line); border-radius: 12px; padding: 14px; cursor: pointer; background: #fbfdfc; overflow-wrap: anywhere; }
-.carga:hover, .carga.encima { border-color: var(--brand); background: #edf8f3; }
+.carga.encima { border-color: var(--brand); background: #edf8f3; }
+@media (hover: hover) { .carga:hover { border-color: var(--brand); background: #edf8f3; } }
 .carga.listo { border-style: solid; border-color: var(--brand); }
 .carga.listo b::before { content: '✓ '; color: var(--brand); }
 .carga input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -46,7 +47,7 @@ dialog { border: 0; border-radius: 14px; padding: 0; width: min(820px, calc(100%
 dialog::backdrop { background: rgba(15, 30, 25, .45); }
 dialog { overscroll-behavior: contain; }
 .cerrar-dlg { margin-left: auto; width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 50%; background: #eef2f1; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
-.cerrar-dlg:hover { background: #dfe7e4; }
+@media (hover: hover) { .cerrar-dlg:hover { background: #dfe7e4; } }
 dialog h2 { margin: 0 0 14px; font-size: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #dlg-excel .pie { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 #dlg-excel { width: min(1280px, calc(100% - 24px)); height: calc(100dvh - 24px); margin: auto; border-radius: 14px; }
@@ -63,7 +64,7 @@ dialog h2 { margin: 0 0 14px; font-size: 18px; display: flex; align-items: cente
 .excel-hojas { display: flex; gap: 4px; flex-wrap: wrap; }
 .excel-zoom { display: flex; gap: 2px; background: #f3f3f3; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
 .excel-zoom button { background: none; border: 0; color: var(--ink); font-weight: 700; padding: 5px 11px; border-radius: 6px; min-width: 34px; }
-.excel-zoom button:hover { background: #fff; color: #217346; }
+@media (hover: hover) { .excel-zoom button:hover { background: #fff; color: #217346; } }
 #excel-nivel { min-width: 62px; font-variant-numeric: tabular-nums; }
 .excel-hojas button { background: #fff; border: 1px solid var(--line); color: var(--muted); padding: 6px 12px; border-radius: 8px; font-weight: 600; }
 .excel-hojas button[aria-selected="true"] { border-color: #217346; color: #217346; background: #e9f5ee; }
@@ -102,3 +103,11 @@ a.carga { color: inherit; text-decoration: none; }
 .resumenes li > div { min-width: 0; overflow-wrap: anywhere; }
 .resumenes .sub { display: block; }
 .resumenes button { min-width: 44px; min-height: 44px; flex: none; }
+
+/* En el celular la persona queda fija al deslizar la tabla (fondo opaco, del color de su fila) */
+@media (max-width: 600px) {
+    .tabla-horas:has(td.persona) th:nth-child(2), .tabla-horas td.persona { position: sticky; left: 0; width: 150px; min-width: 150px; max-width: 150px; white-space: normal; overflow-wrap: anywhere; box-shadow: 1px 0 0 var(--line); }
+    .tabla-horas:has(td.persona) th:nth-child(2) { z-index: 2; }
+    .tabla-horas td.persona { z-index: 1; background: var(--surface, #fff); }
+    .tabla-horas tr.mas td.persona { background: #fff7f7; }
+}

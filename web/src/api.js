@@ -14,6 +14,8 @@
 //   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
 
 import { marcaDe, porPartes } from './delta.js';
+import { esFallaServidor, esCaidaPasajera, SIN_RESPUESTA } from './errores.js';
+import { esErrorDeRed } from './subsanaciones/cola_visitas.js';
 
 var TZ = 'America/Bogota';
 var PAGINA = { EJECUCION: 'EJECUCIÓN', OPERACION: 'OPERACIÓN' };
@@ -131,15 +133,24 @@ function aRuta(f) {
     };
 }
 
-function error(e) {
+function error(e, estado) {
     if (!e) return null;
+    if (estado && !e.status) e.status = estado;   // la respuesta trae el 502/503 aparte del error
     var msg = e.message || String(e);
     if (e.code === 'PGRST301' || /JWT|not authenticated/i.test(msg)) msg = 'Su sesión venció; recargue la página e inicie sesión de nuevo';
     else if (e.code === '42501') msg = 'Su usuario no tiene permiso para esta acción';
     else if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) msg = 'Sin conexión con la base de datos';
-    return new Error(msg);
+    else if (esFallaServidor(e)) msg = SIN_RESPUESTA;
+    var salida = new Error(msg);
+    // El mensaje en palabras ya no dice «timeout»: se marca, para que la visita quede en la cola de este equipo y no se pierda.
+    // La falla interna se marca aparte: no va sola a la cola, pero tampoco es un rechazo que se pueda «Descartar»
+    if (msg === SIN_RESPUESTA) {
+        if (e.interna || (e.red !== true && esFallaServidor(e) && !esCaidaPasajera(e))) salida.interna = true;
+        else if (esErrorDeRed(e)) salida.red = true;
+    }
+    return salida;
 }
-function revisar(res) { if (res.error) throw error(res.error); return res.data; }
+function revisar(res) { if (res.error) throw error(res.error, res.status); return res.data; }
 // Sin red no se intenta: la librería reintenta varias veces y la página tardaría en mostrar lo guardado
 function conRed() { if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Sin conexión con la base de datos'); }
 
@@ -275,7 +286,12 @@ export function crearApi(supabase) {
 
     async function eliminar(id) {
         var filas = revisar(await supabase.from('visitas').delete().eq('id', id).select('*'));
-        if (!filas.length) throw new Error('No existe el registro ' + id);
+        if (!filas.length) {
+            // Borrar lo que ya no está es un éxito (si no, la cola sin señal lo reintentaría para siempre). Si la fila se
+            // sigue viendo, es que la base no dejó borrarla
+            if (revisar(await supabase.from('visitas').select('id').eq('id', id).maybeSingle())) throw new Error('No se pudo eliminar ' + id + ': su usuario no tiene permiso para borrarlo');
+            return { eliminado: id, fila: null, propia: false };
+        }
         var u = (await supabase.auth.getUser()).data.user;
         return { eliminado: id, fila: filas[0], propia: !!u && filas[0].creado_por === u.id };
     }

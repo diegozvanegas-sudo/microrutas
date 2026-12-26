@@ -7,6 +7,8 @@ import { crearApi } from '../api.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { iniciar } from './app.js';
 import { iniciarAuditoria } from './auditoria.js';
+import { confirmar } from './ui.js';
+import { CLAVE as RUTAS_PENDIENTES, leerRutasPendientes } from './rutas_pendientes.js';
 
 // Copia de las visitas en el equipo (app.js y el mapa rápido): es de un usuario, cada uno ve solo las suyas
 var CACHE = 'subsanaciones_cache', DUENO = 'subsanaciones_cache_usuario';
@@ -16,6 +18,7 @@ function borrarCopia() {
         localStorage.removeItem(DUENO);
         localStorage.removeItem('subsanaciones_visitas_marca');
         localStorage.removeItem('subsanaciones_rutas_marca');
+        localStorage.removeItem(RUTAS_PENDIENTES);
     } catch (e) {}
 }
 
@@ -29,9 +32,13 @@ async function arrancar() {
     var salir = document.getElementById('btn-salir');
     salir.hidden = false;
     salir.title = 'Cerrar sesión de ' + usuario.email;
-    salir.onclick = function () { borrarCopia(); cerrarSesion(supabase); };
+    salir.onclick = async function () {
+        if (Object.keys(leerRutasPendientes(localStorage, usuario.id)).length &&
+            !await confirmar('¿Salir y perder la pre-ruta?', 'Hay cambios de la pre-ruta en este equipo que no se han subido. Si sale ahora, se pierden.', 'Salir de todos modos')) return;
+        borrarCopia(); cerrarSesion(supabase);
+    };
     // Nombre con el que la base firma las visitas; mientras llega (o sin conexión) se muestra el correo
-    var cfg = { url: true, usuario: usuario.email };
+    var cfg = { url: true, id: usuario.id, usuario: usuario.email };
     supabase.rpc('nombre_usuario').then(function (res) { if (!res.error && res.data) cfg.usuario = res.data; });
     // Antes de arrancar la página, para que con los permisos guardados en el equipo un enlace directo
     // (?herramienta=…, #auditar) no abra lo que el administrador le apagó a este usuario

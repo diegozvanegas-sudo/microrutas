@@ -10,7 +10,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { iniciarBarraMas } from '../barra_mas.js';
-import { URL_RADICAR, URL_CONSULTAR, OPCIONES, LETRAS, armarDireccion, leerDireccion, CONTENIDOS, faltantes } from './datos.js';
+import { URL_RADICAR, URL_CONSULTAR, OPCIONES, LETRAS, armarDireccion, leerDireccion, CONTENIDOS, faltantes, hayContenido } from './datos.js';
 import { datosMarcador, enlaceMarcador } from './marcador.js';
 
 var BORRADOR = 'radicar_borrador', HISTORIAL = 'radicar_historial', PERFILES = 'radicar_perfiles';
@@ -57,7 +57,7 @@ var DEL_PERFIL = ['tipoSolicitante', 'multiusuario', 'tipoIdentificacion', 'nume
 
 function botonCopiar(id, et) { return '<button type="button" class="copiar-campo" data-copiar="' + id + '" title="Copiar «' + esc(et) + '»" aria-label="Copiar ' + esc(et) + '">📋</button>'; }
 function htmlCampo(c) {
-    var ob = c.ob ? ' <span class="ob">*</span>' : '', cab = '<span class="et">' + esc(c.et) + ob + '</span>';
+    var ob = c.ob ? ' <span class="ob">*</span>' : '', cab = '<label class="et" for="r-' + c.id + (c.tipo === 'direccion' ? '-corrido' : '') + '">' + esc(c.et) + ob + '</label>';
     var envolver = function (control, ancho) { return '<div class="rad-campo' + (ancho ? ' ancho' : '') + '" data-campo="' + c.id + '"' + (c.siNo ? ' data-si-no="' + c.siNo + '"' : '') + '>' + cab + '<div class="rad-control">' + control + botonCopiar(c.id, c.et) + '</div></div>'; };
     if (c.tipo === 'lista') return envolver('<select id="r-' + c.id + '"><option value="">Seleccione…</option>' + c.ops.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>');
     if (c.tipo === 'area') return envolver('<textarea id="r-' + c.id + '" rows="8"></textarea>', true);
@@ -187,6 +187,15 @@ function pintarPerfiles() {
     $('r-perfil-quitar').hidden = !p.length;
 }
 
+// Antes de borrar se mira lo del formulario y el borrador guardado (tras recargar y ver el listado, el formulario está vacío)
+async function nuevaPqr() {
+    var pregunta = '¿Empezar una PQR nueva?', sigue = ' Lo que ya guardó en el listado sigue ahí.';
+    if (hayContenido(datos()) && !(await confirmar(pregunta, 'Se borra lo escrito en el formulario.' + sigue, 'Empezar otra'))) return;
+    if (!hayContenido(datos()) && hayContenido(leer(BORRADOR, null)) && !(await confirmar(pregunta, 'Se borra la PQR sin terminar.' + sigue, 'Empezar otra'))) return;
+    clearTimeout(tBorrador);   // que el guardado pendiente no vuelva a escribir el borrador anterior
+    localStorage.removeItem(BORRADOR); verForm({});
+}
+
 function eventos() {
     $('r-secciones').innerHTML = SECCIONES.map(function (s) {
         return '<section class="panel rad-panel"><h2>' + esc(s.titulo) + '</h2>' + (s.titulo.indexOf('6.') === 0
@@ -241,7 +250,7 @@ function eventos() {
         else if (falta.length) toast('Ojo, falta: ' + falta.join(', ') + '. EMVARIAS lo va a pedir.');
     };
     $('btn-guardar').onclick = function () { var f = guardarEnHistorial(datos()); if (!f) return toast(SIN_ESPACIO); localStorage.removeItem(BORRADOR); $('f-titulo').textContent = 'PQR ' + (f.radicado || 'sin radicar'); toast(f.radicado ? 'Guardada como radicada: ' + f.radicado + '.' : 'Guardada. Cuando EMVARIAS le dé el número, escríbalo en «Número de radicado».'); };
-    $('btn-nueva').onclick = function () { localStorage.removeItem(BORRADOR); verForm({}); };
+    $('btn-nueva').onclick = nuevaPqr;
     $('btn-volver').onclick = function () { verListado(); };
     $('h-buscar').oninput = pintarHistorial;
     $('h-tabla').onclick = async function (ev) {
@@ -281,6 +290,15 @@ function eventos() {
     window.addEventListener('beforeunload', function () { if (!$('form-rad').hidden) guardar(BORRADOR, datos()); });
 }
 
+// Seguir no borra nada: en esta pregunta el botón va con el estilo principal, no en rojo
+async function preguntarSeguir() {
+    var respuesta = confirmar('¿Seguir con la PQR sin terminar?', 'Hay una PQR a medio llenar en este equipo.', 'Seguir', 'Ver el listado'), si = $('conf-si'), estilo = si.className;
+    si.className = 'primario';
+    var sigue = await respuesta;
+    si.className = estilo;
+    return sigue;
+}
+
 async function arrancar() {
     iniciarEncabezado();
     iniciarBarraMas(document.querySelector('.rad-barra'));
@@ -297,7 +315,7 @@ async function arrancar() {
     $('estado').hidden = true;
     pintarPerfiles();
     var b = leer(BORRADOR, null);
-    if (b && (b.contenido || b.primerNombre) && await confirmar('¿Seguir con la PQR sin terminar?', 'Hay una PQR a medio llenar en este equipo.', 'Seguir', 'Ver el listado')) verForm(b);
+    if (b && (b.contenido || b.primerNombre) && await preguntarSeguir()) verForm(b);
     else verListado();
 }
 

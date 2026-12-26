@@ -2,13 +2,14 @@
 // el Excel en excel.js. La programación es la misma de 📅 Programación del día y de 📊 Cruce (queda en este equipo, clave
 // «programacion_cache»). Los centros y polígonos de los lotes salen del mapa rápido (data/rapido/lotes_N.js). El resultado
 // no se guarda; solo las preferencias (cuadrilla, quincena, lista, filtro y opciones de los mapas) en «oz_pref».
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { crearProgBase, guardarLocal as guardarProgLocal } from '../programacion_base.js';
+import { crearProgBase, guardarLocal as guardarProgLocal, preguntaReemplazo } from '../programacion_base.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { $, toast } from '../subsanaciones/ui.js';
+import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
 import { leerDatos, decodificar } from '../subsanaciones/lotegps.js';
@@ -103,7 +104,10 @@ async function cargarProg(file) {
         if (!prog.q1.length && !prog.q2.length) throw new Error('no se encontraron lotes (hojas Q1, Q2 o PROGRAMACION con la columna MICRORRUTA)');
         if (!prog.mes) throw new Error('no se pudo saber de qué mes es (ponga el año y el mes en el nombre: 2026_11_…)');
         [prog.q1, prog.q2].forEach(function (l) { l.forEach(function (x) { x.dir = x.dir.slice(0, 140); }); });
-        progDatos = { archivo: file.name, cargado: aTexto(hoy()), prog: prog };
+        var nuevo = { archivo: file.name, cargado: aTexto(hoy()), prog: prog };
+        var pregunta = await preguntaReemplazo(progBase, nuevo);
+        if (pregunta && !(await confirmar('¿Reemplazar la programación?', pregunta, 'Reemplazar'))) { pintarProg(); return; }
+        progDatos = nuevo;
         if (!guardarProgLocal(progDatos)) toast('No se pudo guardar en este equipo: habrá que subirlo otra vez.');
         // A la base para todos los equipos (programaciones, 0030): un Excel nuevo reemplaza el mes
         if (progBase) progBase.guardar(progDatos, { forzar: true }).then(function (r) { if (r.aviso) toast(r.aviso); });
@@ -147,7 +151,7 @@ function pintar() {
     $('oz-tabla').innerHTML = '<thead><tr><th>Cuadrilla</th><th>Días</th><th>Km hoy</th><th>Km propuesta</th><th>Menos</th><th>Días &gt; ' + LARGO + ' km</th><th>Quincenales hoy</th><th>Día más cargado</th><th></th></tr></thead><tbody>' +
         res.cuadrillas.map(function (c) {
             var h = c.km.hoy1 + c.km.hoy2, p = c.km.prop1 + c.km.prop2, a = pct(h, p);
-            return '<tr' + (c.cuad === pref.cuad ? ' class="activa"' : '') + '><th>C' + esc(c.cuad) + '</th><td>' + c.nd + '</td><td>' + kmTexto(h) + '</td><td>' + kmTexto(p) + '</td>' +
+            return '<tr' + (c.cuad === pref.cuad ? ' class="activa"' : '') + '><th scope="row"><button type="button" class="oz-cuad-btn" data-cuad="' + esc(c.cuad) + '" aria-label="Ver días de la cuadrilla ' + esc(c.cuad) + '">C' + esc(c.cuad) + '</button></th><td>' + c.nd + '</td><td>' + kmTexto(h) + '</td><td>' + kmTexto(p) + '</td>' +
                 '<td class="' + (a >= 20 ? 'bien' : a < 0 ? 'mal' : '') + '">' + a + ' %</td><td>' + c.largos.hoy + ' → ' + c.largos.prop + '</td>' +
                 '<td>' + (c.separacion.length ? Math.min.apply(null, c.separacion) + ' a ' + Math.max.apply(null, c.separacion) + ' días' : '—') + '</td>' +
                 '<td>' + m2(c.cargaMax.hoy) + ' → ' + m2(c.cargaMax.prop) + '</td>' +
@@ -279,7 +283,7 @@ async function descargar() {
 function verFecha(f) {
     selFecha = f || '';
     pintarDetalle(true);
-    if (selFecha && !$('oz-mapas').hidden) $('oz-diasel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (selFecha && !$('oz-mapas').hidden) $('oz-diasel').scrollIntoView({ block: 'start', behavior: comoMover() });
 }
 async function arrancar() {
     iniciarEncabezado();
@@ -307,7 +311,7 @@ async function arrancar() {
         if (!b) return;
         pref.cuad = b.dataset.cuad; selFecha = ''; guardarPref();
         $('oz-cuad').value = pref.cuad; pintarDetalle(true);
-        $('oz-detalle').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        $('oz-detalle').scrollIntoView({ block: 'start', behavior: comoMover() });
     });
     $('oz-cuad').onchange = function () { pref.cuad = this.value; selFecha = ''; guardarPref(); pintarDetalle(true); };
     $('oz-detalle').addEventListener('click', function (ev) {

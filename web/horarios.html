@@ -67,7 +67,7 @@
 </main>
 
 <!-- Crear o corregir una ruta: se lee igual que una fila del Excel -->
-<dialog id="dlg-ruta">
+<dialog id="dlg-ruta" aria-labelledby="ruta-titulo">
     <form class="cuerpo" id="form-ruta" method="dialog">
         <h2><span id="ruta-titulo">Ruta</span> <button type="button" class="cerrar-dlg" id="ruta-cerrar" aria-label="Cerrar">×</button></h2>
         <div class="campos">
@@ -88,7 +88,7 @@
 </dialog>
 <datalist id="lista-zonas"></datalist>
 <!-- Confirmación propia: el confirm() del navegador no aparece en algunos celulares (p. ej. al abrir desde WhatsApp) -->
-<dialog id="dlg-confirmar">
+<dialog id="dlg-confirmar" aria-labelledby="conf-titulo">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
         <p id="conf-texto"></p>

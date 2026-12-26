@@ -13,7 +13,7 @@ import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { valorItem, hoy } from '../subsanaciones/util.js';
 import { crearApi } from '../api.js';
 import { leerReportesBase } from '../cruce/guardado.js';
-import { candidatas, conReportes, atrasados, PLAZO_ATRASO, porCuadrilla, yaRequeridas, armar, armarArboles, hayArboles, plantillaPara, aTexto, textoPreaviso, PLAZO_REQ, AVISO, EVID_REPORTE, EVID_ENVIO } from './listos.js';
+import { candidatas, conReportes, atrasados, PLAZO_ATRASO, porCuadrilla, yaRequeridas, armar, armarArboles, hayArboles, plantillaPara, aTexto, textoPreaviso, PLAZO_REQ, AVISO, EVID_REPORTE, EVID_ENVIO, unoPorUno } from './listos.js';
 import { crearAnexos, carpeta, carpetaReporte, seBorra, TIPOS } from './anexos.js';
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -294,21 +294,19 @@ export function iniciarListos(dep) {
         var id = paraVisita, tipo = (dlg.querySelector('input[name="an-tipo"]:checked') || {}).value || 'envio';
         if (!id || !elegidas.length || guardando) return;
         guardando = true; pintarElegidas();
-        var mal = 0, bien = 0, ultimoError = '';
-        for (var i = 0; i < elegidas.length; i++) {
+        var r = await unoPorUno(elegidas, async function (x, i) {
             $('an-estado').textContent = 'Guardando ' + (i + 1) + ' de ' + elegidas.length + '…';
-            try {
-                var img = await dep.prepararImagen(elegidas[i].file);
-                (porVisita[id] = porVisita[id] || []).push(await anexos.subir(id, img.blob, elegidas[i].file.name, tipo));
-                bien++;
-            } catch (e) { mal++; ultimoError = (e && e.message) || 'revise la conexión'; }
-        }
+            var img = await dep.prepararImagen(x.file);
+            (porVisita[id] = porVisita[id] || []).push(await anexos.subir(id, img.blob, x.file.name, tipo));
+        });
+        var mal = r.fallidas.length, bien = r.bien, ultimoError = r.error;
         guardando = false;
         pintar();
         if (mal) {
             // Se quedan en la ventana las que no se guardaron, para volver a intentar
             $('an-estado').textContent = plural(mal, 'imagen no se guardó', 'imágenes no se guardaron') + ': ' + ultimoError + (bien ? ' (' + plural(bien, 'sí se guardó', 'sí se guardaron') + ')' : '');
-            elegidas = elegidas.slice(bien);
+            elegidas.forEach(function (x) { if (r.fallidas.indexOf(x) === -1) URL.revokeObjectURL(x.url); });
+            elegidas = r.fallidas;
             pintarElegidas();
             return;
         }

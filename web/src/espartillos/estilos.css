@@ -88,3 +88,6 @@
     .es-acciones { width: 100%; }
     .es-acciones button { flex: 1 1 auto; }
 }
+
+/* Con el dedo */
+@media (pointer: coarse) { .es-zona-btn { min-height: 36px; } }

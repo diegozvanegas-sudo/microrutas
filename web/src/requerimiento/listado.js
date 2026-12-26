@@ -76,9 +76,13 @@ export function crearListado(dep) {
             var j = juntar(filas, base, idNuevo);
             filas = j.lista;
             donde = 'base';
-            for (var i = 0; i < j.subir.length; i++) await subir(j.subir[i]);
+            // Uno que falla no frena los demás: queda pendiente y se devuelve el motivo
+            var fallo = null;
+            for (var i = 0; i < j.subir.length; i++) {
+                try { await subir(j.subir[i]); } catch (e) { if (faltaTabla(e)) throw e; fallo = fallo || e; }
+            }
             copia();
-            return { donde: donde, avisos: j.avisos, error: '' };
+            return { donde: donde, avisos: j.avisos, error: fallo ? textoError(fallo) : '' };
         } catch (e) {
             // Sin la tabla no hay a dónde subir: no se marca como pendiente (al existir, sube lo que nunca subió)
             if (faltaTabla(e)) { donde = 'equipo'; filas = filas.map(function (x) { x = Object.assign({}, x); if (!x.visto) delete x.pendiente; return x; }); }

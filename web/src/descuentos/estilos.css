@@ -1,6 +1,6 @@
 /* 💸 Descuentos (descuentos.html). Clases con prefijo dz- para no chocar con las de Subsanaciones */
 .dz { display: grid; gap: 14px; }
-.dz-estado { padding: 30px; text-align: center; color: var(--muted); }
+.dz-cargando { padding: 30px; text-align: center; color: var(--muted); }
 .dz-panel { padding: 16px; overflow: visible; display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .dz-panel h2 { margin: 0; font-size: 18px; }
 .dz-panel > .sub { margin: 0; font-size: 13px; line-height: 1.45; }
@@ -52,7 +52,8 @@
 .dz-dibujo > .sub { margin: 0; }
 .dz-mapa { height: min(72vh, 760px); min-height: 420px; border-radius: 10px; background: #e5e7eb; cursor: crosshair; }
 .dz-mapa .leaflet-marker-icon { cursor: grab; }
-.dz-vertice { background: none; border: 0; }
+/* Zona de toque de 36 px con el punto de 18 centrado (main.js: iconSize) */
+.dz-mapa .dz-vertice { display: flex; align-items: center; justify-content: center; background: none; border: 0; }
 .dz-vertice span { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #1d4ed8;
     box-sizing: border-box; font: 700 9px/1 Arial, sans-serif; color: #1d4ed8; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
 
@@ -114,7 +115,12 @@ input.dz-vacio, textarea.dz-vacio { border-color: #dc2626 !important; box-shadow
     .dz-panel { padding: 12px; }
     .dz-paso { padding: 10px; }
     .dz-mapa { height: 62vh; min-height: 360px; }
-    .dz-pie .dz-fila > button { flex: 1 1 100%; }
+    /* Pie compacto en dos columnas: no pasa de un cuarto de la pantalla */
+    .dz-pie { gap: 4px; padding-top: 6px; }
+    .dz-pie .dz-fila { gap: 6px; }
+    .dz-pie .dz-check { flex: 1 1 100%; min-height: 24px; }
+    .dz-pie .dz-fila > button, .dz-pie .dz-fila > .primario { flex: 1 1 calc(50% - 8px); padding: 6px 2px; font-size: 13px; }
+    .dz-pie .dz-faltan { max-height: 2.7em; overflow-y: auto; line-height: 1.35; }
     .dz-fila > .primario { flex: 1 1 auto; }
 }
 
@@ -159,3 +165,6 @@ input.dz-vacio, textarea.dz-vacio { border-color: #dc2626 !important; box-shadow
 .dz-dibujo.dz-grande .dz-mapa { height: auto; min-height: 260px; }
 body.dz-sin-scroll { overflow: hidden; }
 @media (max-width: 560px) { .dz-dibujo.dz-grande > #dz-dibujo-ayuda, .dz-dibujo.dz-grande > #dz-dibujo-nota { display: none; } .dz-dibujo.dz-grande { grid-template-rows: auto auto 1fr; } }
+
+/* Celular acostado: el pie fijo taparía el contenido; va al final del formulario */
+@media (max-height: 500px) and (pointer: coarse) { .dz-pie { position: static; } }

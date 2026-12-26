@@ -2,6 +2,8 @@
 // PC (scripts/asistente/trabajador.mjs) con Claude Code del plan, leyendo solo los datos que esta cuenta puede ver.
 // Desde el celular queda en cola hasta que el PC esté prendido. Aquí: escribir, ver el estado y las respuestas, copiarlas,
 // mandarlas por WhatsApp, seguir la conversación y borrarla.
+import { textoError } from '../errores.js';
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -42,7 +44,8 @@ async function cargar() {
         $('preg-aviso').hidden = false;
         $('preg-aviso').textContent = /preguntas/.test(r.error.message) && /exist|schema cache/i.test(r.error.message)
             ? 'Esta sección todavía no está activada en la base (falta la migración 0028). Avísele al administrador.'
-            : 'No se pudieron leer sus preguntas: ' + r.error.message + '. Revise la conexión y toque ↻ Actualizar.';
+            : 'No se pudieron leer sus preguntas: ' + textoError(r.error) + '. Revise la conexión y toque ↻ Actualizar.';
+        programarSondeo();   // se vuelve a intentar solo (cancela el anterior: queda uno)
         return;
     }
     $('preg-aviso').hidden = true;
@@ -68,7 +71,7 @@ async function preguntar(texto, hilo, mod) {
     if (hilo) fila.hilo = hilo;
     var r = await supabase.from('preguntas').insert(fila).select().single();
     enviando = false; $('preg-enviar').disabled = false; $('preg-enviar').textContent = 'Preguntar';
-    if (r.error) return toast('No se pudo enviar la pregunta: ' + r.error.message + '. Su texto sigue ahí; intente de nuevo.');
+    if (r.error) return toast('No se pudo enviar la pregunta: ' + textoError(r.error) + '. Su texto sigue ahí; intente de nuevo.');
     $('preg-texto').value = ''; guardar(BORRADOR, '');
     hiloActual = null;
     preguntas.unshift(r.data);
@@ -101,7 +104,7 @@ async function arrancar() {
         var b = ev.target.closest('button');
         if (!b) return;
         var p = function (id) { return preguntas.filter(function (x) { return x.id === id; })[0]; };
-        if (b.dataset.seguir) { hiloActual = b.dataset.seguir; pintarHilo(); $('preg-texto').focus(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        if (b.dataset.seguir) { hiloActual = b.dataset.seguir; pintarHilo(); $('preg-texto').focus(); window.scrollTo({ top: 0, behavior: comoMover() }); return; }
         if (b.dataset.plegar) { abiertas[b.dataset.plegar] = abiertas[b.dataset.plegar] === false; return pintarLista(); }
         if (b.dataset.copiar) {
             try { await navigator.clipboard.writeText(textoWhatsapp(p(b.dataset.copiar).respuesta)); toast('Respuesta copiada.'); }
@@ -114,7 +117,7 @@ async function arrancar() {
             if (!b.classList.contains('confirmar')) { b.classList.add('confirmar'); b.textContent = '¿Borrar? Toque otra vez'; setTimeout(function () { if (b.isConnected) { b.classList.remove('confirmar'); b.textContent = '🗑 Borrar'; } }, 4000); return; }
             b.disabled = true;
             var r = await supabase.from('preguntas').delete().eq('hilo', b.dataset.borrar);
-            if (r.error) { b.disabled = false; return toast('No se pudo borrar: ' + r.error.message); }
+            if (r.error) { b.disabled = false; return toast('No se pudo borrar: ' + textoError(r.error)); }
             preguntas = preguntas.filter(function (x) { return x.hilo !== b.dataset.borrar; });
             if (hiloActual === b.dataset.borrar) hiloActual = null;
             pintarLista(); toast('Conversación borrada.');

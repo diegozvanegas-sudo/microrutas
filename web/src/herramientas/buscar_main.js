@@ -1,6 +1,7 @@
 // buscar.html: una sola búsqueda por ruta, lote, radicado o texto en visitas, revisiones, PQR, pendientes, tramos, puntos críticos,
 // descuentos y recordatorios.
 // Cada quien encuentra lo que puede ver (las reglas de la base), y cada resultado lleva a su sección.
+import { textoError } from '../errores.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -87,7 +88,7 @@ function otras(q) {
 }
 function grupo(titulo, res, fila) {
     if (res.fuera) return '';
-    if (res.error) return '<section class="tarjeta"><h2>' + titulo + '</h2><div class="aviso-error">No se pudo buscar aquí: ' + esc(res.error.message) + '</div></section>';
+    if (res.error) return '<section class="tarjeta"><h2>' + titulo + '</h2><div class="aviso-error">No se pudo buscar aquí: ' + esc(textoError(res.error)) + '</div></section>';
     var d = res.data || [];
     if (!d.length) { vacios.push(titulo); return ''; }
     return '<section class="tarjeta"><h2>' + titulo + ' <span class="sub">' + (d.length > TOPE ? 'Más de ' + TOPE : d.length) + '</span></h2>' +

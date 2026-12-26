@@ -1,9 +1,10 @@
 // «↶ Deshacer» después de borrar: un aviso abajo, unos segundos. deshacer() vuelve a guardar lo borrado.
 //   ofrecerDeshacer('PQR 441181 eliminado', async function () { … })
+// dentro: la ventana abierta donde va el aviso (una ventana modal tapa lo demás). Devuelve cómo retirarlo antes de tiempo.
 import { textoError } from './errores.js';
 var SEGUNDOS = 8, caja = null, reloj = null;
 function quitar() { clearTimeout(reloj); if (caja) caja.remove(); caja = null; }
-export function ofrecerDeshacer(texto, deshacer) {
+export function ofrecerDeshacer(texto, deshacer, dentro) {
     quitar();
     var c = caja = document.createElement('div');
     c.className = 'aviso-deshacer';
@@ -25,6 +26,7 @@ export function ofrecerDeshacer(texto, deshacer) {
         }
     };
     c.append(t, b);
-    document.body.appendChild(c);
+    (dentro || document.body).appendChild(c);
     reloj = setTimeout(function () { if (caja === c) quitar(); }, SEGUNDOS * 1000);
+    return function () { if (caja === c) quitar(); };
 }

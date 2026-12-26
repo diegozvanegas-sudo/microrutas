@@ -8,6 +8,7 @@ function momento(t) { return new Date(t).toLocaleString('es-CO', { dateStyle: 's
 function ventana(titulo, sub) {
     var d = document.createElement('dialog');
     d.className = 'cb-dlg con-x';
+    d.setAttribute('aria-label', titulo);
     d.innerHTML = '<div class="cuerpo"><h2>' + esc(titulo) + '</h2><p class="sub">' + esc(sub) + '</p><div class="cb-lista" aria-live="polite"><p class="sub">Leyendo…</p></div>' +
         '<div class="pie"><button type="button" class="secundario" data-cb-cerrar>Cerrar</button></div></div>' +
         '<button type="button" class="cerrar-x" data-cb-cerrar aria-label="Cerrar">×</button>';

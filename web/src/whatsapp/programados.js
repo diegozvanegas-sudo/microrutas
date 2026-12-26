@@ -64,3 +64,11 @@ export function nombreSeguro(nombre) {
     var n = String(nombre || 'archivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
     return (n || 'archivo').slice(-120);
 }
+
+// Lo que se pregunta antes de cancelar un envío (f: fila de la tabla)
+export function textoCancelar(f) {
+    f = f || {};
+    var para = f.para_nombre || f.para;
+    return (para ? 'Para ' + para : 'El envío') + (f.enviar_en ? ', ' + cuandoTexto(new Date(f.enviar_en)) : '') + '. No se enviará.' +
+        (f.archivo_nombre ? '\nTambién se borra el adjunto «' + f.archivo_nombre + '».' : '');
+}

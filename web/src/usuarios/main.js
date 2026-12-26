@@ -1,5 +1,6 @@
 // usuarios.html: crear, editar, desactivar y eliminar usuarios. Solo para administradores:
 // la página llama las funciones admin_* de Supabase (0004_usuarios.sql), que revisan el rol antes de hacer nada.
+import { textoError } from '../errores.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -43,7 +44,7 @@ async function cargar() {
         pintar();
     } catch (e) {
         $('lista').innerHTML = '';
-        aviso('No se pudo cargar la lista: ' + esc(e.message), true);
+        aviso('No se pudo cargar la lista: ' + esc(textoError(e)), true);
     }
 }
 
@@ -220,6 +221,8 @@ function generarClave() {
     return Array.from(n, function (x) { return letras[x % letras.length]; }).join('');
 }
 
+// El último que se creó y no se terminó de configurar: { correo, id }
+var creado = null;
 async function guardar(ev) {
     ev.preventDefault();
     var boton = $('btn-guardar'), clave = form.clave.value;
@@ -246,20 +249,31 @@ async function guardar(ev) {
             }
             toast('Usuario actualizado' + (clave ? ' con la contraseña nueva' : ''));
         } else {
-            var nuevo = await llamar('admin_crear_usuario', { correo: datos.correo, clave: clave, nombre: datos.nombre, rol: datos.rol });
-            if (!form.contrato.disabled && form.contrato.checked) await llamar('admin_editar_usuario', { usuario: nuevo, ver_contrato: true });
+            // Si un intento anterior lo creó y falló después, no se crea otra vez: se le ponen los datos de ahora y se termina
+            var correo = datos.correo.toLowerCase(), reintento = !!creado && creado.correo === correo, nuevo;
+            if (reintento) {
+                nuevo = creado.id;
+                await llamar('admin_editar_usuario', { usuario: nuevo, nombre: datos.nombre, rol: datos.rol, clave: clave || null });
+            } else {
+                nuevo = await llamar('admin_crear_usuario', { correo: datos.correo, clave: clave, nombre: datos.nombre, rol: datos.rol });
+                creado = { correo: correo, id: nuevo };
+            }
+            if (!form.contrato.disabled && (form.contrato.checked || reintento)) await llamar('admin_editar_usuario', { usuario: nuevo, ver_contrato: form.contrato.checked });
             var apagadas = datos.rol === 'admin' ? [] : ocultasDelFormulario([]);
-            if (apagadas.length) await guardarSecciones(nuevo, apagadas);
+            if (apagadas.length || reintento) await guardarSecciones(nuevo, apagadas);
             // La base ya la deja entrando a Microrrutas (la creó un administrador); solo se cambia si se pidió otra cosa
             var elegidas = appsDelFormulario();
-            if (!mismas(elegidas, ['microrutas'])) await guardarApps(nuevo, elegidas);
+            if (reintento || !mismas(elegidas, ['microrutas'])) await guardarApps(nuevo, elegidas);
+            creado = null;
             toast('Usuario creado: ' + datos.correo);
         }
         dlg.close();
         cargar();
     } catch (e) {
-        $('form-error').textContent = e.message;
+        var aMedias = !editando && creado && creado.correo === datos.correo.toLowerCase();
+        $('form-error').textContent = aMedias ? 'El usuario ya quedó creado, pero falta terminar: ' + e.message + ' Toque Guardar otra vez.' : e.message;
         $('form-error').hidden = false;
+        if (aMedias) cargar();
     } finally {
         boton.disabled = false;
     }
@@ -410,7 +424,7 @@ async function guardarInstalacion() {
         aplicarPermisos(supabase, usuarioSesion);   // el menú de esta página se pone al día
         pintar();
     } catch (e) {
-        $('inst-error').textContent = 'No se pudo guardar: ' + e.message;
+        $('inst-error').textContent = 'No se pudo guardar: ' + textoError(e);
         $('inst-error').hidden = false;
         b.disabled = false;
     } finally { b.textContent = 'Guardar'; }

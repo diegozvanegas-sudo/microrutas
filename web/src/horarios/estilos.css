@@ -29,6 +29,9 @@
 .vista-ruta { background: #e7f6ee; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin: 12px 0 0; }
 .vista-ruta.con-problema { background: var(--aviso-bg); color: var(--aviso); }
 #dlg-ruta .pie, #dlg-confirmar .pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* El pie de la ruta queda a la vista al desplazar (los márgenes negativos son el relleno de .cuerpo) */
+#dlg-ruta .pie { position: sticky; bottom: 0; z-index: 1; margin: 14px -18px -18px; padding: 10px 18px; background: #fff; border-top: 1px solid var(--line); }
+#dlg-ruta { scroll-padding-bottom: 70px; }
 #dlg-confirmar { width: min(420px, calc(100% - 32px)); }
 #dlg-confirmar .cuerpo { padding: 18px; }
 #dlg-confirmar p { margin: 0; color: #475569; white-space: pre-line; }

@@ -476,3 +476,33 @@ export function textoDespacho(datos, fechaTexto, jornada) {
         'en relación con los procesos de asignación vehicular, seguimiento a retrasos de ruta, despacho de volquetas y motocarros, verificación del personal Stand By, y otras actividades.\n\n' +
         secciones.join('\n\n');
 }
+
+// Despacho: lo escrito mientras llegaba la base va encima de lo que llegó, turno por turno.
+// antes: lo que había al pedirla · ahora: lo que hay al llegar · base: lo que llegó (o null)
+export function mezclarDespacho(base, antes, ahora) {
+    var igual = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+    var objeto = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); };
+    var mezclar = function (b, a, n) {
+        if (igual(a, n)) return b === undefined ? n : b;
+        // Filas agregadas antes de que llegara la tabla: van debajo de las de la base
+        if (Array.isArray(n) && Array.isArray(b) && Array.isArray(a) && !a.length) return b.concat(n);
+        if (!objeto(n) || !objeto(b)) return n;
+        var out = Object.assign({}, b);
+        Object.keys(n).forEach(function (k) { var v = mezclar(b[k], (a || {})[k], n[k]); if (v !== undefined) out[k] = v; });
+        return out;
+    };
+    return base ? mezclar(base, antes || {}, ahora || {}) : ahora;
+}
+// Eliminar una revisión: la copia sin subir se borra solo cuando la base aceptó; si nunca subió, se borra directo.
+// → 'ajeno' si la registró otra persona (no se toca nada). Un error de la base sale tal cual
+export async function eliminarRevision(dep, id) {
+    if (dep.enBase(id) && (await dep.borrarEnBase(id)) === 'ajeno') return 'ajeno';
+    dep.borrarEnCola(id);
+    return 'ok';
+}
+// ¿Tiene algo escrito o marcado? (comparado con uno recién puesto: lo que ya viene no cuenta)
+export function tieneDatos(v, vacio) {
+    if (v && typeof v === 'object') return Object.keys(v).some(function (k) { return tieneDatos(v[k], (vacio || {})[k]); });
+    var t = String(v == null ? '' : v).trim();
+    return !!t && v !== vacio;
+}

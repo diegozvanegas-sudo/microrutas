@@ -10,7 +10,7 @@ import { crearProgBase } from '../programacion_base.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, SIN_COMPROBAR } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { iniciarBarraMas } from '../barra_mas.js';
-import { leerPlantillas, firma, rellenar, pendientes, fechaEvento, TIPOS_NOVEDAD, leerFilasNovedades, gruposEvidencia, filasArboles, rellenarArboles, aFilaArboles } from './plantillas.js';
+import { leerPlantillas, firma, rellenar, pendientes, fechaEvento, TIPOS_NOVEDAD, leerFilasNovedades, gruposEvidencia, filasArboles, rellenarArboles, aFilaArboles, hayContenido } from './plantillas.js';
 import { armarPdf } from './pdf.js';
 import { armarDocx, prepararFormato } from './word.js';
 import { iniciarListos } from './listos_ui.js';
@@ -363,6 +363,7 @@ async function sincronizarListado() {
     var r = await listado.sincronizar();
     if (!$('req-historial').hidden) { pintarHistorial(); if (listos) listos.pintar(); }
     if (r.avisos) toast('⚠ Alguien más cambió ' + (r.avisos === 1 ? 'un requerimiento' : r.avisos + ' requerimientos') + ' que usted corrigió: quedaron los dos, el suyo como «Copia de este equipo».');
+    else if (r.error && navigator.onLine !== false) toast('No se pudo actualizar el listado en la base: ' + r.error + '. Lo que falte por subir queda en este equipo.');
 }
 // -> la fila guardada, o null si el equipo no tiene espacio (quien llama lo dice y no borra el borrador)
 var SIN_ESPACIO = 'este equipo no tiene espacio. No cierre la página: descargue el Word y quite requerimientos viejos del listado.';
@@ -441,7 +442,7 @@ async function cargarPlantillas() {
     var filas = r.error ? leer(CACHE, null) : r.data;
     if (!r.error) guardar(CACHE, r.data);
     if (!filas || !filas.length) {
-        $('estado').innerHTML = r.error ? 'No se pudieron cargar las plantillas: ' + esc(r.error.message) :
+        $('estado').innerHTML = r.error ? 'No se pudieron cargar las plantillas: ' + esc(textoError(r.error)) :
             'Todavía no están cargadas las plantillas de requerimiento. Pídale al administrador de la app que las cargue.<br><span class="sub">Para quien la administra: en el computador del proyecto, <code>npm run guia</code> (sube <code>datos/contrato/requerimientos.json</code>).</span>';
         return false;
     }
@@ -547,7 +548,14 @@ function eventos() {
         }
         pintarFotos();
     };
-    $('btn-nuevo').onclick = function () { localStorage.removeItem(BORRADOR); verForm(vacio()); };
+    // «Nuevo» borra el borrador: si tiene algo (guardado o recién escrito), primero se pregunta
+    $('btn-nuevo').onclick = async function () {
+        if ((cambios || hayContenido(leer(BORRADOR, null)) || todasLasFotos().length) &&
+            !(await confirmar('¿Empezar uno nuevo?', 'Se borra el borrador y sus fotos. Lo que no haya guardado en el listado se pierde.', 'Empezar de nuevo'))) return;
+        clearTimeout(tBorrador);
+        localStorage.removeItem(BORRADOR);
+        verForm(vacio());
+    };
     $('btn-cancelar').onclick = async function () {
         if (cambios && !(await confirmar('¿Volver sin guardar?', 'Los cambios quedan como borrador en este equipo, pero no se agregan al listado.', 'Volver', 'Seguir editando'))) return;
         verListado();

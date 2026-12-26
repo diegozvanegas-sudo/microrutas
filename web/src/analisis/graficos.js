@@ -79,7 +79,7 @@ export function histogramaDistancia(id, titulo, ayuda, bins, u, filtro) {
         var rango = b.hasta == null ? 'más de ' + n(b.desde) + ' m' : n(b.desde) + '–' + n(b.hasta) + ' m';
         var tip = rango + ': ' + n(b.n) + ' polígonos (' + NOMBRE_ESTADO[e].toLowerCase() + ')';
         svg += '<g class="al-marca" data-tip="' + esc(tip) + '"' + (filtro ? ' data-filtro="' + attr(filtro(b)) + '"' : '') + ' tabindex="0" role="button" aria-label="' + esc(tip) + '">' +
-            '<rect x="' + ml + i * bw + '" y="' + mt + '" width="' + bw + '" height="' + ih + '" fill="transparent"/>' +
+            '<rect x="' + (ml + i * bw) + '" y="' + mt + '" width="' + bw + '" height="' + ih + '" fill="transparent"/>' +
             (h > 0 ? '<path d="' + columna(x, y, w, h) + '" fill="' + COLOR[e] + '"/>' : '') + '</g>';
         svg += '<text x="' + (ml + i * bw + bw / 2) + '" y="' + (H - mb + 16) + '" text-anchor="middle" class="al-eje">' + (b.hasta == null ? '+' + corto(b.desde) : corto(b.desde)) + '</text>';
     });

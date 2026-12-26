@@ -5,8 +5,9 @@
 import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, idReal, enVuelo, opDe, quedaPorSubir, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
 import { resumenSubida } from './aviso_mapa.js';
+import { atajarEsc } from '../subsanaciones/bloqueo.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
 import { mezclarParadas, porCuadrilla, aCopia, cuadDe, quitarParadas, cuadrillasConLote } from './preruta.js';
 import { planSubsanar, cambioSubsanar, nombrePdf } from './subsanar.js';
@@ -78,8 +79,10 @@ export function crearRapido(supabase, configurado) {
         }
     }
     async function borrarVisitas(ids) {
-        var hechos = [], mal = [];
+        var hechos = [], mal = [], enPantalla = [];
         for (var i = 0; i < ids.length; i++) {
+            var real = idReal(leer(CLAVE_COLA, []), ids[i]);   // el LOCAL- que ya subió se borra con su número
+            if (real !== ids[i]) { enPantalla.push(ids[i]); ids[i] = real; }
             if (esLocal(ids[i])) {
                 try { dejarEnCola({ accion: 'eliminar', id: ids[i], t: Date.now() }); hechos.push(ids[i]); }
                 catch (e) { mal.push(ids[i] + ' (' + mensajeError(e) + ')'); }
@@ -92,7 +95,7 @@ export function crearRapido(supabase, configurado) {
                 catch (err) { mal.push(ids[i] + ' (' + mensajeError(err) + ')'); }
             }
         }
-        if (hechos.length) ponerEnCopia([], hechos);
+        if (hechos.length) ponerEnCopia([], hechos.concat(enPantalla));
         avisar(mal.length ? 'No se pudieron borrar: ' + mal.join(', ') + '. Bórrelas en Subsanaciones.' : '↶ Deshecho: ' + (hechos.length === 1 ? 'se borró ' + hechos[0] : 'se borraron ' + hechos.length + ' visitas') + '.');
     }
 
@@ -108,6 +111,7 @@ export function crearRapido(supabase, configurado) {
         document.body.appendChild(dlg);
         // Mientras guarda no se cierra (Esc, tocar afuera ni Cerrar): al volver a abrir no queda nada a medias
         dlg.addEventListener('cancel', function (ev) { if (ocupado) ev.preventDefault(); });
+        atajarEsc(document, function () { return ocupado && dlg.open; });
         dlg.addEventListener('click', function (ev) { if (ev.target === dlg && !ocupado) dlg.close(); });
         dlg.addEventListener('close', function () {
             // El navegador avisa del cierre un momento después: si ya se abrió otra encima, ese aviso es de la anterior y la vaciaría
@@ -466,9 +470,12 @@ export function crearRapido(supabase, configurado) {
             }
             trabajando(true); estado('Guardando…');
             var cambio = cambioSubsanar(plan.pasan, { fecha: f, obs: el('obs').value, evidencia: ev.value });
+            // La ventana puede tener el LOCAL- de una visita que la cola ya subió
+            var cola = leer(CLAVE_COLA, []), id = idReal(cola, r.ID);
+            if (id !== r.ID) { var antes = r.ID; r = (copia().registros || []).filter(function (x) { return x.ID === id; })[0] || Object.assign({}, r, { ID: id }); ponerEnCopia([r], [antes]); }
             try {
                 // Un id LOCAL- no existe en la base: el cambio reemplaza el alta de este equipo y se sube como una sola visita.
-                if (esLocal(r.ID)) { await dejarSubsanacionEnEquipo(cambio); return; }
+                if (esLocal(r.ID) || enVuelo(opDe(cola, r.ID), Date.now())) { await dejarSubsanacionEnEquipo(cambio); return; }
                 var res = await api.enviar('actualizar', { id: r.ID, registro: cambio });
                 reemplazarEnCopia(res.registro);
                 var nota = await dejarFotos(res.registro.ID);
@@ -784,6 +791,7 @@ export function crearRapido(supabase, configurado) {
             if (nuevos.length || quitar.length) ponerEnCopia(nuevos, quitar);
             publicarCola(resumenSubida(res.subidas, queda));
             subiendoCola = false;
+            if (quedaPorSubir(queda, res.subidas)) setTimeout(subirColaMapa, 0);
             return res;
         } catch (e) {
             publicarCola(resumenSubida([{ ok: false, red: esErrorDeRed(e), error: e }], leer(CLAVE_COLA, [])));

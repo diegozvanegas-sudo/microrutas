@@ -8,7 +8,9 @@ import { esc } from '../diario/comun.js';
 import { textoTamano, leerPaginas, contarPaginas, armarPdf } from './pdf.js';
 
 var $ = function (id) { return document.getElementById(id); };
-var lista = [], ocupado = false;
+var lista = [], ocupado = false, version = 0;
+// Si cambia la lista, el «Listo / Descargar» de antes ya no corresponde
+function cambioLista() { version++; $('resultado').hidden = true; }
 
 function pintar() {
     $('lista').innerHTML = lista.length ? lista.map(function (x, i) {
@@ -29,7 +31,7 @@ async function agregar(archivos) {
         try { lista.push({ archivo: f, total: await contarPaginas(f), texto: '' }); }
         catch (e) { aviso('⚠ No se pudo abrir ' + f.name + (/encrypt/i.test(e.message) ? ': tiene contraseña.' : ': no parece un PDF válido.'), true); }
     }
-    pintar();
+    cambioLista(); pintar();
 }
 function aviso(t, error) {
     $('aviso').textContent = t;
@@ -49,7 +51,7 @@ async function armar() {
     ocupado = true; pintar();
     $('resultado').hidden = true;
     try {
-        var nivel = $('nivel').value, r = await armarPdf(partes, nivel, aviso);
+        var v = version, nivel = $('nivel').value, r = await armarPdf(partes, nivel, aviso);
         var antes = lista.reduce(function (s, x) { return s + x.archivo.size; }, 0), despues = r.bytes.length;
         var a = $('btn-bajar');
         if (a.href) URL.revokeObjectURL(a.href);
@@ -58,7 +60,7 @@ async function armar() {
         $('res-texto').textContent = textoTamano(antes) + ' → ' + textoTamano(despues) + (Math.round(100 - 100 * despues / antes) >= 1 ? ' (' + Math.round(100 - 100 * despues / antes) + ' % menos)' : '');
         $('res-nota').textContent = nivel !== 'no' && !r.fotos ? 'Este PDF no trae fotos JPG que se puedan reducir: casi todo es texto o imágenes en otro formato.' :
             nivel !== 'no' ? 'Revise que se lea bien antes de enviarlo. La compresión alta baja más la calidad de las fotos.' : '';
-        $('resultado').hidden = false;
+        $('resultado').hidden = v !== version;
         aviso('');
     } catch (e) {
         console.error(e);
@@ -74,11 +76,11 @@ async function arrancar() {
         var fila = ev.target.closest('[data-i]');
         if (!fila) return;
         var i = +fila.dataset.i, m = ev.target.closest('[data-mover]');
-        if (m) { var x = lista.splice(i, 1)[0]; lista.splice(i + +m.dataset.mover, 0, x); pintar(); }
-        else if (ev.target.closest('[data-quitar]')) { lista.splice(i, 1); pintar(); }
+        if (m) { var x = lista.splice(i, 1)[0]; lista.splice(i + +m.dataset.mover, 0, x); cambioLista(); pintar(); }
+        else if (ev.target.closest('[data-quitar]')) { lista.splice(i, 1); cambioLista(); pintar(); }
     });
     $('lista').addEventListener('input', function (ev) {
-        if (ev.target.matches('[data-paginas]')) lista[+ev.target.closest('[data-i]').dataset.i].texto = ev.target.value;
+        if (ev.target.matches('[data-paginas]')) { lista[+ev.target.closest('[data-i]').dataset.i].texto = ev.target.value; cambioLista(); }
     });
     $('btn-armar').onclick = armar;
     $('btn-recargar').onclick = function () { location.reload(); };

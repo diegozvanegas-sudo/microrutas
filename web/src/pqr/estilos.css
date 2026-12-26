@@ -7,7 +7,7 @@ body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink);
 main { max-width: var(--ancho-pagina); margin: 0 auto; padding: 16px 16px 40px; }
 button, .boton { font: inherit; border-radius: 8px; border: 0; padding: 9px 14px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; }
 .primario { color: #fff; background: var(--brand); }
-.primario:hover { background: var(--brand-dark); }
+@media (hover: hover) { .primario:hover { background: var(--brand-dark); } }
 .secundario { color: var(--brand); background: #edf8f3; }
 .peligro { color: var(--pend); background: var(--pend-bg); }
 .pequeno { padding: 5px 10px; font-size: 13px; }
@@ -25,7 +25,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .estado-carga { color: var(--muted); padding: 24px 0; text-align: center; }
 #lista { display: grid; gap: 8px; }
 .item-pqr { display: grid; min-width: 0; overflow-wrap: anywhere; gap: 2px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-weight: 400; color: var(--ink); }
-.item-pqr:hover { border-color: var(--brand); }
+@media (hover: hover) { .item-pqr:hover { border-color: var(--brand); } }
 .item-pqr { cursor: pointer; }
 .item-pqr .acciones-item { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 .item-pqr .cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -59,7 +59,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .ya-existe { background: var(--pend-bg); color: var(--pend); border-radius: 9px; padding: 10px 12px; font-size: 15px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 #vista-pqr.duplicado .tarjeta-pqr ~ .tarjeta-pqr { display: none; }
 .aviso { background: var(--aviso-bg); color: var(--aviso); border-radius: 9px; padding: 8px 12px; font-size: 14px; margin-bottom: 8px; }
-.check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; flex-wrap: wrap; }
+.check { display: flex; gap: 8px; align-items: center; min-height: 36px; margin-top: 8px; font-size: 14px; flex-wrap: wrap; }
 .check input { width: auto; }
 
 .resultados { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
@@ -83,22 +83,23 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 /* Llamado de atención a la cuadrilla */
 /* Se agranda o achica arrastrando la esquina de abajo a la derecha, o con ⤢ a pantalla completa; el mensaje ocupa lo que sobra */
 #dlg-llamado { border: 0; width: min(720px, calc(100% - 24px)); height: min(780px, calc(100dvh - 24px)); max-width: 100vw; max-height: 100dvh;
-               min-width: 300px; min-height: 360px; border-radius: 14px; padding: 0; box-shadow: 0 20px 50px rgba(15, 45, 35, .3);
+               min-width: 300px; min-height: min(360px, calc(100dvh - 24px)); border-radius: 14px; padding: 0; box-shadow: 0 20px 50px rgba(15, 45, 35, .3);
                resize: both; overflow: auto; overscroll-behavior: contain; }
-#dlg-llamado[open] { display: flex; }
+#dlg-llamado[open] { display: flex; flex-direction: column; }
 #dlg-llamado.completo { width: 100vw; height: 100dvh; border-radius: 0; resize: none; }
 #dlg-llamado::backdrop { background: rgba(15, 30, 25, .45); }
-#dlg-llamado .cuerpo { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+#dlg-llamado .cuerpo { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; }
 #dlg-llamado h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
 #dlg-llamado h2 .titulo { flex: 1; }
 #dlg-llamado .cerrar-dlg, #dlg-llamado .ampliar-dlg { background: #eef2f1; border-radius: 50%; width: 34px; height: 34px; padding: 0; font-size: 20px; flex: none; }
 #dlg-llamado .ampliar-dlg { font-size: 17px; }
 #dlg-llamado .campo.ancho { flex: 1; display: flex; flex-direction: column; min-height: 140px; margin-top: 0; }
 #dlg-llamado textarea { width: 100%; font: inherit; font-size: 14px; flex: 1; min-height: 100px; resize: none; overscroll-behavior: contain; }
-#dlg-llamado .pie { display: flex; gap: 8px; }
+/* Copiar y Enviar siempre a la vista, aunque la ventana se deslice */
+#dlg-llamado .pie { display: flex; gap: 8px; position: sticky; bottom: 0; z-index: 2; margin: 0 -18px -16px; padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
 #dlg-llamado .pie > * { flex: 1; text-align: center; padding: 11px 14px; }
 .ll-opciones { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 14px; }
-.ll-opciones label { display: flex; gap: 6px; align-items: center; }
+.ll-opciones label { display: flex; gap: 6px; align-items: center; min-height: 36px; }
 .ll-opciones input { width: auto; margin: 0; }
 #dlg-ingreso { border: 0; width: min(400px, calc(100% - 32px)); border-radius: 14px; padding: 0; box-shadow: 0 20px 50px rgba(15, 45, 35, .3); }
 #dlg-ingreso::backdrop { background: rgba(15, 30, 25, .45); }
@@ -139,18 +140,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 #rec-google { text-align: center; }
 .pin-rec { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 13px;
            border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); background: var(--brand); }
-.pin-rec.hoy { background: #f97316; width: 32px; height: 32px; margin: -2px; }
-.pin-rec.respondido { background: #94a3b8; }
+.pin-rec.hoy { background: #c2410c; width: 32px; height: 32px; margin: -2px; }
+.pin-rec.respondido { background: #475569; }
 .acciones-pin { display: flex; gap: 6px; margin-top: 6px; }
 .rec-leyenda { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
 .rec-leyenda .punto { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: var(--brand); }
-.rec-leyenda .punto.hoy { background: #f97316; }
-.rec-leyenda .punto.respondido { background: #94a3b8; }
+.rec-leyenda .punto.hoy { background: #c2410c; }
+.rec-leyenda .punto.respondido { background: #475569; }
 #rec-lista { margin: 0; padding-left: 26px; display: grid; gap: 4px; }
 #rec-lista li.de-hoy::marker { color: #c2410c; font-weight: 700; }
 #rec-lista li.sin-ubicar::marker { content: '– '; }
 #rec-lista .enlace { background: none; padding: 2px 0; font-weight: 400; text-align: left; color: var(--ink); }
-#rec-lista .enlace:hover { color: var(--brand); }
+@media (hover: hover) { #rec-lista .enlace:hover { color: var(--brand); } }
 /* Daño durante el corte: pasar el caso a Precoodes */
 #btn-ir-traslado.pqr-dano { background: #6d28d9; color: #fff; }
 .traslado { margin-top: 14px; padding: 12px; border: 1px solid #ddd6fe; background: #faf5ff; border-radius: 12px; }
@@ -162,8 +163,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .rec-leyenda .punto.trasladado { background: #7c3aed; }
 /* Remitido al contratista de poda */
 .badge.trasladopoda { background: #ecfccb; color: #3f6212; }
-.pin-rec.trasladopoda { background: #65a30d; }
-.rec-leyenda .punto.trasladopoda { background: #65a30d; }
+.pin-rec.trasladopoda { background: #4d7c0f; }
+.rec-leyenda .punto.trasladopoda { background: #4d7c0f; }
 .tr-poda { margin-top: 14px; padding: 12px; border: 1px solid #d9f99d; background: #f7fee7; border-radius: 12px; }
 .tr-poda h3 { margin: 0; font-size: 15px; color: #3f6212; }
 .tr-poda .sub { margin: 4px 0 0; }
@@ -186,7 +187,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 #dlg-excel .cuerpo { padding: 18px; height: 100%; display: flex; flex-direction: column; }
 #dlg-excel h2 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #dlg-excel .cerrar-dlg { margin-left: auto; width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 50%; background: #eef2f1; color: var(--ink); font-size: 22px; line-height: 1; padding: 0; }
-#dlg-excel .cerrar-dlg:hover { background: #dfe7e4; }
+@media (hover: hover) { #dlg-excel .cerrar-dlg:hover { background: #dfe7e4; } }
 /* ⤢ Pantalla completa: la ventana ocupa todo; la ✕ queda pegada a ella */
 #dlg-excel .ampliar-dlg { font-size: 19px; }
 #dlg-excel .ampliar-dlg + .cerrar-dlg { margin-left: 0; }
@@ -198,7 +199,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .excel-hojas { display: flex; gap: 4px; flex-wrap: wrap; }
 .excel-zoom { display: flex; gap: 2px; background: #f3f3f3; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
 .excel-zoom button { background: none; border: 0; color: var(--ink); font-weight: 700; padding: 5px 11px; border-radius: 6px; min-width: 34px; }
-.excel-zoom button:hover { background: #fff; color: #217346; }
+@media (hover: hover) { .excel-zoom button:hover { background: #fff; color: #217346; } }
 #excel-nivel { min-width: 62px; font-variant-numeric: tabular-nums; }
 .excel-hojas button { background: #fff; border: 1px solid var(--line); color: var(--muted); padding: 6px 12px; border-radius: 8px; font-weight: 600; }
 .excel-hojas button[aria-selected="true"] { border-color: #217346; color: #217346; background: #e9f5ee; }
@@ -313,7 +314,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
     font: inherit; font-size: 14px; line-height: 1.35; cursor: pointer; white-space: normal; }
 .pqr-revision .pqr-rev-error { background: #fde2e2; color: #7f1d1d; }
 .pqr-revision .pqr-rev-aviso { background: #fff3dc; color: #7a4b00; }
-.pqr-revision button:hover, .pqr-revision button:focus-visible { filter: brightness(.96); text-decoration: underline; }
+.pqr-revision button:focus-visible { filter: brightness(.96); text-decoration: underline; }
+@media (hover: hover) { .pqr-revision button:hover { filter: brightness(.96); text-decoration: underline; } }
 .pqr-falta { border-color: #dc2626 !important; box-shadow: 0 0 0 2px #fecaca; }
 mark.pqr-hueco { background: #fecaca; color: #7f1d1d; border-radius: 4px; padding: 0 3px; font-weight: 600; }
 /* Borradores: lo escrito sin guardar, arriba de la lista */
@@ -328,3 +330,5 @@ mark.pqr-hueco { background: #fecaca; color: #7f1d1d; border-radius: 4px; paddin
     .item-pqr .acciones-item .peligro { margin-left: auto; }
     a.boton.pequeno { display: inline-flex; align-items: center; }
 }
+/* Con la barra «Deshacer» abajo, el aviso va arriba para que no se tapen */
+body:has(.aviso-deshacer) #toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }

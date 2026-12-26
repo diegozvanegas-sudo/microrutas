@@ -1,6 +1,7 @@
 // cronogramas.html: recorridos y frecuencias por zona (p. ej. la recolección de llantas), qué toca cada día y la guía en el
 // mapa. Los datos son privados (documento CRONOGRAMAS, solo con sesión y permiso de contrato). Al abrir la página, los
 // corredores con trazo quedan guardados en este equipo (localStorage 'crono_guia') para que mapa_rapido.html los muestre.
+import { textoError } from '../errores.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -20,9 +21,11 @@ function quitar(k) { try { localStorage.removeItem(k); } catch (e) {} }
 // Insignia de cada sector según cómo quedó su trazo en el mapa
 function insignia(s) {
     var t = s.trazo;
-    if (!t || !t.g || !t.g.length) return '<span class="crono-ins sin" title="' + esc(s.pendiente || 'Es un sector o un sitio, no una vía: no tiene línea en el mapa') + '">' + (s.pendiente ? '⚠ por ubicar' : 'sin línea') + '</span>';
+    var motivo = function (m) { return m ? '<small class="crono-motivo">' + esc(m) + '</small>' : ''; };
+    if (!t || !t.g || !t.g.length) return s.pendiente ? '<span class="crono-ins sin">⚠ por ubicar</span>' + motivo(s.pendiente)
+        : '<span class="crono-ins sin" title="Es un sector o un sitio, no una vía: no tiene línea en el mapa">sin línea</span>';
     if (t.estado === 'calles') return '<span class="crono-ins ok" title="Dibujado sobre las calles' + (t.nota ? ': ' + esc(t.nota) : '') + '">✓ en el mapa</span>';
-    return '<span class="crono-ins aprox" title="' + esc(t.nota) + '">≈ aproximado</span>';
+    return '<span class="crono-ins aprox">≈ aproximado</span>' + motivo(t.nota);
 }
 
 function pintar() {
@@ -58,7 +61,7 @@ async function cargar() {
     if (!r.error) guardar(CACHE, r.data);
     if (!filas || !filas.length) {
         $('estado').hidden = false;
-        $('estado').innerHTML = r.error ? 'No se pudieron cargar los cronogramas: ' + esc(r.error.message) + '. Revise la conexión y use ↻ Actualizar cronogramas.' :
+        $('estado').innerHTML = r.error ? 'No se pudieron cargar los cronogramas: ' + esc(textoError(r.error)) + '. Revise la conexión y use ↻ Actualizar cronogramas.' :
             'Todavía no hay cronogramas cargados. Pídale al administrador de la app que los cargue.<br><span class="sub">Para quien la administra: en el computador del proyecto, <code>npm run guia -- --doc CRONOGRAMAS</code> (sube <code>datos/contrato/cronogramas.json</code>).</span>';
         return false;
     }

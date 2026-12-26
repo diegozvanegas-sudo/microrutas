@@ -2,13 +2,14 @@
 // rápido (data/rapido/capa_espartillos.js, capa_zonas.js, capa_comunas.js) y la programación del mes guardada en este equipo
 // (clave «programacion_cache», la misma de 📅 Programación del día, 📊 Cruce y 🛣️ Programación por cercanía). No guarda
 // nada propio salvo los filtros (preferencia, «es_pref»).
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
-import { crearProgBase, guardarLocal as guardarProgLocal } from '../programacion_base.js';
+import { crearProgBase, guardarLocal as guardarProgLocal, preguntaReemplazo } from '../programacion_base.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { $, toast } from '../subsanaciones/ui.js';
+import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc, hoy, aTexto } from '../subsanaciones/util.js';
 import { filasHoja, leerProgramacion } from '../subsanaciones/programacion.js';
 import { leerDatos } from '../subsanaciones/lotegps.js';
@@ -64,7 +65,7 @@ async function armar(recargar) {
         if (recargar) toast('Lista actualizada: ' + plural(datos.filas.length, 'espartillo', 'espartillos') + '.');
     } catch (e) {
         $('estado').hidden = false;
-        $('estado').innerHTML = '<span class="es-falta">No se pudo armar la lista: ' + esc(e.message) + '.</span> Revise la conexión y toque ↻ Actualizar.';
+        $('estado').innerHTML = '<span class="es-falta">No se pudo armar la lista: ' + esc(textoError(e)) + '.</span> Revise la conexión y toque ↻ Actualizar.';
     } finally {
         ocupado = false;
         $('es-actualizar').disabled = false; $('es-excel').disabled = !datos;
@@ -86,6 +87,8 @@ async function cargarProg(file) {
         if (!prog.mes) throw new Error('no se pudo saber de qué mes es (ponga el año y el mes en el nombre: 2026_11_…)');
         [prog.q1, prog.q2].forEach(function (l) { l.forEach(function (x) { x.dir = x.dir.slice(0, 140); }); });
         var nuevo = { archivo: file.name, cargado: aTexto(hoy()), prog: prog };
+        var pregunta = await preguntaReemplazo(progBase, nuevo);
+        if (pregunta && !(await confirmar('¿Reemplazar la programación?', pregunta, 'Reemplazar'))) { $('es-prog-msg').textContent = ''; return; }
         if (!guardarProgLocal(nuevo)) toast('No se pudo guardar en este equipo: habrá que subirlo otra vez.');
         // A la base para todos los equipos (programaciones, 0030): un Excel nuevo reemplaza el mes
         if (progBase) progBase.guardar(nuevo, { forzar: true }).then(function (r) { if (r.aviso) toast(r.aviso); });
@@ -248,7 +251,7 @@ async function arrancar() {
         if (!b) return;
         pref.zona = pref.zona === b.dataset.zona ? '' : b.dataset.zona; guardarPref();
         $('es-zona').value = pref.zona; pintarLista(true);
-        $('es-lista-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        $('es-lista-panel').scrollIntoView({ block: 'start', behavior: comoMover() });
     });
     $('es-zona').onchange = function () { pref.zona = this.value; guardarPref(); pintarLista(true); };
     $('es-comuna').onchange = function () { pref.comuna = this.value; guardarPref(); pintarLista(true); };

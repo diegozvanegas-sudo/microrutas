@@ -9,6 +9,18 @@ export function cambio(antes, ahora) {
     var limpia = function (f) { var c = JSON.parse(JSON.stringify(f || {})); delete c.actualizado; if (c.visita) delete c.visita.zona; return JSON.stringify(c); };
     return limpia(antes) !== limpia(ahora);
 }
+// Qué hacer con lo que está en pantalla al salir del PQR (o mientras se escribe) -> 'nada' | 'quitar' | { fila, desde, mas }
+// ya: el borrador guardado ahora · enCola: el que se abrió estando pendiente de subir, con forma = cómo quedó el
+// formulario al abrirlo · alAbrir: el formulario sin borrador · ahora: el formulario · desde, nuevo, estado: los del PQR
+export function queBorrador(o) {
+    var cola = o.enCola, ya = o.ya;
+    if (ya && ya.subir && !cambio(ya.fila, o.ahora)) return 'nada';
+    // Sin tocar (o se deshizo lo escrito): sigue pendiente de subir, con lo que se guardó sin señal
+    if (cola && !cambio(cola.forma, o.ahora)) return ya && ya.subir ? 'nada' : { fila: cola.fila, desde: cola.desde, mas: { nuevo: cola.nuevo, subir: true, estado: o.estado } };
+    // Uno que estaba pendiente nunca se quita solo
+    if ((cola || cambio(o.alAbrir, o.ahora)) && hayAlgo(o.ahora)) return { fila: o.ahora, desde: o.desde, mas: { nuevo: o.nuevo, estado: o.estado } };
+    return 'quitar';
+}
 export function crearBorradores(almacen) {
     function leer() { try { return JSON.parse(almacen.getItem(CLAVE)) || {}; } catch (e) { return {}; } }
     function escribir(t) {

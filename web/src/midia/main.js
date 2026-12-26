@@ -45,15 +45,19 @@ function html(b) {
         (b.nota ? '<div class="md-nota">' + esc(b.nota) + '</div>' : '') +
         '<a class="md-ver" href="' + esc(b.href) + '">Abrir ›</a></section>';
 }
-function fallo(titulo, e) { return '<section class="tarjeta md-bloque"><h2>' + titulo + '</h2><div class="md-error">No se pudo leer: ' + esc(textoError(e)) + '. Toque ↻ Actualizar.</div></section>'; }
+var REINTENTAR = '<button type="button" class="secundario" data-reintentar>↻ Reintentar</button>';
+function fallo(titulo, e) { return '<section class="tarjeta md-bloque"><h2>' + titulo + '</h2><div class="md-error">No se pudo leer: ' + esc(textoError(e)) + '.</div>' + REINTENTAR + '</section>'; }
 async function pintar() {
     var este = ++pedido;
     $('md-fecha').textContent = fechaLarga(hoy());
     $('estado').hidden = false; $('estado').textContent = 'Cargando…';
     // Cada bloque por aparte: si uno falla, los otros igual salen
-    var partes = await Promise.all(BLOQUES.filter(function (b) { return permitida(b[0]); }).map(function (b) { return b[2]().then(html, function (e) { return fallo(b[1], e); }); }));
+    var fallas = [];
+    var partes = await Promise.all(BLOQUES.filter(function (b) { return permitida(b[0]); }).map(function (b) { return b[2]().then(html, function (e) { fallas.push(e); return fallo(b[1], e); }); }));
     if (este !== pedido) return;
     $('estado').hidden = true;
+    // Si no se pudo leer nada, un solo aviso en vez del mismo error en cada tarjeta
+    if (partes.length > 1 && fallas.length === partes.length) partes = [fallo('⚠ No se pudo leer su día', fallas[0])];
     $('md-bloques').innerHTML = partes.join('') || '<div class="sub">No tiene secciones con tareas.</div>';
 }
 // 🔔 Avisos de cada mañana en este equipo. Sin la llave o sin la tabla (0051) no sale nada
@@ -84,6 +88,7 @@ async function arrancar() {
     salir.hidden = false; salir.title = 'Cerrar sesión de ' + usuario.email;
     salir.onclick = function () { cerrarSesion(supabase); };
     $('btn-recargar').onclick = pintar;
+    $('md-bloques').addEventListener('click', function (ev) { if (ev.target.closest('[data-reintentar]')) pintar(); });
     await aplicarPermisos(supabase, usuario);
     await pintar();
     iniciarAvisos();

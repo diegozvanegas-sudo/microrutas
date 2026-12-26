@@ -16,7 +16,7 @@
 .wap-otro[hidden] { display: none; }
 .wap-rapidas { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
 .wap-rapida { min-height: 34px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line, #d7dee2); background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
-.wap-rapida:hover { border-color: #9fd3bd; }
+@media (hover: hover) { .wap-rapida:hover { border-color: #9fd3bd; } }
 .wap-adjunto { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .wap-adjunto button { min-height: 38px; }
 .wap-adjunto button[hidden] { display: none; }
@@ -43,3 +43,6 @@
 }
 #wap-aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3000; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: #1f2937; color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
 #wap-aviso[hidden] { display: none; }
+
+/* Con el dedo */
+@media (pointer: coarse) { .wap-rapida { min-height: 36px; } }

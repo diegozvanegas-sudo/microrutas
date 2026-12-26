@@ -1,4 +1,5 @@
 // Menú "Más" del encabezado y desplegables de servicio (LV y RyT): se cierran al elegir una opción, al tocar fuera o con Esc.
+import { iniciarToastEncima } from './toast_encima.js';
 import './encabezado.css';
 import { htmlServicios } from './encabezado_menu.js';
 import { iniciarSinSubir } from './sin_subir.js';
@@ -120,6 +121,7 @@ export function ponerEquis(raiz) {
     });
 }
 export function iniciarEncabezado() {
+    iniciarToastEncima();
     ponerEquis(document);
     agregarServicios();
     agregarAseo();

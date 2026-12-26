@@ -2,14 +2,15 @@
 // elegir todas las fotos del día (sueltas o .zip) → cada una a la ruta que pasa más cerca (GPS del archivo o, si llegó
 // por WhatsApp, el de la marca de agua) → un PDF por fila; enlace de Drive (una carpeta para todas o uno por fila);
 // y «Abrir» en cada fila: el formulario sale lleno y se envía allá. Las filas quedan en el equipo; las fotos no (son pesadas).
-import { $, toast } from '../subsanaciones/ui.js';
+import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
 import { recorteMarca, coordenadasMarca, fechaMarca } from '../subsanaciones/marcaagua.js';
 import { leerImagenes } from '../subsanaciones/ocr.js';
 import { imagenesDeZips, descargar } from '../subsanaciones/zippdf.js';
 import { enlaceDom, faltantesDom, conCuenta, desdeRevisionDom, PERSONAL, SERVICIO, OPC_DOM } from './comun.js';
 import { subirPdf, nombreCarpeta, idCliente, buscarEnlaces, carpetaBuscada } from '../drive.js';
-import { leerReporte, datosDeFila, tramosDe, filaDeFoto, nombrePdf, repartirEnlaces, elementosDeFilas } from './lote.js';
+import { leerReporte, datosDeFila, tramosDe, filaDeFoto, nombrePdf, repartirEnlaces, elementosDeFilas, avisoVaciar,
+    conservarFilas, sinTerminarDeOtraFecha, fechaCorta } from './lote.js';
 
 var LOTE = 'instrumento_lote';
 var ctx = null, estado = { filas: [], modo: 'carpeta', carpeta: '' }, fotos = [], geo = null, ocupado = false, abiertasFotos = {};
@@ -87,7 +88,7 @@ function pintar() {
                 (cambios.length ? '<span class="lote-tag no">' + cambios.length + ' en «No»</span>' : '') +
                 '<span class="lote-tag' + (fs.length ? '' : ' no') + '">📷 ' + fs.length + '</span></div>' +
             (!f.zona ? '<label class="lote-zona">Zona ' + '<select data-zona="' + esc(f.id) + '"><option value="">Elija…</option>' + OPC_DOM.zona.map(function (z) { return '<option value="' + esc(z) + '">' + esc(z) + '</option>'; }).join('') + '</select></label>' : '') +
-            (estado.modo === 'fila' ? '<input class="lote-enlace" data-enlace="' + esc(f.id) + '" type="url" inputmode="url" value="' + esc(f.enlace || '') + '" placeholder="Enlace de Drive del PDF de esta ruta">' : '') +
+            (estado.modo === 'fila' ? '<input class="lote-enlace" data-enlace="' + esc(f.id) + '" type="url" inputmode="url" value="' + esc(f.enlace || '') + '" aria-label="Enlace de Drive de ' + esc(f.ruta) + '" placeholder="Enlace de Drive del PDF de esta ruta">' : '') +
             (falta.length ? '<div class="lote-falta">Falta: ' + esc(falta.join(', ')) + '</div>' : '') +
             '<div class="lote-acc">' +
                 (fs.length ? '<button type="button" class="secundario pequeno" data-ver-fotos="' + esc(f.id) + '">' + (abiertasFotos[f.id] ? '▴ Fotos' : '▾ Fotos') + '</button><button type="button" class="secundario pequeno" data-pdf="' + esc(f.id) + '">⬇️ PDF</button>' : '') +
@@ -182,14 +183,19 @@ async function subirTodos() {
     guardar(); ocupado = false; pintar();
     toast(bien + ' de ' + con.length + ' PDF subidos a «' + nombreCarpeta(ctx.base().fecha) + '».' + (mal.length ? ' No se pudo: ' + mal.join('; ') : ' Los enlaces ya están en cada fila.'));
 }
-function armar() {
+async function armar() {
     var nuevas = leerReporte($('lote-texto').value);
     if (!nuevas.length) return toast('No encontré rutas (Z1R19DOM…) ni placas en el texto. Pegue el reporte tal cual.');
-    // Lo que ya tenía (abierto, enlace, cambios) se conserva si la fila sigue en el reporte
-    var antes = {}; estado.filas.forEach(function (f) { antes[f.id] = f; });
-    var hoy = ctx.base().fecha, revs = ctx.revisiones();
-    estado.filas = nuevas.map(function (f) {
-        if (antes[f.id]) return antes[f.id];
+    var hoy = ctx.base().fecha, revs = ctx.revisiones(), viejas = sinTerminarDeOtraFecha(estado.filas, hoy);
+    if (viejas.length && !(await confirmar('¿Reemplazar las filas de otra fecha?', 'Hay ' + viejas.length + (viejas.length === 1 ? ' fila sin abrir' : ' filas sin abrir') +
+        ' del ' + Array.from(new Set(viejas.map(function (f) { return fechaCorta(f.fecha); }))).join(', ') + ' y va a armar las del ' + fechaCorta(hoy) +
+        '. Se pierden sus enlaces y cambios. Si va a terminarlas, cancele y ponga esa fecha en el formulario.', 'Reemplazar'))) return;
+    // La carpeta compartida es de un día: no pasa a otro
+    if (estado.filas.length && estado.filas.every(function (f) { return f.fecha !== hoy; })) estado.carpeta = '';
+    // Lo que ya tenía (abierto, enlace, cambios) se conserva si la fila sigue en el reporte y es de la misma fecha
+    var previas = estado.filas;
+    estado.filas = conservarFilas(nuevas, previas, hoy).map(function (f) {
+        if (previas.indexOf(f) !== -1) return f;
         // Si hay una revisión de esa ruta ese día, sus novedades pasan como «No»
         var r = revs.filter(function (x) { return x.fecha === hoy && String(x.ruta || '').toUpperCase() === f.ruta; })[0];
         if (r) {
@@ -206,14 +212,14 @@ function armar() {
     toast(estado.filas.length + ' filas listas.' + (estado.filas.some(function (f) { return !f.zona; }) ? ' A los vehículos elíjales la zona.' : ''));
 }
 
-export function marcarAbierta(id) { var f = estado.filas.filter(function (x) { return x.id === id; })[0]; if (f) { f.abierto = true; guardar(); pintar(); } }
+export function marcarAbierta(id) { var f = estado.filas.filter(function (x) { return x.id === id; })[0]; if (f) { f.abierto = true; f.fecha = ctx.base().fecha; guardar(); pintar(); } }
 // Lo cambiado en el formulario de arriba al ajustar una fila queda en esa fila
 export function guardarAjuste(id, d) {
     var f = estado.filas.filter(function (x) { return x.id === id; })[0];
     if (!f) return;
     var sin = datosDeFila(Object.assign({}, f, { cambios: {} }), ctx.base(), ctx.pref()), c = {};
     CAMBIABLES.forEach(function (k) { if (d[k] !== sin[k]) c[k] = d[k]; });
-    f.cambios = c; guardar(); pintar();
+    f.cambios = c; f.fecha = ctx.base().fecha; guardar(); pintar();
 }
 export function datosFila(id) { var f = estado.filas.filter(function (x) { return x.id === id; })[0]; return f ? datos(f) : null; }
 export function repintarLote() { if (ctx) pintar(); }
@@ -222,8 +228,15 @@ export function iniciarLote(c) {
     ctx = c;
     var g = leer(LOTE, null);
     if (g && Array.isArray(g.filas)) estado = Object.assign(estado, g);
+    // Filas guardadas antes de llevar fecha: son del día que tenía el borrador
+    var fechaGuardada = (leer('instrumento_borrador_dom', {}) || {}).fecha;
+    estado.filas.forEach(function (f) { if (!f.fecha && fechaGuardada) f.fecha = fechaGuardada; });
     $('lote-armar').onclick = armar;
-    $('lote-vaciar').onclick = function () { estado = { filas: [], modo: estado.modo, carpeta: '' }; fotos = []; $('lote-texto').value = ''; guardar(); pintar(); };
+    $('lote-vaciar').onclick = async function () {
+        var pierde = avisoVaciar(estado, fotos);
+        if (pierde && !(await confirmar('¿Vaciar la lista?', pierde, 'Vaciar'))) return;
+        estado = { filas: [], modo: estado.modo, carpeta: '' }; fotos = []; $('lote-texto').value = ''; guardar(); pintar();
+    };
     $('lote-archivos').onchange = function () { var l = Array.from(this.files || []); this.value = ''; elegirFotos(l); };
     $('lote-marca').onclick = leerMarcas;
     $('lote-contratistas').onclick = function (ev) {
@@ -290,6 +303,7 @@ export function iniciarLote(c) {
         if (b.dataset.abrir) {
             var d = datos(f);
             if (faltantesDom(d).length) return;
+            if (f.fecha && f.fecha !== d.fecha && !(await confirmar('¿Abrir con otra fecha?', 'Esta fila es del ' + fechaCorta(f.fecha) + ' y el formulario dice ' + fechaCorta(d.fecha) + '.', 'Abrir con el ' + fechaCorta(d.fecha)))) return;
             ctx.abrir(conCuenta(enlaceDom(d), ctx.pref().cuenta), d, id);
         }
     });

@@ -1,6 +1,8 @@
 // revision.html: lista de revisiones de LV, RyT y plan de choque (como Subsanaciones) con su checklist por ruta y por
 // operario en una ventana, y el reporte para el grupo.
 // Se guarda en Supabase (public.revisiones, 0016_revisiones.sql). Sin señal queda en el celular y se envía al volver.
+import { confirmar } from '../subsanaciones/ui.js';
+import { bloqueoCierre } from '../subsanaciones/bloqueo.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -8,7 +10,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { borrarFila, reponerFila } from '../borrar.js';
 import { ofrecerDeshacer } from '../deshacer.js';
-import { esc, hoy, nombreDia } from '../diario/comun.js';
+import { esc, hoy, nombreDia, reponerEn } from '../diario/comun.js';
 import { subirSN } from '../mapa/cola_sn.js';
 import { esFestivo } from '../horas/distribucion.js';
 import { respaldoGuardar, respaldoBorrar, respaldoTodo, fallaLocalStorage } from '../almacen.js';
@@ -18,7 +20,7 @@ import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, co
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
 import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarcadas, marcarVia, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
-import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES } from './comun.js';
+import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES, eliminarRevision, tieneDatos } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import { textoError } from '../errores.js';
 import { ponerDictado } from '../dictado.js';
@@ -31,6 +33,18 @@ var nombres = {}, pedidas = {}, usuarios = {}, abiertos = {}, filtroEstado = '';
 var usuarioId = null;
 // Fotos del registro de la revisión abierta: no se guardan en el equipo (pesan); al guardar se arma el PDF y se sube a Drive
 var fotosForm = [];
+var bloqueo = null;   // mientras guarda la ventana no se cierra
+var retirarDeshacer = function () {};   // el aviso «Deshacer» de un operario es de la revisión abierta
+// Quitar un operario con algo escrito o marcado se puede deshacer, mientras siga abierta esa misma revisión y del mismo tipo
+function quitarOperario(k) {
+    var quitado = form.operarios.splice(k, 1)[0], id = form.id, tipo = form.tipo;
+    if (!quitado || !tieneDatos(quitado, operarioVacio())) return;
+    retirarDeshacer = ofrecerDeshacer((quitado.nombre || (tipo === 'ryt' ? 'Tripulante' : 'Operario') + ' ' + (k + 1)) + ': quitado.', async function () {
+        if (form.id !== id || form.tipo !== tipo) return;
+        form.operarios = reponerEn(form.operarios, k, quitado);
+        pintarForm(); guardarBorrador();
+    }, $('dlg'));
+}
 var TAMANOS = [5, 10, 15, 20, 25, 30], porPagina = 10, pagina = 1, firmaFiltros = '';
 var FILTROS = ['f-texto', 'f-tipo', 'f-zona', 'f-turno', 'f-dia', 'f-usuario'];
 
@@ -165,10 +179,11 @@ function textoFotos() {
     return fotosForm.length + (fotosForm.length === 1 ? ' foto' : ' fotos') + ' · al guardar se arma el PDF y se sube a Drive.';
 }
 // PDF de las fotos → Drive → enlace en la revisión. Sin Drive o sin señal: se descarga el PDF para subirlo a mano
-async function subirFotos() {
+// f y fotos: los de la revisión que se está guardando, no lo que haya en pantalla al terminar
+async function subirFotos(form, fotos) {
     var p = String(form.fecha || '').split('-'), nombre = etiquetaRuta(form).toUpperCase().replace(/\s+/g, '_') + '_' + (p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : form.fecha) + '.pdf';
     $('btn-guardar').textContent = 'Armando el PDF…';
-    var lista = await examinar(fotosForm);
+    var lista = await examinar(fotos);
     lista.sort(function (a, b) { return String(a.fecha || a.nombre).localeCompare(String(b.fecha || b.nombre)); });
     var pdf = await fotosAPdf(lista, { diseno: 'carta4', reducir: true, nombre: nombre, devolver: true }, function () {});
     if (!pdf.bytes) throw new Error('Ninguna foto se pudo poner en el PDF.');
@@ -187,6 +202,8 @@ async function subirFotos() {
 function esGuardada(id) { return !!cola[id] || revisiones.some(function (r) { return r.id === id; }); }
 function guardarBorrador() { escribir(BORRADOR, form); }
 function abrirForm(datos) {
+    retirarDeshacer();
+    if (!form || form.id !== datos.id) fotosForm = [];   // las fotos elegidas eran de otra revisión
     form = datos;
     pintarForm();
     $('dlg').showModal();
@@ -211,6 +228,8 @@ async function enviar(r) {
     return res.data;
 }
 async function guardar() {
+    if (bloqueo.puesto()) return;
+    var f = form;   // la que se está guardando
     form.ruta = form.ruta.trim();
     // En RyT la ruta es opcional: basta el control o vehículo
     var bastaControl = form.tipo === 'ryt' && String(form.control || '').trim();
@@ -218,27 +237,35 @@ async function guardar() {
     if (!form.fecha) form.fecha = hoy();
     var repetida = revisionRepetida(todas(), form);
     if (repetida) return toast(textoRepetida(repetida));
-    if (fotosForm.length && checklistDe(form).grupos) {
-        // El permiso de Drive se pide aquí mismo, en el toque de Guardar (si se pide después de armar el PDF, el navegador bloquea la ventana)
-        if (!conectado() && idCliente()) conectar(true).catch(function () { /* el error sale al subir */ });
-        $('btn-guardar').disabled = true;
-        try { await subirFotos(); } catch (e) { toast('No se pudo armar el PDF: ' + e.message); }
-        $('btn-guardar').disabled = false; $('btn-guardar').textContent = 'Guardar revisión';
-        fotosForm = [];
-    }
-    if (checklistDe(form).grupos) form.operarios = [];
-    var r = JSON.parse(JSON.stringify(form)), faltan = sinMarcar(r);
+    bloqueo.poner();
     $('btn-guardar').disabled = true;
-    // Queda en el celular antes de intentar: si la señal se cae a mitad, no se pierde
-    cola[r.id] = r;
-    var aLocal = escribir(COLA, cola), hecho = await enviar(r);
-    $('btn-guardar').disabled = false;
+    var r, faltan, aLocal, hecho;
+    try {
+        if (fotosForm.length && checklistDe(f).grupos) {
+            // El permiso de Drive se pide aquí mismo, en el toque de Guardar (si se pide después de armar el PDF, el navegador bloquea la ventana)
+            if (!conectado() && idCliente()) conectar(true).catch(function () { /* el error sale al subir */ });
+            try { await subirFotos(f, fotosForm); } catch (e) { toast('No se pudo armar el PDF: ' + e.message); }
+            $('btn-guardar').textContent = 'Guardar revisión';
+            if (form === f) fotosForm = [];
+        }
+        if (checklistDe(f).grupos) f.operarios = [];
+        r = JSON.parse(JSON.stringify(f)); faltan = sinMarcar(r);
+        // Queda en el celular antes de intentar: si la señal se cae a mitad, no se pierde
+        cola[r.id] = r;
+        aLocal = escribir(COLA, cola); hecho = await enviar(r);
+    } finally {
+        $('btn-guardar').textContent = 'Guardar revisión';
+        $('btn-guardar').disabled = false;
+        bloqueo.quitar();
+    }
     if (hecho) { delete cola[r.id]; escribir(COLA, cola); revisiones = revisiones.filter(function (x) { return x.id !== hecho.id; }).concat(hecho); escribir(CACHE, revisiones); }
     else if (!aLocal) toast('⚠ No se pudo guardar ni enviar. Copie el reporte antes de salir.');
-    var tipo = form.tipo, turno = form.turno;
-    form = formVacio(tipo); form.turno = turno;
-    guardarBorrador();
-    $('dlg').close();
+    // Si la base tardó tanto que se cerró y se abrió otra, esa no se toca
+    if (form === f) {
+        form = formVacio(f.tipo); form.turno = f.turno;
+        guardarBorrador();
+        $('dlg').close();
+    }
     fecha = r.fecha;
     pintarLista();
     if (hecho || aLocal) verMensaje(r);
@@ -335,14 +362,15 @@ async function cargar() {
 // El administrador ve las de todos, pero la base solo deja cambiar o borrar a quien la registró
 function esAjena(r) { return !!(r.usuario && usuarioId && r.usuario !== usuarioId); }
 async function eliminar(id) {
-    if (!window.confirm('¿Eliminar esta revisión?')) return;
+    if (!await confirmar('¿Eliminar esta revisión?', '', 'Eliminar')) return;
     var sinSubir = cola[id], fila = null;
-    if (cola[id]) { delete cola[id]; escribir(COLA, cola); }
-    if (revisiones.some(function (r) { return r.id === id; })) {
-        try { if (await borrarFila(supabase, 'revisiones', id, function (f) { fila = f; }) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.'); }
-        catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
-        revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones);
-    }
+    var enBase = function () { return revisiones.some(function (r) { return r.id === id; }); };
+    try {
+        if (await eliminarRevision({ enBase: enBase,
+            borrarEnBase: function () { return borrarFila(supabase, 'revisiones', id, function (f) { fila = f; }); },
+            borrarEnCola: function () { if (cola[id]) { delete cola[id]; escribir(COLA, cola); } } }, id) === 'ajeno') return toast('La registró otra persona: solo ella la puede borrar.');
+    } catch (e) { return toast('No se eliminó: ' + textoError(e) + '.'); }
+    if (enBase()) { revisiones = revisiones.filter(function (r) { return r.id !== id; }); escribir(CACHE, revisiones); }
     pintarLista();
     if (fila || sinSubir) ofrecerDeshacer('Revisión eliminada.', async function () {
         if (fila) { fila = await reponerFila(supabase, 'revisiones', fila); revisiones = revisiones.filter(function (r) { return r.id !== id; }).concat([fila]); escribir(CACHE, revisiones); }
@@ -381,9 +409,13 @@ function llenarFiltros(lista) {
 }
 function pintarResumen(base) {
     var con = base.filter(tieneNovedad).length;
-    $('resumen').innerHTML = [['', base.length, 'Revisiones'], ['novedad', con, 'Con novedad'], ['ok', base.length - con, 'Sin novedad']].map(function (t) {
-        return '<div class="tarjeta' + (filtroEstado === t[0] ? ' activa' : '') + '" data-estado="' + t[0] + '" role="button" tabindex="0"><div class="num">' + t[1] + '</div><div class="tit">' + t[2] + '</div></div>';
+    var caja = $('resumen'), foco = caja.contains(document.activeElement) ? document.activeElement.dataset.estado : null;
+    caja.innerHTML = [['', base.length, 'Revisiones'], ['novedad', con, 'Con novedad'], ['ok', base.length - con, 'Sin novedad']].map(function (t) {
+        var puesta = filtroEstado === t[0];
+        return '<button type="button" class="tarjeta' + (puesta ? ' activa' : '') + '" data-estado="' + t[0] + '" aria-pressed="' + puesta + '"><span class="num">' + t[1] + '</span><span class="tit">' + t[2] + '</span></button>';
     }).join('');
+    // Al repintar, el cursor del teclado se queda en la misma tarjeta
+    if (foco !== null) caja.querySelector('[data-estado="' + foco + '"]').focus({ preventScroll: true });
 }
 function paginador(total) {
     var paginas = Math.ceil(total / porPagina);
@@ -583,9 +615,11 @@ function copiar() {
 
 function arrancarEventos() {
     ['r-despacho', 'r-vias', 'r-rcd', 'r-otras'].forEach(function (id) { ponerDictado($(id), toast); });
+    bloqueo = bloqueoCierre($('dlg'), [$('dlg-cerrar'), $('btn-cancelar')], { tarde: function () { toast('La base tarda en responder. Puede cerrar: lo que se envió sigue su curso.'); } });
     $('tipos').onclick = function (ev) {
         var b = ev.target.closest('[data-tipo]');
-        if (!b || b.dataset.tipo === form.tipo) return;
+        if (!b || bloqueo.puesto() || b.dataset.tipo === form.tipo) return;
+        retirarDeshacer();
         form.tipo = b.dataset.tipo;
         // Cada tipo tiene su lista de puntos; la marca de uno no cuenta en otro
         form.items = itemsNuevos(form.tipo); form.operarios = form.tipo === 'plan' ? [operarioVacio()] : [];
@@ -634,7 +668,7 @@ function arrancarEventos() {
         var t = ev.target.closest('[data-todo]');
         if (t) marcarTodo(t.dataset.todo);
         else if (ev.target.closest('[data-mas-op]')) form.operarios.push(operarioVacio());
-        else if (ev.target.closest('[data-quitar-op]')) form.operarios.splice(+ev.target.closest('[data-quitar-op]').dataset.quitarOp, 1);
+        else if (ev.target.closest('[data-quitar-op]')) quitarOperario(+ev.target.closest('[data-quitar-op]').dataset.quitarOp);
         else return;
         pintarForm(); guardarBorrador();
         window.scrollTo(0, y);
@@ -691,6 +725,7 @@ function arrancarEventos() {
     // Cancelar descarta lo escrito; cerrar con la × lo deja para seguir después
     $('btn-cancelar').onclick = function () { fotosForm = []; form = formVacio(form.tipo); guardarBorrador(); $('dlg').close(); };
     $('dlg-cerrar').onclick = function () { $('dlg').close(); };
+    $('dlg').addEventListener('close', function () { if (!$('dlg').open) retirarDeshacer(); });
     // ☁️ Google Drive: conectar la cuenta (y, si la app no lo trae, el ID de cliente)
     var pintarDrive = function () {
         $('drive-id-caja').hidden = !!ID_CLIENTE;

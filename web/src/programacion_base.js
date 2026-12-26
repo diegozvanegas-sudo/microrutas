@@ -7,6 +7,7 @@
 //   base.guardar(datos, { forzar })  -> { ok, conflicto, datos, aviso }
 //        forzar: un Excel nuevo reemplaza el mes. Sin forzar (marcar hecho, editar un lote): si otro equipo cambió el mes
 //        entretanto, no se pisa: vuelve conflicto con la versión de la base
+//   base.enBase(mes)                 -> { archivo, prog: { mes } } | null   (solo lee, para preguntar antes de reemplazar)
 //   base.historial()                 -> [{ mes, archivo, hechos }] | null   (para la 🔮 predicción)
 //   base.agregarMes(prog, archivo)   -> { estado: 'nuevo' | 'actualizado' | 'ya' | 'equipo', aviso }   (meses anteriores)
 //
@@ -18,6 +19,26 @@ var SIN_SENAL = 'Sin conexión con la base: la programación quedó en este equi
 
 export function leerLocal() { try { return JSON.parse(localStorage.getItem(PROG_CACHE)) || null; } catch (e) { return null; } }
 export function guardarLocal(d) { try { localStorage.setItem(PROG_CACHE, JSON.stringify(d)); return true; } catch (e) { return false; } }
+
+// Lo que se pregunta antes de reemplazar la programación cargada con otro Excel ('' = no hay ninguna: no se pregunta)
+export function textoReemplazo(actual, nuevo) {
+    if (!actual || !actual.prog) return '';
+    var rotulo = function (d) { return '«' + (d.archivo || 'sin nombre de archivo') + '» (' + d.prog.mes + ')'; };
+    return 'Hoy: ' + rotulo(actual) + '\nNueva: ' + rotulo(nuevo) + '\n\n' + (actual.prog.mes === nuevo.prog.mes
+        ? 'Se reemplaza la de ' + nuevo.prog.mes + ' para todo el equipo, con lo marcado como hecho.'
+        : 'Este equipo pasa a ver la de ' + nuevo.prog.mes + ' y queda para todo el equipo. Si ya había una de ese mes, se reemplaza.');
+}
+
+// La pregunta completa: con la copia de este equipo o, si aún no hay, con lo que tenga la base (solo lee). Sin señal o sin
+// respuesta a tiempo no se pregunta, como antes
+export async function preguntaReemplazo(base, nuevo, plazo) {
+    var actual = leerLocal(), reloj;
+    if (!(actual && actual.prog) && base) {
+        actual = await Promise.race([base.enBase(nuevo.prog.mes), new Promise(function (ok) { reloj = setTimeout(ok, plazo || 6000, null); })]);
+        clearTimeout(reloj);
+    }
+    return textoReemplazo(actual, nuevo);
+}
 
 function faltaTabla(e) {
     e = e || {};
@@ -133,6 +154,17 @@ export function crearProgBase(supabase) {
             return { datos: local, cambio: false, aviso: faltaTabla(e) ? SIN_TABLA : '' };
         }
     }
+    // Lo que hay en la base: el mes pedido (el que se reemplazaría) o el que se está mostrando. null si no se puede saber
+    async function enBase(mes) {
+        if (!(await uid())) return null;
+        try {
+            var r = await supabase.from('programaciones').select('mes, archivo');
+            if (r.error) return null;
+            var m = r.data.some(function (f) { return f.mes === mes; }) ? mes : elegirActiva(r.data, '', hoyMes());
+            var fila = r.data.find(function (f) { return f.mes === m; });
+            return fila ? { archivo: fila.archivo, prog: { mes: fila.mes } } : null;
+        } catch (e) { return null; }
+    }
     async function historial() {
         if (!(await uid())) return null;
         var r = await supabase.from('programaciones').select('mes, archivo, hechos');
@@ -161,5 +193,5 @@ export function crearProgBase(supabase) {
             return { estado: 'equipo', aviso: faltaTabla(e) ? SIN_TABLA : SIN_SENAL };
         }
     }
-    return { sincronizar: sincronizar, guardar: guardar, historial: historial, agregarMes: agregarMes };
+    return { sincronizar: sincronizar, guardar: guardar, enBase: enBase, historial: historial, agregarMes: agregarMes };
 }

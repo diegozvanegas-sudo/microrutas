@@ -38,19 +38,19 @@ async function paginar(pedir) {
 
 async function fuentes(op, d) {
     var out = { reportes: [], visitas: [], rutas: [], avisos: [] };
-    try { out.reportes = await op.reportes(); } catch (e) { out.avisos.push('No se pudieron leer los reportes del Cruce (' + e.message + ').'); }
+    try { out.reportes = await op.reportes(); } catch (e) { out.avisos.push('No se pudieron leer los reportes del Cruce (' + textoError(e) + ').'); }
     if (!op.supabase) { out.avisos.push('Sin conexión a la base: solo se usaron los reportes guardados en este equipo (faltan revisiones y pre-ruta).'); return out; }
     try {
         out.visitas = await paginar(function (a, b) {
             return op.supabase.from('visitas').select('microrruta, lote, cuadrilla, fecha_ejecucion').eq('tipo', 'EJECUCION')
                 .gte('fecha_ejecucion', d.desde).lte('fecha_ejecucion', d.hasta).order('creado').range(a, b);
         });
-    } catch (e) { out.avisos.push('No se pudieron leer las revisiones (' + e.message + '): faltan sus fechas.'); }
+    } catch (e) { out.avisos.push('No se pudieron leer las revisiones (' + textoError(e) + '): faltan sus fechas.'); }
     try {
         out.rutas = await paginar(function (a, b) {
             return op.supabase.from('rutas').select('lote, cuadrilla, fecha_ejecucion').gte('fecha_ejecucion', d.desde).lte('fecha_ejecucion', d.hasta).order('id').range(a, b);
         });
-    } catch (e) { out.avisos.push('No se pudo leer la pre-ruta (' + e.message + '): faltan sus fechas.'); }
+    } catch (e) { out.avisos.push('No se pudo leer la pre-ruta (' + textoError(e) + '): faltan sus fechas.'); }
     return out;
 }
 

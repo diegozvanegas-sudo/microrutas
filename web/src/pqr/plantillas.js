@@ -1,6 +1,6 @@
 // PQR de corte de césped: lee la queja (texto pegado o leído de la foto) y arma las respuestas de cierre.
 // La queja llega como en el sistema de PQR, un dato por renglón:
-//   441181 · 2026-10-21 · MARIA CANO · 3009970182 · CR 38 # 91 83 MANRIQUE CENTRAL No.2 · SOLICITO LA LIMPIEZA DEL FRENTE…
+//   441181 · 2026-10-21 · NOMBRE APELLIDO · 3000000000 · CR 38 # 91 83 MANRIQUE CENTRAL No.2 · SOLICITO LA LIMPIEZA DEL FRENTE…
 // La dirección se reconoce con window.leerDireccion (public/js/direcciones.js), el mismo lector del mapa rápido.
 
 // Quién ejecuta el corte de césped (lo citan las respuestas de daños)

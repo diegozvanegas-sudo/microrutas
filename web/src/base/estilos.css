@@ -9,8 +9,9 @@
 .bi-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .bi-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .bi-fila.oculta { opacity: .6; background: #f8fafc; }
-.bi-fila .bi-edit { flex: 1 1 220px; min-width: 0; font: inherit; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; }
-.bi-fila .bi-edit:hover, .bi-fila .bi-edit:focus { border-color: var(--line); background: #fff; }
+.bi-fila .bi-edit { flex: 1 1 220px; min-width: 0; font: inherit; padding: 7px 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); line-height: 1.4; resize: none; overflow: hidden; overflow-wrap: anywhere; }
+.bi-fila .bi-edit:focus { border-color: var(--line); background: #fff; }
+@media (hover: hover) { .bi-fila .bi-edit:hover { border-color: var(--line); background: #fff; } }
 .bi-fila .bi-txt { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; padding: 4px 2px; }
 .bi-etq { font-size: 12px; color: var(--aviso); background: var(--aviso-bg); border-radius: 999px; padding: 2px 8px; }
 .bi-botones { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
@@ -24,7 +25,7 @@
 /* Ficha bajo la fila: mensaje, dirección (Google Maps) y enlace a la foto */
 .bi-ficha { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 9px 4px; font-size: 13px; color: var(--muted); }
 .bi-ficha a { color: var(--brand-dark, #0f5e41); text-decoration: none; overflow-wrap: anywhere; }
-.bi-ficha a:hover { text-decoration: underline; }
+@media (hover: hover) { .bi-ficha a:hover { text-decoration: underline; } }
 .bi-f-msg { flex: 1 1 100%; overflow-wrap: anywhere; }
 
 /* Ventana de la ficha */
@@ -43,7 +44,11 @@
 #bi-dlg .pie { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 6px; }
 #bi-dlg .pie button { min-height: 42px; padding: 10px 18px; }
 #bi-dlg .pie #bi-f-cerrar { margin-right: auto; }
+/* El pie queda a la vista al desplazar la ficha (los márgenes negativos son el relleno de .cuerpo) */
+#bi-dlg .pie { position: sticky; bottom: 0; z-index: 1; margin: 6px -18px -18px; padding: 10px 18px; background: #fff; border-top: 1px solid var(--line); }
+#bi-dlg { scroll-padding-bottom: 70px; }
 @media (max-width: 560px) {
+    #bi-dlg .pie { margin: 6px -14px -14px; padding: 10px 14px; }
     #bi-dlg .pie button { flex: 1 1 auto; }
     .bi-con-enlace { flex-wrap: wrap; }
     .bi-con-enlace .boton { flex: 1 1 100%; justify-content: center; }

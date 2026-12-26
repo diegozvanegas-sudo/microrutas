@@ -7,21 +7,21 @@ globalThis.window = globalThis;
 createRequire(import.meta.url)('../public/js/direcciones.js');
 const { camposDeTexto, revisarLote, sePuedeGuardar, filaDeLote } = await import('../src/pqr/lote.js');
 
-const QUEJA = '441181\n2026-10-21\nMARIA CANO\n3009970182\nCR 38 # 91 83 MANRIQUE CENTRAL No.2\nSOLICITO LA LIMPIEZA DEL FRENTE';
+const QUEJA = '441181\n2026-10-21\nNOMBRE APELLIDO\n3000000000\nCR 38 # 91 83 MANRIQUE CENTRAL No.2\nSOLICITO LA LIMPIEZA DEL FRENTE';
 
 test('camposDeTexto saca los datos de la queja como el formulario', () => {
     const c = camposDeTexto(QUEJA);
     assert.equal(c.campos.id, '441181');
     assert.equal(c.campos.fecha, '2026-10-21');
-    assert.equal(c.campos.nombre, 'MARIA CANO');
-    assert.equal(c.campos.telefono, '3009970182');
+    assert.equal(c.campos.nombre, 'NOMBRE APELLIDO');
+    assert.equal(c.campos.telefono, '3000000000');
     assert.match(c.campos.direccion, /^CR 38 # 91 83/);
     assert.equal(c.texto, QUEJA);
 });
 
 test('revisarLote: nuevo, ya guardado, repetido en el lote, sin ID y sin texto', () => {
     const otra = QUEJA.replace('441181', '441200');
-    const items = [camposDeTexto(QUEJA), camposDeTexto(otra), camposDeTexto(QUEJA.replace('MARIA CANO', 'PEDRO PEREZ')),
+    const items = [camposDeTexto(QUEJA), camposDeTexto(otra), camposDeTexto(QUEJA.replace('NOMBRE APELLIDO', 'PEDRO PEREZ')),
         camposDeTexto('SOLICITO CORTE\nCR 50 # 10 20'), { texto: '', campos: {}, error: 'no tiene texto' }];
     const guardados = [{ id: 'x', radicado: '441200' }];
     const r = revisarLote(items, guardados);

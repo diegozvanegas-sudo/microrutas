@@ -34,6 +34,15 @@ export function revisarLote(items, guardados) {
 // Se puede guardar: nuevo, o sin ID si la persona lo marca a sabiendas
 export function sePuedeGuardar(estado) { return estado === 'nuevo' || estado === 'sinid'; }
 
+// Filas para guardar, cada una con su id propio (queda en la foto leída): si el envío llegó pero la respuesta se perdió,
+// el reintento manda los mismos id y la base no los crea dos veces
+export function filasDeLote(items, ahora, nuevoId) {
+    return items.map(function (it) {
+        if (!it.id) it.id = nuevoId();
+        return Object.assign({ id: it.id }, filaDeLote(it, ahora));
+    });
+}
+
 // Fila para public.pqrs, como la de un PQR nuevo guardado a mano sin haber hecho la visita: abierto, con la queja leída.
 // La visita queda vacía (no se inventa fecha ni resultado); cobro y barrido salen de la queja, como en el formulario
 export function filaDeLote(it, ahora) {

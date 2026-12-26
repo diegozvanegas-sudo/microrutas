@@ -63,3 +63,21 @@ export function nombreLote(mr, LOTES) {
     var p = LOTES[mr] || {};
     return mr + (p.lote && p.lote !== 'NA' ? ' · Lote ' + p.lote : '');
 }
+
+// Una visita por lote, una tras otra. Sin señal, esa queda en el equipo como cualquier visita; otro error la deja en «mal».
+// dep: { registro(mr), enviar(registro) → nuevo, encolar(registro, n), esRed(error), avance(n) }
+export async function guardarVarias(lista, dep) {
+    var r = { guardados: [], enEquipo: [], mal: [] };
+    for (var i = 0; i < lista.length; i++) {
+        var mr = lista[i], reg = dep.registro(mr);
+        if (dep.avance) dep.avance(i + 1);
+        try { r.guardados.push({ mr: mr, registro: await dep.enviar(reg) }); }
+        catch (e) {
+            // El mismo objeto que se envió: conserva su identificador (CLAVE) y la base no la repite
+            if (!dep.esRed(e)) { r.mal.push({ mr: mr, error: e }); continue; }
+            try { dep.encolar(reg, i + 1); r.enEquipo.push(mr); }
+            catch (e2) { r.mal.push({ mr: mr, error: new Error('el almacenamiento del equipo está lleno') }); }
+        }
+    }
+    return r;
+}

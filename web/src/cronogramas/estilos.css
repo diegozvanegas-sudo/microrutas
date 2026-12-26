@@ -11,7 +11,7 @@ main.crono { max-width: 1100px; margin: 0 auto; padding: 14px 16px 40px; }
 .crono-cab input[type="search"] { flex: 1 1 220px; min-width: 0; min-height: 38px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
 .crono-dias { display: flex; flex-wrap: wrap; gap: 6px; }
 .crono-dia { min-height: 38px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.crono-dia:hover { border-color: #9fd3bd; }
+@media (hover: hover) { .crono-dia:hover { border-color: #9fd3bd; } }
 .crono-dia[aria-pressed="true"] { border-color: var(--brand); background: #edf8f3; color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 .crono-n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 11.5px; font-weight: 700; text-align: center; }
 .crono-dia[aria-pressed="true"] .crono-n { background: var(--brand); color: #fff; }
@@ -21,12 +21,13 @@ main.crono { max-width: 1100px; margin: 0 auto; padding: 14px 16px 40px; }
 .crono-zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 .crono-zona { border: 1px solid var(--line); border-left: 5px solid var(--zona); border-radius: 10px; padding: 10px 12px; background: #fff; min-width: 0; }
 .crono-zona-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-bottom: 6px; }
-.crono-zona-cab b { color: var(--zona); font-size: 15px; }
+.crono-zona-cab b { color: var(--ink); font-size: 15px; }
 .crono-zona-cab span { font-size: 13px; font-weight: 650; color: var(--muted); }
 .crono-zona ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
-.crono-zona li { line-height: 1.4; }
+.crono-zona li { line-height: 1.4; overflow-wrap: anywhere; }
 .crono-zona li > span:first-child { margin-right: 6px; }
-.crono-ins { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: help; }
+.crono-ins { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.crono-motivo { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .crono-ins.ok { background: #dcfce7; color: #166534; }
 .crono-ins.aprox { background: #fef3c7; color: #92400e; }
 .crono-ins.sin { background: #f1f5f9; color: #475569; }

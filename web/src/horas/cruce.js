@@ -133,7 +133,9 @@ function desde(hi, t) { return hi == null || t == null ? t : (t - hi + 1440) % 1
 // Tiempo extra: lo que pasa de la hora final del turno (0 si llegó antes)
 export function extra(hi, hf, llegada) {
     if (hf == null || llegada == null) return null;
-    return Math.max(0, desde(hi, llegada) - desde(hi, hf));
+    // La llegada más cercana a la H.F (±12 h), como el TOTAL del Excel y distribuir(): llegar 05:50 a un turno de 06:00 a
+    // 14:00 es salir antes, no un extra de casi un día
+    return Math.max(0, (llegada - hf + 2160) % 1440 - 720);
 }
 // Diferencia real − reportada, en minutos (negativa: llegó antes de lo que reportaron)
 export function diferencia(hi, reportada, real) {

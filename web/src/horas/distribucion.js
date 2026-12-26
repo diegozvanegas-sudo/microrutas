@@ -45,7 +45,9 @@ export function esFestivo(f) {
 export function distribuir(fecha, hi, hf, llegada) {
     if (!fecha || hi == null || hf == null || llegada == null || isNaN(new Date(fecha + 'T00:00:00Z'))) return null;
     // Minutos desde las 0:00 del día del turno
-    var fin = hi + (hf - hi + 1440) % 1440, hasta = hi + (llegada - hi + 1440) % 1440;
+    // La llegada se toma como la más cercana a la H.F (±12 h), igual que el TOTAL del Excel: llegar antes del inicio
+    // (06:00-14:00, 05:50) no es un extra de casi un día
+    var fin = hi + (hf - hi + 1440) % 1440, hasta = fin + (llegada - hf + 2160) % 1440 - 720;
     var r = { od: 0, on: 0, fd: 0, fn: 0, total: 0 };
     if (hasta - fin < MINIMO) return r;
     var base = new Date(fecha + 'T00:00:00Z');

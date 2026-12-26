@@ -165,3 +165,12 @@ export function fechaEvento(desde, hasta) {
     var a = t(desde), b = t(hasta);
     return a && b && b !== a ? a + ' - ' + b : a || b;
 }
+
+// ¿El borrador tiene algo escrito? Lo que viene puesto en uno nuevo (fecha, plazo, tipo, títulos de evidencia) no cuenta
+export function hayContenido(d) {
+    if (!d) return false;
+    var texto = [d.radicado, d.asunto, d.descripcion, d.ruta, d.constancia, d.eventoDesde, d.eventoHasta, d.plantilla];
+    var listas = [d.zonas, d.novedades, d.obligaciones, d.ans, d.solicitudes];
+    return texto.some(function (t) { return String(t || '').trim(); }) || listas.some(function (l) { return l && l.length; }) ||
+        (d.evidencias || []).some(function (g) { return String(g.texto || '').trim(); });
+}

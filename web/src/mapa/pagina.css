@@ -10,7 +10,7 @@ body { display: flex; flex-direction: column; font-family: "Segoe UI", Arial, sa
 .fila input { flex: 1; min-width: 0; min-height: var(--control); border: 1px solid #b8c6cd; border-radius: var(--radio-sm); padding: 6px var(--espacio-2); font: inherit; color: var(--ink); background: #fff; }
 button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); padding: var(--espacio-2) var(--espacio-3); cursor: pointer; font-weight: 650; text-decoration: none; white-space: nowrap; display: inline-block; }
 .primario { color: #fff; background: var(--brand); }
-.primario:hover { background: var(--brand-dark); }
+@media (hover: hover) { .primario:hover { background: var(--brand-dark); } }
 .secundario { color: var(--marca-oscura); background: var(--marca-suave); }
 .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
 .chips::-webkit-scrollbar { display: none; }
@@ -49,11 +49,11 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .girar a { font-size: 17px; line-height: var(--control); text-align: center; }
 .girar a.activo { background: var(--ok-suave); outline: 2px solid var(--ok); outline-offset: -2px; }   /* 🧭 con el mapa girado */
 /* ✕ Quitar todo, debajo de la brújula: mismo tamaño que Foto/Marca, con el nombre a la vista (en el celular no hay cursor) */
-.leaflet-bar.quitar-mapa a { width: 50px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; color: var(--peligro); }
+.leaflet-bar.quitar-mapa a { width: 58px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; color: var(--peligro); }
 .quitar-mapa .h-ico { font-size: 16px; line-height: 1; font-weight: 700; }
-.quitar-mapa .h-txt { font-size: 9.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.quitar-mapa a:hover { background: var(--peligro-suave); }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .leaflet-bar.quitar-mapa a { width: 52px; height: 46px; } .quitar-mapa .h-txt { font-size: 10px; } }
+.quitar-mapa .h-txt { font-size: 11px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+@media (hover: hover) { .quitar-mapa a:hover { background: var(--peligro-suave); } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .leaflet-bar.quitar-mapa a { width: 52px; height: 46px; } .quitar-mapa .h-txt { font-size: 11px; } }
 /* «🔵 Dónde estoy»: grande y con texto para tocarlo fácil con el dedo */
 .leaflet-control.donde-estoy { min-height: var(--control); padding: 0 var(--espacio-4); border: 0; border-radius: var(--radio-pill); background: var(--superficie); color: var(--info); font: 700 15px/1 system-ui, sans-serif;
     cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -78,11 +78,11 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .ruta-estado.curso { color: var(--info); background: var(--info-suave); }
 .ruta-estado.subsanar { color: var(--aviso); background: var(--aviso-suave); }
 .ficha-lote .acciones a.subsanar-btn { color: #fff; background: var(--ok); }
-.ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; }
+@media (hover: hover) { .ficha-lote .acciones a.subsanar-btn:hover { color: #fff; background: #166534; } }
 .ficha-lote .acciones .sn-btn { color: #fff; background: var(--ok); }
-.ficha-lote .acciones .sn-btn:hover { background: #166534; }
+@media (hover: hover) { .ficha-lote .acciones .sn-btn:hover { background: #166534; } }
 .ficha-lote .acciones .quitar-pr { color: var(--peligro); background: var(--peligro-suave); border-color: #fecaca; }
-.ficha-lote .acciones .quitar-pr:hover { background: #fee2e2; }
+@media (hover: hover) { .ficha-lote .acciones .quitar-pr:hover { background: #fee2e2; } }
 .ficha-lote .acciones .sn-btn:disabled { opacity: .7; cursor: progress; }
 .ficha-lote .acciones a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
 #leyenda { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; }
@@ -103,7 +103,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 /* Leaflet pinta de azul los enlaces del mapa: se fija el color del botón */
 .ficha-lote a.ver-visita { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; text-decoration: none;
                            color: #fff; background: var(--brand); }
-.ficha-lote a.ver-visita:hover { color: #fff; background: var(--brand-dark); }
+@media (hover: hover) { .ficha-lote a.ver-visita:hover { color: #fff; background: var(--brand-dark); } }
 .ficha-lote .visita-det { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #f2fbf7; border-left: 3px solid var(--brand); }
 .ficha-lote .visita-det .datos { margin: 0 0 8px; }
 .ficha-lote .visita-det .dato { background: #fff; }
@@ -127,6 +127,10 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
     /* En el celular «Capas» y «Dónde estoy» viven abajo: el aviso va encima de ellos */
     .toast { left: 12px; right: 12px; bottom: calc(76px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom)); transform: none; max-width: none; }
+}
+/* Con la ficha o la hoja de capas abierta, el aviso va debajo del buscador: abajo tapaba «Llegar», «Subsanar» y las cuadrillas */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+    body.con-ficha:not(:has(#ficha.grande)) .toast, body:not(.barra-plegada) .toast { top: calc(84px + env(safe-area-inset-top)); bottom: auto; }
 }
 /* Armando la pre-ruta, la barra de abajo tiene «Cancelar» y «Crear»: el aviso va encima y no los tapa */
 body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
@@ -210,9 +214,9 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 .ficha-lote .datos { margin: 8px 0 10px; }
 /* Leaflet pinta de azul todos los enlaces del mapa: se fuerzan los colores de los botones */
 .ficha-lote .acciones a.primario { color: #fff; background: var(--brand); }
-.ficha-lote .acciones a.primario:hover { color: #fff; background: var(--brand-dark); }
+@media (hover: hover) { .ficha-lote .acciones a.primario:hover { color: #fff; background: var(--brand-dark); } }
 .ficha-lote .acciones a.secundario { color: var(--marca-oscura); background: var(--marca-suave); }
-.ficha-lote .acciones a.secundario:hover { color: var(--brand-dark); background: #dcf1e7; }
+@media (hover: hover) { .ficha-lote .acciones a.secundario:hover { color: var(--brand-dark); background: #dcf1e7; } }
 .leaflet-popup-content .ficha-lote { min-width: 250px; }
 /* Secciones plegables de la ficha: se toca el encabezado; plegada deja ver una línea de resumen. Se recuerda en el equipo */
 .ficha-lote .sec-f { margin: 8px 0 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
@@ -241,12 +245,12 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 /* La X de Leaflet (24 px gris claro) casi no se ve ni se atina: círculo grande como el del panel del celular */
 .leaflet-container a.leaflet-popup-close-button { top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: var(--bg);
     color: var(--ink); font: 600 24px/34px system-ui, sans-serif; z-index: 2; }
-.leaflet-container a.leaflet-popup-close-button:hover { background: #dfe6ea; color: var(--ink); }
+@media (hover: hover) { .leaflet-container a.leaflet-popup-close-button:hover { background: #dfe6ea; color: var(--ink); } }
 .leaflet-popup-content .ficha-lote .cab { padding-right: 76px; }
 /* ⤢ Ampliar la ventana del lote: al lado de la X, con el mismo estilo */
 .ampliar-ficha { position: absolute; top: 8px; right: 48px; z-index: 2; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
     background: var(--bg); color: var(--ink); font: 600 18px/34px system-ui, sans-serif; text-align: center; cursor: pointer; }
-.ampliar-ficha:hover { background: #dfe6ea; }
+@media (hover: hover) { .ampliar-ficha:hover { background: #dfe6ea; } }
 .leaflet-popup.grande .ficha-lote { min-width: 380px; }
 /* La ventana se arrastra por el título para ver el lote que tapa; ya movida, la punta no señala nada */
 .leaflet-popup-content .ficha-lote .cab { cursor: move; touch-action: none; user-select: none; }
@@ -259,8 +263,10 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 #ficha.grande { max-height: calc(100dvh - 24px); }
 #ficha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: var(--surface); border-radius: 16px 16px 0 0;
          box-shadow: var(--sombra-alta); padding: 6px var(--espacio-4) calc(16px + env(safe-area-inset-bottom));
-         max-height: 55vh; overflow-y: auto; transform: translateY(105%); transition: transform .22s ease; }
-#ficha.abierta { transform: none; }
+         max-height: 55vh; overflow-y: auto; transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+/* Cerrada no solo baja: se esconde, para que Tab y el lector de pantalla no entren a botones que no se ven */
+#ficha.abierta { transform: none; visibility: visible; transition: transform .22s ease; }
+#ficha:focus { outline: none; }
 #ficha .asa { width: 40px; height: 5px; border-radius: 3px; background: #cbd5db; margin: 2px auto 10px; }
 #ficha .cerrar { position: absolute; top: 12px; right: 10px; background: var(--bg); color: var(--muted); width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 32px; }
 #btn-plegar, #btn-capas, #hoja-capas { display: none; }
@@ -278,11 +284,11 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
     body.con-ficha #btn-capas, body.con-sel #btn-capas, body:not(.barra-plegada) #btn-capas { display: none; }
     #hoja-capas { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: var(--surface); border-radius: 16px 16px 0 0;
                   box-shadow: var(--sombra-alta); padding: 6px 14px calc(16px + env(safe-area-inset-bottom)); max-height: 72vh; overflow-y: auto;
-                  transform: translateY(105%); transition: transform .22s ease; }
-    body:not(.barra-plegada) #hoja-capas { transform: none; }
+                  transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+    body:not(.barra-plegada) #hoja-capas { transform: none; visibility: visible; transition: transform .22s ease; }
     /* Se desliza por la barrita o el título: arriba (72vh), abajo (deja ver el mapa) o, más abajo, se cierra */
     #hoja-capas.baja { max-height: 34vh; }
-    #hoja-capas.arrastrando { transition: none; }
+    body:not(.barra-plegada) #hoja-capas.arrastrando { transition: none; }
     #hoja-capas .asa { width: 48px; height: 6px; margin: 4px auto 12px; box-shadow: 0 0 0 14px transparent; }
     #hoja-capas .asa, #hoja-capas .hoja-cab { touch-action: none; cursor: grab; }
     #hoja-capas .chips { display: block; overflow: visible; padding: 0; }
@@ -386,17 +392,17 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 .herramientas a.pred-revisar { font-size: 16px; }
 /* Columna de la izquierda (📸 ⚙️ ⚠️ ✅ 📋 📝): ícono con su nombre corto debajo.
    En el celular esa columna y ✕ Quitar se guardan en el botón 🧰 Acciones. */
-.leaflet-bar.herramientas.con-nombre a { width: 50px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; }
+.leaflet-bar.herramientas.con-nombre a { width: 58px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; }
 .leaflet-bar.herramientas.con-nombre a.acc-abrir,
 .leaflet-bar.herramientas.con-nombre a.acc-quitar { display: none; }
 .herramientas.con-nombre .h-ico { font-size: 17px; line-height: 1; }
-.herramientas.con-nombre .h-txt { font-size: 9.5px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
+.herramientas.con-nombre .h-txt { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
 .fila .etiq-movil { display: none; }
 #hoja-ubicar { display: none; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
     .leaflet-bar.quitar-mapa { display: none; }
     .leaflet-bar.herramientas.con-nombre a:not(.acc-abrir) { display: none; }
-    .leaflet-bar.herramientas.con-nombre a.acc-abrir { display: flex; width: 52px; height: 46px; }
+    .leaflet-bar.herramientas.con-nombre a.acc-abrir { display: flex; width: 58px; height: 46px; }
     /* Abierto: solo los íconos, en una columna (los nombres se salían de los botones). El nombre sigue en title y aria-label */
     .leaflet-bar.herramientas.con-nombre.abierta a { display: flex; }
     .herramientas.con-nombre.abierta .h-txt { display: none; }
@@ -463,25 +469,34 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
     #aviso-fijo { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: none; }
 }
 /* Táctil bajo (el celular acostado): la columna no cabe encima de Capas. Los controles de arriba
-   pasan a dos columnas. El menú de Acciones, abierto, se ancla sobre Capas y se recorre si no cabe. */
+   pasan a dos columnas. */
 @media (max-height: 500px) and (pointer: coarse) {
     .leaflet-top.leaflet-left { display: flex; flex-flow: row wrap; align-content: flex-start; width: 126px; padding: 10px 0 0 10px; box-sizing: border-box; }
     .leaflet-top.leaflet-left .leaflet-control { float: none; clear: none; margin: 0 6px 6px 0; }
-    .leaflet-bar.herramientas.con-nombre.abierta { position: fixed; left: 8px; top: 128px;
-        bottom: calc(128px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom));
-        max-height: none; overflow-y: auto; z-index: 2100; background: #fff; }
-    .leaflet-bar.herramientas.con-nombre.abierta a { min-height: 44px; }
+}
+/* «Acciones» abierto se acomoda en columnas si no cabe en una: en un iPhone, con las barras de Safari, quedan ~660 px y
+   PQR y Subsanaciones caían detrás de «Capas». Acostado van en una fila que nace en el mismo botón: si el botón se corre,
+   el segundo toque para cerrar cae en otra acción */
+@media (max-width: 760px) and (max-height: 800px) {
+    .leaflet-bar.herramientas.con-nombre.abierta { display: grid; grid-template-columns: repeat(2, 58px); }
+}
+@media (max-height: 500px) {
+    .leaflet-bar.herramientas.con-nombre.abierta { grid-template-columns: repeat(4, 58px); }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+    .leaflet-bar.herramientas.con-nombre.abierta { display: grid; grid-template-columns: repeat(8, 52px); width: 52px; overflow: visible; }
+    .leaflet-bar.herramientas.con-nombre.abierta a { border-bottom: 0; }
 }
 /* Llegar, Subsanar y Sin novedad: arriba de la ficha, tres columnas que caben a 390 px sin deslizar */
 .ficha-lote .acc-arriba { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .ficha-lote .acc-arriba .boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     min-width: 0; min-height: 48px; padding: 6px 2px; white-space: normal; text-align: center; font-size: 12px; line-height: 1.15; }
 .ficha-lote .acc-arriba .ico .n { max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-.leaflet-container .ficha-lote .acc-arriba a.primario,
-.leaflet-container .ficha-lote .acc-arriba a.primario:hover { color: #fff; background: var(--brand); }
+.leaflet-container .ficha-lote .acc-arriba a.primario { color: #fff; background: var(--brand); }
+@media (hover: hover) { .leaflet-container .ficha-lote .acc-arriba a.primario:hover { color: #fff; background: var(--brand); } }
 .leaflet-container .ficha-lote .acc-arriba a.secundario { color: var(--marca-oscura); background: var(--marca-suave); }
 .ficha-lote .acc-arriba a.subsanar-btn { color: #fff; background: var(--ok); }
-.ficha-lote .acc-arriba a.subsanar-btn:hover { color: #fff; background: #166534; }
+@media (hover: hover) { .ficha-lote .acc-arriba a.subsanar-btn:hover { color: #fff; background: #166534; } }
 .ficha-lote .acc-arriba a.subsanar-btn.guardando { opacity: .7; pointer-events: none; cursor: progress; }
 /* Sugerencias del buscador: debajo del campo, sin salirse de la barra */
 #sugerencias { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow: auto;
@@ -510,3 +525,9 @@ button:focus-visible, .boton:focus-visible, .chip:focus-visible, .fila input:foc
     padding: var(--espacio-2); border: 0; border-radius: var(--radio-sm); background: transparent; color: var(--tinta); font-weight: 650; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 #lista-lotes [role="option"][aria-selected="true"] { background: var(--marca-suave); }
 #lista-lotes .lista-det { font-size: var(--letra-sm); font-weight: 500; color: var(--tenue); min-width: 0; overflow-wrap: anywhere; }
+/* Con el dedo: 16 px en los campos (menos hace que el iPhone y el iPad acerquen la pantalla) y botones con alto cómodo */
+@media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+    .chips .chip, .mas-capas .chip { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

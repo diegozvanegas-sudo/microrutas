@@ -13,3 +13,10 @@ export function resolverDia(local, pendiente, base, visto) {
     }
     return { actividades: mias, subir: true };
 }
+// Al guardar se juntó lo de la base con lo enviado, pero mientras tanto se pudo seguir escribiendo: a lo que hay ahora
+// solo se le suma, arriba, lo que venía de la base. Nada de lo escrito se reemplaza.
+export function sumarDeBase(actuales, enviada, mezclada) {
+    var ya = actuales.map(function (a) { return a.trim(); });
+    var traidas = mezclada.filter(function (a) { return enviada.indexOf(a) < 0 && ya.indexOf(a.trim()) < 0; });
+    return traidas.concat(actuales);
+}

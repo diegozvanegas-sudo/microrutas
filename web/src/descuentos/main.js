@@ -4,6 +4,8 @@
 // Lógica en descuentos.js y tipos.js, imágenes en imagen.js, PDF en pdf.js y guardado (base 0027 o este equipo) en guardado.js.
 // En el equipo quedan: el borrador (sin fotos) «desc_borrador», el membrete «desc_membrete» (o el de Requerimientos,
 // «req_membrete») y la copia del historial.
+import { textoError } from '../errores.js';
+import { comoMover } from '../movimiento.js';
 import { leerCopia } from '../visitas_copia.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
@@ -18,7 +20,7 @@ import { descuentoDeVisita } from './visita.js';
 import { fijarItems } from '../subsanaciones/estado.js';
 import { crearApi } from '../api.js';
 import { activarHistorial, abrirHistorial as abrirCambios } from '../cambios_ui.js';
-import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales,
+import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaDe, centroAnillos, textosDeTipo, revisar, totales, loQueSePierde, sinTocar,
     nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
 import { prepararFormatoDescuento, membreteDeFormato, guardarArchivo, leerArchivo } from './formato.js';
@@ -41,7 +43,12 @@ function adi() { return !!d && esAdicion(d.tipo); }
 function que() { return adi() ? 'a adicionar' : 'a descontar'; }
 // Colores del dibujo: azul en un descuento, verde en una adición
 function colores() { return adi() ? { borde: '#15803d', relleno: '#22c55e', img: 'rgba(34,197,94,.45)' } : { borde: '#1d4ed8', relleno: '#2563eb', img: 'rgba(37,99,235,.42)' }; }
-function vacio() { return { id: nuevoId(), tipo: 'cerramiento', fecha: hoy(), sector: '', campos: {}, textos: textosDeTipo('cerramiento', { filas: [], campos: {} }), filas: [], estado: 'borrador' }; }
+function vacio() {
+    var t = textosDeTipo('cerramiento', { filas: [], campos: {} });
+    return { id: nuevoId(), tipo: 'cerramiento', fecha: hoy(), sector: '', campos: {}, textos: t, armados: Object.assign({}, t), filas: [], estado: 'borrador' };
+}
+// Un documento guardado no trae «armados»: se calculan con sus datos al abrirlo, antes de cambiarle nada
+function recordarArmados() { if (!d.armados) d.armados = textosDeTipo(d.tipo, d); }
 
 // ---------- Datos de los lotes (polígonos del mapa rápido) y de las comunas ----------
 async function traer(url) { var r = await fetch(url); if (!r.ok) throw new Error('no se pudo descargar ' + url); return r.text(); }
@@ -148,7 +155,7 @@ function pintarDibujo() {
     if (p.length >= 3) L.polygon(p, { color: col.borde, weight: 2.5, fillColor: col.relleno, fillOpacity: 0.4, interactive: false }).addTo(capaDibujo);
     else if (p.length === 2) L.polyline(p, { color: col.borde, weight: 2.5, interactive: false }).addTo(capaDibujo);
     p.forEach(function (q, k) {
-        var m = L.marker(q, { draggable: true, icon: L.divIcon({ className: 'dz-vertice', iconSize: [18, 18], iconAnchor: [9, 9], html: '<span>' + (k + 1) + '</span>' }) }).addTo(capaDibujo);
+        var m = L.marker(q, { draggable: true, icon: L.divIcon({ className: 'dz-vertice', iconSize: [36, 36], iconAnchor: [18, 18], html: '<span>' + (k + 1) + '</span>' }) }).addTo(capaDibujo);
         m.on('drag', function (ev) { f.dibujo[k] = [+ev.latlng.lat.toFixed(7), +ev.latlng.lng.toFixed(7)]; mostrarArea(); });
         m.on('dragend', function () { cambio(); pintarDibujo(); pintarFilas(); });
     });
@@ -245,7 +252,7 @@ async function camposSolos() {
     if (c) { var ix = await cargarCruces(); if (d !== doc) return; nuevos.lugar = lugarCercano(ix, c[0], c[1]); }
     // ¿Los textos siguen como los armó la app con los datos de ahora? (entonces se pueden rearmar sin perder nada escrito a mano)
     leerForm();
-    var sinTocar = JSON.stringify(d.textos) === JSON.stringify(textosDeTipo(d.tipo, d));
+    var intactos = sinTocar(d.textos, d.armados);
     var auto = d.auto = d.auto || {}, hubo = false;
     Object.keys(nuevos).forEach(function (k) {
         var inp = document.querySelector('#dz-campos [data-campo="' + k + '"]');
@@ -254,7 +261,7 @@ async function camposSolos() {
         if ((ya === '' || ya === auto[k]) && ya !== nuevos[k]) { inp.value = nuevos[k]; auto[k] = nuevos[k]; hubo = true; }
     });
     if (!hubo) return;
-    if (sinTocar) rearmar();
+    if (intactos) rearmar();
     else { leerForm(); cambio(); toast('Se llenaron la descripción y el lugar. Toque «Volver a armar los textos» para ponerlos en el documento.'); }
 }
 // Las imágenes del paso 4 se arman solas poco después de cada cambio del dibujo (sin tocar «Armar imágenes» ni pegarlas).
@@ -338,7 +345,16 @@ function pintarTodo() {
     $('dz-emitido').checked = d.estado === 'emitido';
     pintarTextos(); pintarFilas();
 }
-function rearmar() { leerForm(); d.textos = textosDeTipo(d.tipo, d); pintarTextos(); cambio(); }
+// siempre: lo pidió la persona (botón, cambio de tipo) o es un documento recién armado
+function rearmar(siempre) {
+    leerForm();
+    if (!siempre && !sinTocar(d.textos, d.armados)) {
+        cambio();
+        return toast('Los textos que escribió a mano no se tocaron. «Volver a armar los textos» los pone al día.');
+    }
+    d.textos = textosDeTipo(d.tipo, d); d.armados = Object.assign({}, d.textos);
+    pintarTextos(); cambio();
+}
 
 async function agregar() {
     var t = $('dz-buscar').value.trim();
@@ -402,7 +418,7 @@ async function agregarLoteNuevo() {
         if (n) $('dz-sector').value = textoSector(n);
     }
     rearmar(); pintarFilas();
-    $('dz-dibujo').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('dz-dibujo').scrollIntoView({ block: 'nearest', behavior: comoMover() });
 }
 
 // ---------- Imágenes del documento ----------
@@ -613,22 +629,29 @@ function cerrarPrevia() {
 }
 // ---------- Fotos guardadas en la base (fotosguardadas.js, 0032) ----------
 // Sube las fotos y las imágenes elegidas que aún no tienen ruta. aviso(texto): el paso que va. Devuelve el error, si hubo
-async function subirMedios(aviso) {
+async function subirMedios(aviso, doc, meds) {
     if (!fotosBase) return null;
     var cola = [];
-    medios.forEach(function (md, i) {
-        if (!md || !d.filas[i]) return;
-        (md.fotos || []).forEach(function (x) { if (x.bytes && !x.ruta) cola.push({ x: x, i: i }); });
-        ['actual', 'descontar'].forEach(function (k) { var im = md[k]; if (im && im.propia && im.bytes && !im.ruta) cola.push({ x: im, i: i }); });
+    meds.forEach(function (md, i) {
+        var f = doc.filas[i];
+        if (!md || !f) return;
+        (md.fotos || []).forEach(function (x) { if (x.bytes && !x.ruta) cola.push({ x: x, f: f }); });
+        ['actual', 'descontar'].forEach(function (k) { var im = md[k]; if (im && im.propia && im.bytes && !im.ruta) cola.push({ x: im, f: f }); });
     });
     for (var n = 0; n < cola.length; n++) {
         aviso('Subiendo fotos ' + (n + 1) + ' de ' + cola.length + '…');
-        var c = cola[n], ruta = carpetaFila(d.id, d.filas[c.i]) + '/' + nombreNuevo(Date.now(), n);
+        var c = cola[n], ruta = carpetaFila(doc.id, c.f) + '/' + nombreNuevo(Date.now(), n);
         try { c.x.ruta = await fotosBase.subir(ruta, c.x.bytes); } catch (e) { return e; }
     }
     return null;
 }
 // Trae de la base las fotos del descuento abierto. vez: si mientras tanto se abrió otro, no se mezclan
+// «Volver a la del mapa»: la imagen guardada deja de usarse (al guardar se borra del almacenamiento)
+function volverAlMapa(i, cual) {
+    d.filas[i][cual === 'actual' ? 'imgActual' : 'imgDescontar'] = '';
+    medios[i][cual] = null;
+    medios[i].clave = '';
+}
 var vezFotos = 0;
 async function cargarFotosGuardadas() {
     var vez = ++vezFotos, total = rutasDe(d.filas).length;
@@ -647,57 +670,72 @@ async function cargarFotosGuardadas() {
         if (!blob) { malas++; return null; }
         return { bytes: new Uint8Array(await blob.arrayBuffer()), tipo: 'jpg', url: URL.createObjectURL(blob), ruta: ruta };
     };
-    for (var i = 0; i < d.filas.length; i++) {
-        var f = d.filas[i], md = medios[i];
-        for (var k = 0; k < md.fotos.length; k++) {
-            var x = md.fotos[k], t = await traer(x.ruta);
+    // Cada foto que llega reemplaza a su propio marcador (no a una posición): mientras tanto se pueden agregar, mover o quitar
+    var pares = d.filas.map(function (f, i) { return { f: f, md: medios[i] }; });
+    for (var i = 0; i < pares.length; i++) {
+        var f = pares[i].f, md = pares[i].md, marcadores = md.fotos.slice();
+        for (var k = 0; k < marcadores.length; k++) {
+            var x = marcadores[k], t = await traer(x.ruta);
             if (vez !== vezFotos) return;
-            md.fotos[k] = t ? Object.assign(t, { pie: x.pie, nombre: '' }) : { ruta: x.ruta, pie: x.pie, falta: true };
+            var j = md.fotos.indexOf(x);
+            if (j !== -1) md.fotos[j] = t ? Object.assign(t, { pie: x.pie, nombre: '' }) : { ruta: x.ruta, pie: x.pie, falta: true };
             pintarMedios();
         }
         for (var q of [['imgActual', 'actual'], ['imgDescontar', 'descontar']]) {
             if (!f[q[0]]) continue;
-            var im = await traer(f[q[0]]);
+            var ruta = f[q[0]], im = await traer(ruta);
             if (vez !== vezFotos) return;
-            // Si no llegó, la ruta se conserva (no se borra al guardar) y la imagen se vuelve a armar con el mapa
+            // Mientras llegaba, el usuario eligió otra o volvió a la del mapa: manda lo suyo
+            if (f[q[0]] !== ruta || (md[q[1]] && md[q[1]].propia)) continue;
             md[q[1]] = im ? Object.assign(im, { propia: true }) : null;
-            if (!im) md['falta_' + q[1]] = f[q[0]];
         }
     }
     pintarMedios();
     $('dz-guardado').textContent = malas ? '⚠ ' + plural(malas, 'foto no se pudo traer', 'fotos no se pudieron traer') + ' (¿sin señal?). Siguen guardadas: vuelva a abrir el descuento.' : '✓ Fotos traídas de la base.';
 }
+// Mientras se guarda no se cambia de documento (empezar otro, abrir, duplicar o traer una visita)
+var guardandoDoc = false;
+function ocupadoGuardando() {
+    if (guardandoDoc) toast('Espere a que termine de guardar este documento.');
+    return guardandoDoc;
+}
 async function guardarHistorial() {
     leerForm();
     if (!d.filas.length) return toast('Agregue al menos un lote antes de guardar.');
+    // El documento y sus fotos de ahora: lo que se guarda no depende de lo que haya en el formulario al terminar
+    var doc = d, meds = medios;
+    guardandoDoc = true;
     var b = $('dz-guardar'), texto0 = b.textContent; b.disabled = true;
     try {
-        var errFotos = await subirMedios(function (t) { b.textContent = t; });
+        var errFotos = await subirMedios(function (t) { b.textContent = t; }, doc, meds);
         b.textContent = 'Guardando…';
         // En cada fila: las rutas de sus fotos (lo que no se pudo traer se conserva para no borrarlo)
-        d.filas.forEach(function (f, i) {
-            var md = medios[i] || {}, m = metaDeMedios(md);
+        doc.filas.forEach(function (f, i) {
+            var md = meds[i] || {}, m = metaDeMedios(md);
             f.fotos = m.fotos;
-            f.imgActual = m.imgActual || md.falta_actual || '';
-            f.imgDescontar = m.imgDescontar || md.falta_descontar || '';
+            // Sin una nueva ya subida queda la guardada (aún llegando, no llegó o no subió la nueva): así no se borra
+            f.imgActual = m.imgActual || f.imgActual || '';
+            f.imgDescontar = m.imgDescontar || f.imgDescontar || '';
         });
-        var previo = historial.filter(function (h) { return h.id === d.id; })[0];
-        var r = await guardado.guardar(d);
+        var previo = historial.filter(function (h) { return h.id === doc.id; })[0];
+        var r = await guardado.guardar(doc);
         donde(r);
         // Ya guardado en la base: se borran del almacenamiento las fotos que se quitaron
         if (r.donde === 'base' && previo && fotosBase) {
-            var sob = sobrantes(rutasDe(previo.filas), rutasDe(d.filas));
+            var sob = sobrantes(rutasDe(previo.filas), rutasDe(doc.filas));
             if (sob.length) fotosBase.borrar(sob).catch(function () { /* quedan sueltas; no afecta el descuento */ });
         }
-        d.creado = d.creado || new Date().toISOString();
-        guardar(BORRADOR, d);
-        $('dz-titulo-form').textContent = '💸 Descuento guardado · ' + tipo(d.tipo).nombre;
-        var nF = contarFotos(d.filas);
+        doc.creado = doc.creado || new Date().toISOString();
+        if (d === doc) {
+            guardar(BORRADOR, d);
+            $('dz-titulo-form').textContent = '💸 Descuento guardado · ' + tipo(d.tipo).nombre;
+        }
+        var nF = contarFotos(doc.filas);
         toast(errFotos ? '⚠ ' + errFotos.message
             : r.donde === 'base' ? '✓ Guardado en el historial con ' + plural(nF, 'foto', 'fotos') + ' (se ve en el celular y en el equipo).' : '✓ Guardado en este equipo (sin las fotos). ' + (r.aviso || ''));
         pintarMedios();
-    } catch (e) { toast('No se guardó: ' + e.message); }
-    finally { b.disabled = false; b.textContent = texto0; }
+    } catch (e) { toast('No se guardó: ' + textoError(e)); }
+    finally { guardandoDoc = false; b.disabled = false; b.textContent = texto0; }
 }
 function donde(r) {
     historial = r.lista;
@@ -739,17 +777,18 @@ function pintarHistorial() {
 }
 async function abrirHistorial(id) {
     var x = historial.filter(function (h) { return h.id === id; })[0];
-    if (!x) return;
+    if (!x || ocupadoGuardando()) return;
     if (d && d.filas.length && !(await confirmar(esAdicion(x.tipo) ? 'Abrir la adición' : 'Abrir el descuento', 'Se cierra el que está en el formulario (su borrador se reemplaza; lo guardado en el historial sigue ahí, con sus fotos).', 'Abrir'))) return;
     d = JSON.parse(JSON.stringify(x));
     delete d.pendiente;
+    recordarArmados();
     d.filas.forEach(function (f) { if (!LOTES[f.mr]) return; f.dir = f.dir || LOTES[f.mr].d || ''; });
     medios = d.filas.map(function () { return { fotos: [] }; });
     activa = -1;
     guardar(BORRADOR, d);
     pintarTodo();
     if (d.filas.length) await abrirDibujo(0); else $('dz-dibujo').hidden = true;
-    $('dz-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('dz-form').scrollIntoView({ block: 'start', behavior: comoMover() });
     var nF = contarFotos(d.filas);
     toast((esAdicion(x.tipo) ? 'Adición abierta' : 'Descuento abierto') + (nF ? ': trayendo ' + plural(nF, 'foto', 'fotos') + '.' : '. Las imágenes del mapa se vuelven a armar al generar el PDF.'));
     cargarFotosGuardadas();
@@ -797,7 +836,7 @@ async function verHistorial(id) {
 // (son de la visita anterior). Se cambia lo que haga falta y se guarda aparte
 async function duplicar(id) {
     var x = historial.filter(function (h) { return h.id === id; })[0];
-    if (!x) return;
+    if (!x || ocupadoGuardando()) return;
     if (d && d.filas.length && !(await confirmar(esAdicion(x.tipo) ? 'Duplicar la adición' : 'Duplicar el descuento', 'Se cierra el que está en el formulario (lo guardado en el historial sigue ahí) y se abre una copia de este, sin las fotos.', 'Duplicar'))) return;
     if ($('dlg-ver').open) $('dlg-ver').close();
     var c = JSON.parse(JSON.stringify(x));
@@ -806,11 +845,12 @@ async function duplicar(id) {
     d.filas.forEach(function (f) { f.fotos = []; f.imgActual = ''; f.imgDescontar = ''; if (LOTES[f.mr]) f.dir = f.dir || LOTES[f.mr].d || ''; });
     medios = d.filas.map(function () { return { fotos: [] }; });
     activa = -1; vezFotos++;
+    recordarArmados();
     guardar(BORRADOR, d);
     pintarTodo(); pintarHistorial();
     $('dz-titulo-form').textContent = (adi() ? '➕' : '💸') + ' Copia de ' + tipo(d.tipo).nombre + ' (sin guardar)';
     if (d.filas.length) await abrirDibujo(0); else $('dz-dibujo').hidden = true;
-    $('dz-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('dz-form').scrollIntoView({ block: 'start', behavior: comoMover() });
     toast('Copia lista, sin fotos: cambie el lote o lo que haga falta, agregue las fotos y toque «Guardar en el historial».');
 }
 async function excelHistorial() {
@@ -831,7 +871,21 @@ async function excelHistorial() {
     toast('Excel descargado: una fila por lote (columna CLASE: descuento o adición).');
 }
 
+async function quitarLote(n) {
+    var f = d.filas[n];
+    if (!f) return;
+    var pierde = loQueSePierde(f, medios[n]);
+    if (pierde && !(await confirmar('¿Quitar ' + nombreFila(f) + '?', 'Se quita del documento con ' + pierde + '.', 'Quitar'))) return;
+    // Mientras se preguntaba la lista pudo cambiar: se busca el mismo lote, no el número de fila de antes
+    var i = d.filas.indexOf(f), abierto = d.filas[activa];
+    if (i === -1) return;
+    d.filas.splice(i, 1); medios.splice(i, 1);
+    activa = abierto && abierto !== f ? d.filas.indexOf(abierto) : Math.min(activa, d.filas.length - 1);
+    rearmar();
+    if (activa >= 0) abrirDibujo(activa); else { $('dz-dibujo').hidden = true; pintarFilas(); }
+}
 async function empezarOtro() {
+    if (ocupadoGuardando()) return;
     if (d.filas.length && !(await confirmar('Empezar otro', 'Se borra el formulario (si no lo guardó en el historial, se pierde) y las fotos.', 'Empezar otro'))) return;
     d = vacio(); medios = []; activa = -1; vezFotos++; pidio = false;
     quitar(BORRADOR);
@@ -846,20 +900,22 @@ async function abrirDeVisita(id) {
         v = await crearApi(supabase).leer();
     } catch (e) {
         v = leerCopia();
-        if (!v || !v.registros) return toast('No se pudo leer la visita: ' + e.message + '.');
+        if (!v || !v.registros) return toast('No se pudo leer la visita: ' + textoError(e) + '.');
     }
     fijarItems(v.items || [], v.itemsOperacion || []);
     r = (v.registros || []).find(function (x) { return x.ID === id; });
     if (!r) return toast('La visita ' + id + ' no está en la base.');
     var x = descuentoDeVisita(r, LOTES, vacio());
     if (x.error) return toast(x.error);
+    if (ocupadoGuardando()) return;
     if (d.filas.length && !(await confirmar('Hay un documento sin terminar', 'En el formulario está ' + textoLotes(d.filas) + '. Si sigue, se reemplaza por el de la visita ' + id + ' (lo guardado en el historial no cambia).', 'Reemplazar'))) return;
     d = x.descuento; medios = [{ fotos: [] }]; activa = -1; vezFotos++; pidio = false;
+    recordarArmados();
     pintarTodo();
     await abrirDibujo(0);
     var f = d.filas[0], c = centroAnillos(geometrias[f.mr + '|' + f.lote]), n = c ? comunaDe(c[0], c[1], await cargarComunas()) : '';
     if (n) $('dz-sector').value = textoSector(n);
-    rearmar(); pintarFilas();
+    rearmar(true); pintarFilas();
     toast('Lleno con la visita ' + id + '. Falta el área: dibújela en el mapa.');
 }
 async function arrancar() {
@@ -886,21 +942,15 @@ async function arrancar() {
         d.tipo = t.dataset.tipo;
         // En una adición no existe «todo el lote»: se vuelve al dibujo
         if (adi()) d.filas.forEach(function (f) { f.todo = false; });
-        pintarTodo(); rearmar();
+        pintarTodo(); rearmar(true);
         if (cambiaClase) { medios.forEach(function (md) { md.clave = ''; }); if (activa >= 0) abrirDibujo(activa); }
     };
     $('dz-agregar').onclick = agregar;
     $('dz-buscar').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); agregar(); } });
     $('dz-filas').addEventListener('click', function (ev) {
         var q = ev.target.closest('[data-quitar]'), dib = ev.target.closest('[data-dibujar]');
-        if (dib) { abrirDibujo(+dib.dataset.dibujar); $('dz-dibujo').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-        if (q) {
-            var i = +q.dataset.quitar;
-            d.filas.splice(i, 1); medios.splice(i, 1);
-            if (activa >= d.filas.length) activa = d.filas.length - 1;
-            rearmar();
-            if (activa >= 0) abrirDibujo(activa); else { $('dz-dibujo').hidden = true; pintarFilas(); }
-        }
+        if (dib) { abrirDibujo(+dib.dataset.dibujar); $('dz-dibujo').scrollIntoView({ block: 'nearest', behavior: comoMover() }); }
+        if (q) quitarLote(+q.dataset.quitar);
     });
     $('dz-filas').addEventListener('change', function (ev) {
         var t = ev.target, f;
@@ -972,7 +1022,7 @@ async function arrancar() {
     $('dz-calles').onchange = function () { if (!mapa) return; if (this.checked) calles.addTo(mapa); else mapa.removeLayer(calles); };
     ['dz-fecha', 'dz-sector', 'dz-t-titulo', 'dz-t-intro', 'dz-t-conclusion', 'dz-t-localizacion', 'dz-t-sitio', 'dz-emitido'].forEach(function (id) { $(id).addEventListener('input', cambio); $(id).addEventListener('change', cambio); });
     $('dz-campos').addEventListener('input', cambio);
-    $('dz-rearmar').onclick = function () { rearmar(); toast('Textos armados otra vez con los datos.'); };
+    $('dz-rearmar').onclick = function () { rearmar(true); toast('Textos armados otra vez con los datos.'); };
     $('dz-medios').addEventListener('click', async function (ev) {
         var a = ev.target.closest('[data-armar]'), qf = ev.target.closest('[data-quitar-foto]'), au = ev.target.closest('[data-img-auto]'), uo = ev.target.closest('[data-img]');
         if (uo) destinoPegar = uo.dataset.img.split('|').map(function (v, k) { return k ? v : +v; });
@@ -986,7 +1036,7 @@ async function arrancar() {
             var q3 = mv.dataset.mover.split('|').map(Number), lista = medios[q3[0]].fotos, k2 = q3[1] + q3[2];
             if (k2 >= 0 && k2 < lista.length) { var tmp = lista[q3[1]]; lista[q3[1]] = lista[k2]; lista[k2] = tmp; pintarMedios(); }
         }
-        if (au) { var r = au.dataset.imgAuto.split('|'); medios[+r[0]][r[1]] = null; medios[+r[0]].clave = ''; pintarMedios(); }
+        if (au) { var r = au.dataset.imgAuto.split('|'); volverAlMapa(+r[0], r[1]); pintarMedios(); }
     });
     $('dz-medios').addEventListener('change', async function (ev) {
         var t = ev.target;
@@ -1058,7 +1108,7 @@ async function arrancar() {
     ['dz-f-clase', 'dz-f-tipo', 'dz-f-mes', 'dz-f-estado'].forEach(function (id) { $(id).onchange = pintarHistorial; });
     $('dz-f-buscar').oninput = pintarHistorial;
     $('dz-excel').onclick = excelHistorial;
-    $('dz-ir-historial').onclick = function () { $('dz-historial').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    $('dz-ir-historial').onclick = function () { $('dz-historial').scrollIntoView({ block: 'start', behavior: comoMover() }); };
     $('dz-ver-cerrar').onclick = function () { $('dlg-ver').close(); };
     $('dz-ver-abrir').onclick = function () { var id = verId; $('dlg-ver').close(); abrirHistorial(id); };
     $('dz-ver-duplicar').onclick = function () { var id = verId; $('dlg-ver').close(); duplicar(id); };
@@ -1069,6 +1119,7 @@ async function arrancar() {
     $('estado').hidden = true; $('dz-form').hidden = false; $('dz-historial').hidden = false;
     // Un borrador sin textos (de antes, o vacío): se arman con su tipo y sus datos
     if (!String(d.textos && d.textos.titulo || '').trim()) d.textos = textosDeTipo(d.tipo, d);
+    recordarArmados();
     pintarTodo(); pintarMembrete();
     cargarFormato();
     if (d.filas.length) abrirDibujo(0);

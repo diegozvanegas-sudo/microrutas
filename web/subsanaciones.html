@@ -50,20 +50,21 @@
     </details>
 </header>
 <main>
-    <div class="ev-cola" id="ev-cola" role="status" hidden><span id="ev-cola-txt"></span><button type="button" class="primario" id="ev-cola-subir">📷 Subir ahora</button></div>
+    <div class="ev-cola" id="ev-cola" role="status" hidden><span id="ev-cola-txt"></span><button type="button" class="primario" id="ev-cola-subir">📷 Subir ahora</button><div class="ev-cola-acc"><button type="button" class="secundario pequeno" id="ev-cola-bajar" hidden>⬇ Descargar</button><button type="button" class="secundario pequeno" id="ev-cola-descartar" hidden>Descartar</button></div></div>
     <section class="ruta" id="ruta" aria-label="Pre-ruta del día"></section>
     <!-- Reserva el alto que tuvo la pre-ruta la última vez: sin esto, lo de abajo saltaba al llegar los datos (app.js lo quita) -->
     <script>try { var a = JSON.parse(localStorage.getItem('subsanaciones_alto_ruta')); if (a && a[0] === innerWidth) document.getElementById('ruta').style.minHeight = a[1] + 'px';
         // Primera vez en este equipo (sin copia): lo de abajo está vacío; aparece con los datos, ya en su sitio
         if (!localStorage.getItem('subsanaciones_cache')) document.querySelector('main').classList.add('primera-vez'); } catch (e) { /* sin copia */ }</script>
     <div class="buscador ir-mapa" data-seccion="mapa">
-        <input id="ir-mapa" data-buscar="mr" type="search" placeholder="Lote, microrruta o dirección" aria-label="Buscar lote, microrruta, dirección o coordenadas"
+        <input id="ir-mapa" data-buscar="mr" type="search" placeholder="Lote, ruta o dirección" aria-label="Buscar lote, microrruta, dirección o coordenadas"
                autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
     </div>
     <div id="aviso"></div>
     <div class="resumen" id="resumen"></div>
     <div class="filtros" id="filtros">
-        <input type="search" id="f-texto" placeholder="Buscar por microrruta, lote, interventor… (varios lotes: 481, 429, 397)" title="Pegue varios lotes (uno por renglón o separados por coma) para traerlos todos">
+        <div class="f-buscar"><input type="search" id="f-texto" placeholder="481, 429, 397" aria-label="Buscar visitas" aria-describedby="f-ayuda" title="Pegue varios lotes (uno por renglón o separados por coma) para traerlos todos">
+            <span class="sub" id="f-ayuda">Uno o varios lotes, microrruta o interventor</span></div>
         <!-- Solo en el celular: los filtros y los informes se abren con un toque (en el PC se ven siempre) -->
         <div class="filtros-abrir">
             <button type="button" class="secundario" id="btn-filtrar" aria-expanded="false">⚙️ Filtrar</button>
@@ -99,7 +100,7 @@
     <div class="panel"><div id="tabla"><div class="cargando">Cargando…</div></div></div>
 </main>
 
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlg-titulo">
     <form id="form" method="dialog" autocomplete="off">
         <h2><span id="dlg-titulo">Nueva visita</span> <span class="estado" id="dlg-estado"></span>
             <button type="button" class="cerrar-dlg" id="dlg-cerrar" aria-label="Cerrar sin guardar" title="Cerrar sin guardar">×</button></h2>
@@ -189,7 +190,7 @@
         </div>
     </form>
 </dialog>
-<dialog id="dlg-wa">
+<dialog id="dlg-wa" aria-label="Resumen para WhatsApp">
     <div class="cuerpo">
         <h2>Resumen para WhatsApp</h2>
         <!-- Solo con el mensaje de una visita y el resumen del día: formato y si va el plazo (se recuerdan en el equipo) -->
@@ -207,7 +208,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-cumpl">
+<dialog id="dlg-cumpl" aria-label="Cumplimiento por cuadrilla">
     <div class="cuerpo">
         <h2>📈 Cumplimiento por cuadrilla</h2>
         <label>MES <select id="cumpl-mes"></select></label>
@@ -218,7 +219,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-venc">
+<dialog id="dlg-venc" aria-label="Vencimientos de las pendientes">
     <div class="cuerpo">
         <h2>⏰ Vencimientos de las pendientes</h2>
         <div id="venc-tabla"></div>
@@ -230,7 +231,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-excel">
+<dialog id="dlg-excel" aria-label="Vista previa del Excel">
     <div class="cuerpo">
         <h2>📗 Vista previa del Excel <span class="sub" id="excel-info"></span>
             <button type="button" class="cerrar-dlg ampliar-dlg" id="excel-ampliar" aria-label="Pantalla completa" title="Pantalla completa">⤢</button>
@@ -414,14 +415,14 @@
         </section>
     </div>
 </dialog>
-<dialog id="dlg-hallazgos">
+<dialog id="dlg-hallazgos" aria-label="Posibles hallazgos">
     <div class="cuerpo">
         <h2>📋 Posibles hallazgos
             <button type="button" class="cerrar-dlg" id="hall-cerrar" aria-label="Cerrar" title="Cerrar">×</button></h2>
-        <input type="search" id="hall-buscar" aria-label="Buscar hallazgo" placeholder="Escriba qué vio: sopladora, piedras, carro parqueado, lluvia…" autocomplete="off">
+        <input type="search" id="hall-buscar" aria-label="Buscar hallazgo" placeholder="Sopladora, piedras…" autocomplete="off">
         <!-- Reportes de árboles (🌳): solo se llena la dirección; con la visita abierta se pone la del lote -->
         <div class="hall-dir" id="hall-dir-campo" hidden><label for="hall-dir">DIRECCIÓN DEL ÁRBOL</label>
-            <div class="donde-fila"><input id="hall-dir" placeholder="Cra 50 # 30-20, frente al parque" autocomplete="off">
+            <div class="donde-fila"><input id="hall-dir" placeholder="Cra 50 # 30-20" autocomplete="off">
                 <button type="button" class="secundario donde-btn" data-donde="hall" title="Poner la dirección de donde está (GPS) y ver otras opciones">📍 Dónde estoy</button></div>
             <div class="donde-opc" id="hall-dir-opc" hidden></div></div>
         <div class="hall-barra"><span class="sub" id="hall-cuenta"></span>
@@ -430,7 +431,7 @@
     </div>
 </dialog>
 <!-- Buena operación (src/subsanaciones/buenaoperacion.js): mensajes de lo que se ve bien en campo, uno o varios en un solo mensaje -->
-<dialog id="dlg-buenas">
+<dialog id="dlg-buenas" aria-label="Buena operación">
     <div class="cuerpo">
         <h2>✅ Buena operación
             <button type="button" class="cerrar-dlg" id="bo-x" aria-label="Cerrar" title="Cerrar">×</button></h2>
@@ -452,7 +453,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-nota">
+<dialog id="dlg-nota" aria-label="Texto a imagen">
     <div class="cuerpo">
         <h2>🖊️ Texto a imagen
             <button type="button" class="cerrar-dlg" id="nota-cerrar" aria-label="Cerrar" title="Cerrar">×</button></h2>
@@ -469,11 +470,11 @@
         <div class="pie">
             <a class="boton secundario" id="nota-volver" href="mapa_rapido.html" hidden>🗺️ Volver al mapa</a>
             <button type="button" class="secundario" id="nota-compartir" hidden>📤 Compartir</button>
-            <button type="button" class="primario" id="nota-guardar">⬇ Guardar en el celular</button>
+            <button type="button" class="primario" id="nota-guardar">⬇ Guardar imagen</button>
         </div>
     </div>
 </dialog>
-<dialog id="dlg-zip">
+<dialog id="dlg-zip" aria-label="ZIP a PDF">
     <div class="cuerpo">
         <h2>📄 ZIP a PDF</h2>
         <div class="sub">Elija uno o varios .zip con fotos: cada uno queda en un PDF con una foto por página, en el orden de los nombres
@@ -489,7 +490,7 @@
 </dialog>
 <!-- Imágenes a texto (src/subsanaciones/ocr.js): se leen en este equipo, en el orden de los nombres -->
 <!-- Programación del día (src/subsanaciones/programacion.js): el Excel se lee en este equipo y queda guardado aquí -->
-<dialog id="dlg-prog">
+<dialog id="dlg-prog" aria-label="Programación del día">
     <div class="cuerpo">
         <h2>📅 Programación del día
             <button type="button" class="cerrar-dlg" id="prog-x" aria-label="Cerrar" title="Cerrar (Esc)">×</button></h2>
@@ -558,11 +559,11 @@
         </div>
     </div>
 </dialog>
-<!-- Agregar o editar un lote de la programación (queda guardado en este equipo junto con la programación) -->
-<dialog id="dlg-prog-lote">
+<!-- Agregar o editar un lote de la programación (se guarda en la programación del equipo de trabajo, en la base) -->
+<dialog id="dlg-prog-lote" aria-labelledby="pll-titulo">
     <div class="cuerpo">
         <h2 id="pll-titulo">Lote de la programación</h2>
-        <div class="sub">Los cambios quedan en la programación guardada en este equipo; el Excel original no se modifica.</div>
+        <div class="sub">Los cambios se guardan para todo el equipo (sin señal, quedan en este equipo y se suben al volver a abrir la página con señal). El Excel original no se modifica.</div>
         <div class="prog-form">
             <label>CUADRILLA <input type="text" id="pll-cuad" inputmode="numeric" autocomplete="off"></label>
             <label>MICRORRUTA <input type="text" id="pll-mr" autocapitalize="characters" autocomplete="off" placeholder="Z1CC0100"></label>
@@ -585,7 +586,7 @@
 </dialog>
 <!-- Informes desde una tabla (src/subsanaciones/tabla.js): no guarda nada, solo lee lo pegado -->
 <!-- ✓ Cuadrar pendientes (src/subsanaciones/cuadre.js): las filas pegadas son las únicas pendientes; las demás se subsanan -->
-<dialog id="dlg-cuadre">
+<dialog id="dlg-cuadre" aria-label="Cuadrar pendientes">
     <div class="cuerpo">
         <h2>✓ Cuadrar pendientes
             <button type="button" class="cerrar-dlg" id="cu-x" aria-label="Cerrar" title="Cerrar">×</button></h2>
@@ -612,7 +613,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-tabla">
+<dialog id="dlg-tabla" aria-label="Informes desde una tabla">
     <div class="cuerpo">
         <h2>📥 Informes desde una tabla</h2>
         <div class="sub">Copie las filas en el Excel (mejor con el encabezado) y péguelas aquí, o lea un pantallazo de la tabla.
@@ -645,7 +646,7 @@
     </div>
 </dialog>
 <!-- Ubicar direcciones (src/subsanaciones/ubicar_ui.js): de un mensaje pegado a los lotes, la programación y el mapa -->
-<dialog id="dlg-ubicar">
+<dialog id="dlg-ubicar" aria-label="Ubicar direcciones">
     <div class="cuerpo">
         <h2>📍 Ubicar direcciones
             <button type="button" class="cerrar-dlg" id="ud-x" aria-label="Cerrar" title="Cerrar (Esc)">×</button></h2>
@@ -676,7 +677,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-ocr">
+<dialog id="dlg-ocr" aria-label="Imágenes a texto">
     <div class="cuerpo">
         <h2>🔤 Imágenes a texto</h2>
         <div class="sub">Elija una o muchas imágenes (fotos o pantallazos), o pegue una con Ctrl+V: se saca el texto de todas, en el orden de los nombres.
@@ -693,7 +694,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-fotos">
+<dialog id="dlg-fotos" aria-label="Fotos a PDF">
     <div class="cuerpo">
         <h2>🖼️ Fotos a PDF</h2>
         <div class="sub">Elija una o muchas fotos (galería o computador): quedan en un solo PDF. Se hace en este equipo, las fotos no se suben a ningún lado.</div>
@@ -727,7 +728,7 @@
     </div>
 </dialog>
 <!-- Fotos con su lote (src/subsanaciones/lotegps.js): el lote de cada foto sale de su GPS y los polígonos del mapa rápido -->
-<dialog id="dlg-fotolote">
+<dialog id="dlg-fotolote" aria-label="Fotos con su lote">
     <div class="cuerpo">
         <h2>📍 Fotos con su lote</h2>
         <div class="sub">Elija fotos, una carpeta o uno o varios .zip: a cada foto se le pone en grande la microrruta y el lote, y quedan en PDF o en un .zip para enviar.
@@ -741,7 +742,7 @@
             <button type="button" class="secundario zip-elegir" id="fl-elegir-zip">🗜️ .zip</button>
         </div>
         <label class="fl-lote-todas">LOTE DE ESTAS FOTOS
-            <input type="text" id="fl-lote" placeholder="Escriba el lote o la microrruta: 118 o Z1CC0108" autocomplete="off" autocapitalize="characters">
+            <input type="text" id="fl-lote" placeholder="118 o Z1CC0108" autocomplete="off" autocapitalize="characters">
             <span class="sub" id="fl-lote-ver">Se pone a todas las fotos (antes o después de elegirlas). Cada una se puede cambiar abajo.</span>
         </label>
 
@@ -779,7 +780,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-ruta">
+<dialog id="dlg-ruta" aria-label="Lotes a revisar">
     <div class="cuerpo">
         <h2>Lotes a revisar</h2>
         <label>MENSAJE CON LOTES <span class="opcional">(o agréguelos a mano abajo)</span>
@@ -823,7 +824,7 @@
     </div>
 </dialog>
 <!-- Confirmación propia: el confirm() del navegador no aparece en algunos celulares (p. ej. al abrir desde WhatsApp) -->
-<dialog id="dlg-confirmar">
+<dialog id="dlg-confirmar" aria-labelledby="conf-titulo">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
         <p id="conf-texto"></p>

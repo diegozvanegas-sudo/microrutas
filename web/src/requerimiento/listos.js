@@ -256,3 +256,12 @@ export function plantillaPara(visitas, plantillas) {
     var p = (plantillas || []).filter(function (x) { return re.test(plano(x.nombre + ' ' + x.asunto)); })[0];
     return p ? p.id : '';
 }
+
+// Hace cada una en orden -> { bien, fallidas (las mismas que fallaron, para reintentar solo esas), error (el último) }
+export async function unoPorUno(lista, hacer) {
+    var bien = 0, fallidas = [], error = '';
+    for (var i = 0; i < lista.length; i++) {
+        try { await hacer(lista[i], i); bien++; } catch (e) { fallidas.push(lista[i]); error = (e && e.message) || 'revise la conexión'; }
+    }
+    return { bien: bien, fallidas: fallidas, error: error };
+}

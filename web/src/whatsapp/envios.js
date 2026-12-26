@@ -5,10 +5,10 @@ import './envios.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { $, toast } from '../subsanaciones/ui.js';
+import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { abrirProgramar, listarProgramados, cancelarProgramado } from './programar.js';
 import { estadoWhatsapp } from './cliente.js';
-import { ESTADO_NUMERO, ESTADOS, cuandoTexto } from './programados.js';
+import { ESTADO_NUMERO, ESTADOS, cuandoTexto, textoCancelar } from './programados.js';
 
 var filas = [], filtro = 'pendiente';
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -69,7 +69,9 @@ async function arrancar() {
     $('filtros').onclick = function (ev) { var b = ev.target.closest('[data-filtro]'); if (b) { filtro = b.dataset.filtro; pintar(); } };
     $('lista').onclick = async function (ev) {
         var b = ev.target.closest('[data-cancelar]');
-        if (!b) return;
+        if (!b || b.disabled) return;
+        var fila = filas.find(function (f) { return String(f.id) === b.dataset.cancelar; });
+        if (!(await confirmar('¿Cancelar este envío?', textoCancelar(fila), 'Cancelar el envío', 'Volver'))) return;
         b.disabled = true; b.textContent = 'Cancelando…';
         try { await cancelarProgramado(b.dataset.cancelar); toast('Envío cancelado.'); await cargar(); }
         catch (e) { toast(e.message); b.disabled = false; b.textContent = '✕ Cancelar'; }

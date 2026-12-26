@@ -5,6 +5,7 @@
 //   (o, si aún no hay, descuentos_lista), req_historial, pqr_cache, oz_propuesta_lotes (🛣️ Programación por cercanía)
 //   y mapa_auditorias (sin señal)
 //   Base (con sesión): reportes_ejecucion (75 días, solo lo nuevo; todo una vez al día), descuentos (igual) y auditorias_zv
+import { iniciarToastEncima } from '../toast_encima.js';
 import { leerCopia } from '../visitas_copia.js';
 import { supabase, configurado } from '../supabase.js';
 import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
@@ -22,6 +23,8 @@ import { crearDefecto } from './defecto.js';
 import { pideCompleto, marcaDe, mezclar as mezclarAud, TOPE as TOPE_AUD } from './base_local.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import './rapido.css';
+
+iniciarToastEncima();
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
@@ -267,23 +270,25 @@ function auditoriasDeLaBase(uid) {
         return { data: filas };
     });
 }
-var pedidaBase = false;
+var pedidaBase = false, llegaron = {};
 async function deLaBase() {
     if (pedidaBase || !configurado || !supabase) return;
     if (!window.MantoVerde && leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
     pedidaBase = true;
     try {
         var s = await supabase.auth.getSession();
-        if (!s.data || !s.data.session) return;
-        var r = await Promise.all([
-            reportesDeLaBase(),
-            descuentosDeLaBase(s.data.session.user.id),
-            auditoriasDeLaBase(s.data.session.user.id)
-        ]);
-        var cambio = false;
-        if (!r[0].error) { base.reportes = r[0].data; cambio = true; }
-        if (!r[1].error) { base.descuentos = r[1].data; cambio = true; }
-        if (!r[2].error) { base.auditorias = r[2].data; cambio = true; }
+        if (!s.data || !s.data.session) { if (s.error) pedidaBase = false; return; }
+        var uid = s.data.session.user.id;
+        var fuentes = { reportes: reportesDeLaBase, descuentos: descuentosDeLaBase, auditorias: auditoriasDeLaBase };
+        var faltan = Object.keys(fuentes).filter(function (k) { return !llegaron[k]; });
+        var r = await Promise.all(faltan.map(function (k) { return fuentes[k](uid); }));
+        var cambio = false, fallo = false;
+        // Supabase devuelve { error } sin lanzar: lo que falló se vuelve a pedir al volver la señal, lo que llegó no
+        r.forEach(function (x, i) {
+            if (x.error) { fallo = true; return; }
+            base[faltan[i]] = x.data; llegaron[faltan[i]] = true; cambio = true;
+        });
+        if (fallo) pedidaBase = false;
         if (cambio) window.dispatchEvent(new Event('ficha-datos'));
     } catch (e) { pedidaBase = false; /* sin señal: queda lo del equipo y se vuelve a intentar al volver la señal */ }
 }

@@ -19,8 +19,11 @@
 .grupos-buscar { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 14px; align-items: start; }
 .res { display: block; padding: 9px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
 .res:first-of-type { border-top: 0; }
-.res:hover .res-tit { color: var(--brand); text-decoration: underline; }
+@media (hover: hover) { .res:hover .res-tit { color: var(--brand); text-decoration: underline; } }
 .res-tit { font-weight: 700; overflow-wrap: anywhere; }
 .res-marca { font-size: 11px; font-weight: 700; color: var(--muted); background: #eef2f4; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .res-det { display: block; overflow-wrap: anywhere; }
 @media (max-width: 500px) { .grupos-buscar { grid-template-columns: 1fr; } }
+
+/* Con el dedo */
+@media (pointer: coarse) { .pdf-fila .quitar { min-width: 36px; min-height: 36px; } }

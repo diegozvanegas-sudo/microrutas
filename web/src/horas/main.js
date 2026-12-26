@@ -1,6 +1,7 @@
 // horas.html: valida las horas extras con la HORA REAL del reporte de cumplimiento por turno (cruce por cédula y fecha)
 // y devuelve el mismo Excel de horas extras con la columna H. REAL llena. Con los horarios de rutas de la base de datos
 // (horarios.html) marca además la H.I y la H.F que no son las del horario, y reparte el extra en OD, ON, FD y FN (distribucion.js). Los dos reportes se leen en el navegador: no se suben.
+import { confirmar } from '../subsanaciones/ui.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -21,6 +22,9 @@ var $ = function (id) { return document.getElementById(id); };
 var archivos = { extras: null, cumplimiento: null };   // extras: { nombre, buffer }; cumplimiento: [{ nombre, buffer }] (uno o varios)
 var extras = null, filas = [], filtro = '', cargo = '', sinDia = null;   // cargo: '' (todos), 'conductor' o 'tripulante'
 var horarios = null;   // de la base de datos, al tener sesión
+// Lo corregido a mano, por número de fila del Excel: { real: 'hh:mm', usar: bool }. Se vuelve a poner después de cada
+// recálculo (tolerancia, horarios que llegan tarde) y se olvida al elegir archivos nuevos
+var aMano = {};
 
 function toast(msg) {
     var t = $('toast');
@@ -49,6 +53,7 @@ async function elegir(tipo, lista) {
     if (tipo === 'extras') lista = lista.slice(0, 1);
     var leidos = await Promise.all(lista.map(async function (a) { return { nombre: a.name, buffer: await a.arrayBuffer() }; }));
     archivos[tipo] = tipo === 'extras' ? leidos[0] : leidos;
+    aMano = {};
     $('nombre-' + tipo).textContent = leidos.map(function (a) { return a.nombre; }).join(' · ');
     $('caja-' + tipo).classList.add('listo');
     if (archivos.extras && archivos.cumplimiento) procesar();
@@ -108,6 +113,7 @@ async function procesar() {
             // Se escribe por defecto lo encontrado por cédula; lo encontrado por ruta o por el conductor queda para revisar
             return Object.assign(f, { usar: f.real != null && (f.como === 'cedula' || !!f.porTurno) }, conHorario(f, horarios));
         }), horarios);
+        filas.forEach(ponerLoHechoAMano);
         $('estado').hidden = true;
         $('resultado').hidden = false;
         pintar();
@@ -222,6 +228,23 @@ function cambiarHora(f, valor) {
     f.extraReal = extra(f.hi, f.hf, f.real);
     f.estado = f.real == null ? (f.candidatos.length ? 'sinhora' : 'nada') : Math.abs(f.diferencia) <= tol ? 'ok' : f.diferencia < 0 ? 'mas' : 'menos';
     f.usar = f.real != null;
+}
+
+// La hora escrita a mano y la casilla que se marcó o quitó, sobre la fila recién calculada
+function ponerLoHechoAMano(f) {
+    var m = aMano[f.fila];
+    if (!m) return;
+    if (m.real !== undefined) cambiarHora(f, m.real);
+    if (m.usar !== undefined) f.usar = m.usar && sePuedeEscribir(f);
+}
+function marcarEscribir(f, si) {
+    f.usar = si;
+    aMano[f.fila] = Object.assign({}, aMano[f.fila], { usar: si });
+}
+// Escribir la hora vuelve a decidir la casilla: se olvida la marca anterior
+function escribirHora(f, valor) {
+    cambiarHora(f, valor);
+    aMano[f.fila] = { real: valor };
 }
 
 // El consolidado: el mismo libro de horas extras con la H. REAL escrita y coloreada (lo usan la vista previa y la descarga)
@@ -343,9 +366,9 @@ function arrancar() {
     iniciarEncabezado();
     pintarResumenes();
     $('btn-guardar-resumen').onclick = guardarElResumen;
-    $('guardados-lista').onclick = function (ev) {
+    $('guardados-lista').onclick = async function (ev) {
         var b = ev.target.closest('[data-quitar]'), k = b && b.dataset.quitar.split('|');
-        if (!b || !confirm('¿Quitar el resumen del ' + fechaVer(k[0]) + '?')) return;
+        if (!b || !await confirmar('¿Quitar el resumen del ' + fechaVer(k[0]) + '?', '', 'Quitar')) return;
         quitarResumen(localStorage, k[0], k[1]);
         pintarResumenes();
     };
@@ -363,14 +386,14 @@ function arrancar() {
     $('tabla').addEventListener('change', function (ev) {
         if (ev.target.matches('[data-todas]')) {
             var si = ev.target.checked;
-            filas.forEach(function (f) { if (visible(f) && sePuedeEscribir(f)) f.usar = si; });
+            filas.forEach(function (f) { if (visible(f) && sePuedeEscribir(f)) marcarEscribir(f, si); });
             return pintar();
         }
         var tr = ev.target.closest('[data-i]');
         if (!tr) return;
         var f = filas[+tr.dataset.i];
-        if (ev.target.type === 'checkbox') f.usar = ev.target.checked;
-        if (ev.target.type === 'time') cambiarHora(f, ev.target.value);
+        if (ev.target.type === 'checkbox') marcarEscribir(f, ev.target.checked);
+        if (ev.target.type === 'time') escribirHora(f, ev.target.value);
         pintar();
     });
     $('btn-descargar').onclick = function () { descargar().catch(function (e) { toast('No se pudo armar el Excel: ' + e.message); }); };

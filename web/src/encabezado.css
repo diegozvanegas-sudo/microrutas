@@ -16,7 +16,7 @@ header .lema { font-size: 12px; color: var(--ok); font-weight: 600; white-space:
 .nav-app { order: 3; flex: 1 0 100%; display: flex; gap: 2px; margin-top: 2px; overflow-x: auto; scrollbar-width: none; }
 .nav-app::-webkit-scrollbar { display: none; }
 .nav-app a { display: flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-weight: 650; padding: 8px 12px 9px; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; white-space: nowrap; }
-.nav-app a:hover { color: var(--brand); background: #f1f8f4; }
+@media (hover: hover) { .nav-app a:hover { color: var(--brand); background: #f1f8f4; } }
 .nav-app a[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
 /* Raya entre grupos de pestañas (campo · seguimiento · documentos) */
 .nav-app .sep-nav { flex: none; width: 1px; margin: 9px 6px 12px; background: var(--line); }
@@ -29,13 +29,15 @@ header .lema { font-size: 12px; color: var(--ok); font-weight: 600; white-space:
 .nav-menu > summary::-webkit-details-marker { display: none; }
 .nav-menu > summary::after { content: '▾'; font-size: 12px; transition: transform .15s; }
 .nav-menu[open] > summary::after { transform: rotate(180deg); }
-.nav-menu > summary:hover, .nav-menu[open] > summary { color: var(--brand); background: #f1f8f4; }
+.nav-menu[open] > summary { color: var(--brand); background: #f1f8f4; }
+@media (hover: hover) { .nav-menu > summary:hover { color: var(--brand); background: #f1f8f4; } }
 .nav-menu:has([aria-current="page"]) > summary { color: var(--brand); border-bottom-color: var(--brand); }
 /* Un enlace oculto (p. ej. Contrato sin permiso) no debe aparecer aunque la lista lo ponga en bloque */
 .nav-app [hidden] { display: none !important; }
 .nav-menu-lista { position: fixed; min-width: 220px; max-height: min(70dvh, 420px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(15, 45, 35, .18); display: grid; gap: 2px; z-index: 40; }
 .nav-app .nav-menu-lista a { display: block; color: var(--ink); text-decoration: none; font-weight: 600; padding: 10px 12px; border: 0; border-radius: 8px; white-space: nowrap; }
-.nav-app .nav-menu-lista a:hover, .nav-app .nav-menu-lista a:focus-visible { background: #edf8f3; color: var(--brand); outline: none; }
+.nav-app .nav-menu-lista a:focus-visible { background: #edf8f3; color: var(--brand); outline: none; }
+@media (hover: hover) { .nav-app .nav-menu-lista a:hover { background: #edf8f3; color: var(--brand); outline: none; } }
 .nav-app .nav-menu-lista a[aria-current="page"] { color: var(--brand); background: #edf8f3; }
 /* La acción principal ("+ Nueva visita") en una sola línea */
 header > .primario { flex: none; white-space: nowrap; }
@@ -54,11 +56,12 @@ header > .primario { flex: none; white-space: nowrap; }
 .menu-mas { position: relative; }
 .menu-mas > summary { list-style: none; cursor: pointer; font-weight: 700; color: var(--brand); background: #edf8f3; border-radius: 8px; padding: 8px 14px; user-select: none; white-space: nowrap; }
 .menu-mas > summary::-webkit-details-marker { display: none; }
-.menu-mas[open] > summary { background: #d7f0e4; }
+.menu-mas[open] > summary { background: #d7f0e4; color: #0f6847; }
 .menu-lista { position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px;
               box-shadow: 0 10px 30px rgba(15, 45, 35, .18); display: grid; gap: 2px; z-index: 40; }
 .menu-lista .item-menu { display: block; width: 100%; text-align: left; background: none; color: var(--ink); font: inherit; font-weight: 600; padding: 10px 12px; border-radius: 8px; border: 0; cursor: pointer; text-decoration: none; }
-.menu-lista .item-menu:hover, .menu-lista .item-menu:focus-visible { background: #edf8f3; color: var(--brand); outline: none; }
+.menu-lista .item-menu:focus-visible { background: #edf8f3; color: var(--brand); outline: none; }
+@media (hover: hover) { .menu-lista .item-menu:hover { background: #edf8f3; color: var(--brand); outline: none; } }
 .menu-lista hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
 .menu-lista hr:last-child, .menu-lista hr:has(+ [hidden]:last-child) { display: none; }
 /* Título de cada grupo del menú (subsanaciones.html) */
@@ -85,3 +88,5 @@ header > .primario { flex: none; white-space: nowrap; }
     header .logo { display: none; }
     header h1 { font-size: 18px; }
 }
+/* Celular: la frase bajo el título baja a otro renglón en vez de cortarse */
+@media (max-width: 760px) { header .lema { white-space: normal; line-height: 1.25; } }

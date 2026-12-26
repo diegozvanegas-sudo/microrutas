@@ -2,15 +2,17 @@
 // Se guarda solo al escribir en Supabase (public.informes, 0010_informe_pendientes.sql), una fila por usuario y fecha.
 // Sugiere lo que ya quedó registrado ese día: visitas de subsanaciones (posoperación y durante la operación), novedades pasadas
 // a subsanado, PQR visitados y respondidos, y pendientes marcados hechos.
+import { confirmar } from '../subsanaciones/ui.js';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, fraseTramos, frasesRevisiones, fraseCriticos, frasesDescuentos, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS } from './comun.js';
+import { esc, hoy, sumarDias, nombreDia, textoInforme, limpiarActividad, porCompletar, FECHA_BASE, BASE_INFORME, leerBase, faltanDeBase, frasesVisitas, cuentasVisitas, fraseSubsanadas, frasePqrRespondidas, fraseTramos, frasesRevisiones, fraseCriticos, frasesDescuentos, FRASES, FRASES_FACTURA, FRASES_RECORRIDO, FRASES_DOMINGO, FRASES_INFORMATIVOS, reponerEn } from './comun.js';
 import { CLASES_MENSAJE, leerBase as leerBaseInfo, copiaBase as copiaBaseInfo, viasPorZona, mensajesDe, ordenZonas } from '../base_info.js';
-import { resolverDia } from './dia_pendiente.js';
+import { resolverDia, sumarDeBase } from './dia_pendiente.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
 import { textoError } from '../errores.js';
+import { ofrecerDeshacer } from '../deshacer.js';
 import { tieneNovedad } from '../revision/comun.js';
 
 var CACHE = 'informes_cache', PREF_FECHA = 'informe_con_fecha', BASE_COPIA = 'informe_base', SIN_SUBIR = 'informes_sin_subir', VISTOS = 'informes_vistos';
@@ -116,6 +118,17 @@ async function subirPendientes() {
         if (d.subir && !(await subirDia(f, d.actividades))) return;
     }
 }
+// Suma a la pantalla lo que venía de la base sin quitar el cursor de donde se está escribiendo
+function traerDeBase(enviada, mezclada) {
+    var junta = sumarDeBase(actividades, enviada, mezclada), n = junta.length - actividades.length;
+    if (!n) return;
+    var foco = document.activeElement, fila = foco && foco.tagName === 'TEXTAREA' && foco.closest('#actividades [data-i]');
+    var i = fila ? +fila.dataset.i : -1, ini = fila ? foco.selectionStart : 0, fin = fila ? foco.selectionEnd : 0;
+    actividades = junta;
+    pintarActividades();
+    var t = i < 0 ? null : $('actividades').querySelector('[data-i="' + (i + n) + '"] textarea');
+    if (t) { t.focus(); t.setSelectionRange(ini, fin); }
+}
 async function guardar() {
     clearTimeout(espera); espera = null;
     var f = fecha, lista = actividades.map(limpiarActividad).filter(Boolean);
@@ -126,12 +139,14 @@ async function guardar() {
     if (diaLeido !== f) {
         var hay = await supabase.from('informes').select('actividades, actualizado').eq('usuario', usuario.id).eq('fecha', f).maybeSingle();
         if (!hay.error) {
-            lista = copia[f] = resolverDia(lista, true, hay.data, vistos[f]).actividades;
-            guardarCopia();
+            var enviada = lista;
+            lista = copia[f] = resolverDia(enviada, true, hay.data, vistos[f]).actividades;
             if (f === fecha) {
                 diaLeido = f;
-                if (!espera && lista.length !== actividades.length) { actividades = lista.slice(); pintarActividades(); }
+                traerDeBase(enviada, lista);
+                copia[f] = actividades.filter(function (a) { return a.trim(); });   // con lo escrito mientras se leía
             }
+            guardarCopia();
         }
     }
     if (!(await subirDia(f, lista))) {
@@ -152,9 +167,24 @@ function agregar(texto) {
     return true;
 }
 
+var retirarDeshacer = function () {};   // el aviso «Deshacer» es del día en pantalla
+function quitarActividad(i) {
+    var a = actividades.splice(i, 1)[0], dia = fecha;
+    pintarActividades();
+    programarGuardado();
+    if (!a || !a.trim()) return;
+    retirarDeshacer = ofrecerDeshacer('Actividad quitada.', async function () {
+        if (fecha !== dia || actividades.indexOf(a) !== -1) return;
+        actividades = reponerEn(actividades, i, a);
+        pintarActividades();
+        programarGuardado();
+    });
+}
+
 // ---------- Día ----------
 async function abrirDia(f) {
     if (espera) await guardar();
+    if (f !== fecha) retirarDeshacer();
     fecha = f;
     diaLeido = '';
     $('dia-fecha').value = f;
@@ -339,7 +369,7 @@ async function arrancar() {
     $('actividades').addEventListener('click', function (ev) {
         var fila = ev.target.closest('[data-i]'), i = fila ? +fila.dataset.i : -1;
         if (i < 0) return;
-        if (ev.target.closest('[data-quitar]')) { actividades.splice(i, 1); pintarActividades(); programarGuardado(); }
+        if (ev.target.closest('[data-quitar]')) return quitarActividad(i);
         if (ev.target.closest('[data-subir]')) { actividades.splice(i - 1, 0, actividades.splice(i, 1)[0]); pintarActividades(); programarGuardado(); }
     });
     $('sugerencias').addEventListener('click', function (ev) {
@@ -406,7 +436,7 @@ async function arrancar() {
     salir.onclick = async function () {
         if (sinSubir[fecha]) await guardar();
         await subirPendientes();
-        if (Object.keys(sinSubir).length && !confirm('Hay un informe escrito en este equipo que no se ha subido (no hay señal). Si sale ahora, se pierde. ¿Salir de todos modos?')) return;
+        if (Object.keys(sinSubir).length && !await confirmar('¿Salir y perder el informe?', 'Hay un informe escrito en este equipo que no se ha subido (no hay señal). Si sale ahora, se pierde.', 'Salir de todos modos')) return;
         try { localStorage.removeItem(CACHE); localStorage.removeItem(SIN_SUBIR); localStorage.removeItem(VISTOS); } catch (e) {}
         cerrarSesion(supabase);
     };

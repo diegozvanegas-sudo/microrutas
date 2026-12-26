@@ -2,16 +2,18 @@
 // ⚡ «V3 Instrumento plan de choque» y 📅 «2026 Instrumento Domingos». Se revisan y se pulsa «Enviar» allá (piden la sesión
 // de Google; la app no envía nada). Lo fijo (inspector, comuna, aliado o contratista de cada zona) queda en este equipo;
 // lo del día se escribe o se trae de una revisión de ✅ Revisión.
+import { comoMover } from '../movimiento.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
 import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos } from '../sesion.js';
-import { $, toast } from '../subsanaciones/ui.js';
+import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { hoy } from '../diario/comun.js';
 import { OPCIONES, vacio, comunaDe, aliadoDe, enlace, faltantes, desdeRevision, conCuenta, enlaceLogin, esCorreo, FORMULARIO, DOMINGOS,
     OPC_DOM, PERSONAL, SERVICIO, vacioDom, contratistaDe, enlaceDom, faltantesDom, desdeRevisionDom } from './comun.js';
 import { iniciarLote, repintarLote, marcarAbierta, guardarAjuste } from './lote_ui.js';
+import { cargarBorrador, preguntarBorradores, aplicarRevision, fechaCorta } from './lote.js';
 
 var PREF = 'instrumento_pref', BORRADOR = 'instrumento_borrador', BORRADOR_DOM = 'instrumento_borrador_dom', HISTORIAL = 'instrumento_historial', TIPO = 'instrumento_tipo';
 var pref = {}, datos = null, datosDom = null, tipo = 'choque', revisiones = [];
@@ -160,9 +162,10 @@ async function arrancar() {
     iniciarEncabezado();
     pref = leer(PREF, {}) || {};
     tipo = leer(TIPO, 'choque') === 'dom' ? 'dom' : 'choque';
-    datos = Object.assign(vacio(hoy(), pref), leer(BORRADOR, {}) || {});
+    var choque = cargarBorrador(leer(BORRADOR, {}), vacio(hoy(), pref)), dom = cargarBorrador(leer(BORRADOR_DOM, {}), vacioDom(hoy(), pref));
+    datos = choque.datos;
     if (!Array.isArray(datos.novedades)) datos.novedades = [];
-    datosDom = Object.assign(vacioDom(hoy(), pref), leer(BORRADOR_DOM, {}) || {});
+    datosDom = dom.datos;
     $('ins-comunas').innerHTML = COMUNAS_SUGERIDAS().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
     $('ins-cuenta').value = pref.cuenta || '';
     pintarCuenta();
@@ -179,7 +182,7 @@ async function arrancar() {
         ajustar: function (id, d) {
             if (!editando) plantillaDom = datosDom;
             editando = id; datosDom = JSON.parse(JSON.stringify(d));
-            pintar(); window.scrollTo({ top: 0, behavior: 'smooth' });
+            pintar(); window.scrollTo({ top: 0, behavior: comoMover() });
         },
         abrir: function (url, d, id) {
             window.open(url, '_blank', 'noopener');
@@ -196,6 +199,8 @@ async function arrancar() {
     $('ins-ajustando-listo').onclick = function () { guardarAjuste(editando, datosDom); datosDom = plantillaDom; editando = null; plantillaDom = null; guardarTodo(); pintar(); toast('Cambios guardados en la fila.'); };
     $('ins-ajustando-cancelar').onclick = function () { datosDom = plantillaDom; editando = null; plantillaDom = null; pintar(); };
     pintar(); pintarHistorial();
+    // Un borrador de otro día con fotos o anotaciones: se sigue con su fecha o se empieza uno de hoy
+    if (await preguntarBorradores([choque, dom], confirmar)) { datos = choque.datos; datosDom = dom.datos; guardarTodo(); pintar(); }
 
     $('ins-tipos').onclick = function (ev) { var b = ev.target.closest('[data-tipo]'); if (b) { tipo = b.dataset.tipo; guardar(TIPO, tipo); pintar(); } };
     $('ins-cuenta').oninput = function () { pref.cuenta = $('ins-cuenta').value.trim(); guardar(PREF, pref); pintarCuenta(); };
@@ -226,12 +231,12 @@ async function arrancar() {
         var b = ev.target.closest('[data-rev]');
         if (!b) return;
         var r = revisiones[+b.dataset.rev], x = d(), v = tipo === 'dom' ? desdeRevisionDom(r) : desdeRevision(r);
-        Object.keys(v).forEach(function (k) { if (v[k] && (!Array.isArray(v[k]) || v[k].length)) x[k] = v[k]; });
+        var quitado = aplicarRevision(x, v);
         if (tipo === 'dom') { if (v.zona) x.contratista = contratistaDe(v.zona, pref) || x.contratista; }
         else { if (v.zona) { x.comuna = comunaDe(v.zona, pref) || x.comuna; x.aliado = aliadoDe(v.zona, pref) || x.aliado; } x.tipo = OPCIONES.tipo[0]; }
         guardarTodo(); pintar();
         var falta = (tipo === 'dom' ? faltantesDom(x) : faltantes(x));
-        toast('Datos traídos de la revisión de ' + r.ruta + '.' + (falta.length ? ' Falta: ' + falta.join(', ') + '.' : ' Ya puede abrirlo.'));
+        toast('Datos traídos de la revisión de ' + r.ruta + '.' + (quitado ? ' Se quitó lo anotado del ' + fechaCorta(quitado) + ' (fotos, bolsas y novedades).' : '') + (falta.length ? ' Falta: ' + falta.join(', ') + '.' : ' Ya puede abrirlo.'));
     };
     $('ins-abrir').onclick = abrir;
     $('ins-copiar').onclick = async function () {

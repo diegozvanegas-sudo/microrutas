@@ -4,17 +4,18 @@
 //   → <salida>-pc.png (1280 px) y <salida>-cel.png (390 px), y en consola los elementos que se salen del ancho
 // Con --todos: 8 tamaños (celular pequeño, Android, mediano, grande y acostado; tablet parada y acostada; computador), con el
 //   dedo simulado, y al final en cuáles se sale algo → <salida>-320-cel-pequeno.png … <salida>-1280-pc.png
+// Con --iphone: los tamaños de iPhone y iPad con lo que deja ver Safari (31). Es Chrome con esas medidas, no Safari
 // Necesita Chrome instalado (CHROME=ruta para cambiarla).
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { tamanos, medirSalidas, resumen } from './captura_tamanos.mjs';
+import { tamanos, varios, medirSalidas, resumen } from './captura_tamanos.mjs';
 
 var args = process.argv.slice(2), opcion = function (n, d) { var i = args.indexOf(n); return i === -1 ? d : args[i + 1]; };
 var destino = args[0], salida = args[1];
-if (!destino || !salida) { console.log('Uso: node tools/captura.mjs <url o .html> <salida> [--espera "#selector"] [--clic "#selector"] [--alto 1800] [--todos]'); process.exit(1); }
+if (!destino || !salida) { console.log('Uso: node tools/captura.mjs <url o .html> <salida> [--espera "#selector"] [--clic "#selector"] [--alto 1800] [--todos] [--iphone]'); process.exit(1); }
 var url = /^https?:|^file:/.test(destino) ? destino : pathToFileURL(resolve(destino)).href;
 var chrome = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(existsSync);
 var perfil = mkdtempSync(join(tmpdir(), 'captura-')), puerto = 9400 + Math.floor(Math.random() * 400);
@@ -29,7 +30,7 @@ try {
     ws.onmessage = function (e) { var m = JSON.parse(e.data); if (pend[m.id]) { pend[m.id](m); delete pend[m.id]; } };
     var cmd = function (method, params) { return new Promise(function (r) { var n = ++id; pend[n] = r; ws.send(JSON.stringify({ id: n, method: method, params: params || {} })); }); };
     var evaluar = async function (js) { var r = await cmd('Runtime.evaluate', { expression: js, returnByValue: true, awaitPromise: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
-    var todos = args.includes('--todos'), filas = [];
+    var todos = varios(args), filas = [];
     for (var v of tamanos(args)) {
         if (todos) await cmd('Emulation.setTouchEmulationEnabled', { enabled: !!v.dedo, maxTouchPoints: v.dedo ? 5 : 1 });
         await cmd('Emulation.setDeviceMetricsOverride', { width: v.ancho, height: v.alto, deviceScaleFactor: v.escala, mobile: v.movil });

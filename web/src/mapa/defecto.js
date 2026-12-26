@@ -106,7 +106,12 @@ export function crearDefecto(supabase, configurado, opciones) {
             '<button type="button" class="primario" data-df="guardar"' + (igual ? ' disabled' : '') + '>⭐ Guardar lo de ahora como por defecto</button>' +
             '</div>';
     }
-    function pintar() { if (dlg) dlg.innerHTML = html(); }
+    function pintar() {
+        if (!dlg) return;
+        var t = dlg.querySelector('#toast');   // el aviso puede estar aquí dentro (toast_encima.js): no se borra con lo demás
+        dlg.innerHTML = html();
+        if (t) dlg.appendChild(t);
+    }
     function estado(t) { var e = dlg && dlg.querySelector('[data-df="estado"]'); if (e) e.textContent = t; }
     function ocupar(si) { ocupado = si; dlg.querySelectorAll('.pie button').forEach(function (b) { if (b.dataset.df !== 'cerrar') b.disabled = si; }); }
 

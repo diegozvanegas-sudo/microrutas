@@ -77,7 +77,7 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .seccion ol.pasos { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .seccion li.chequeo { list-style: none; margin-left: -20px; }
 .seccion li.chequeo label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 6px 8px; border-radius: 10px; }
-.seccion li.chequeo label:hover { background: #f8fafb; }
+@media (hover: hover) { .seccion li.chequeo label:hover { background: #f8fafb; } }
 .seccion li.chequeo input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: #16a34a; }
 .seccion li.chequeo.hecho > label > span { color: var(--muted); }
 .seccion li.chequeo.hecho > label > span > b { text-decoration: line-through; }
@@ -93,7 +93,7 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .frecuentes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
 .frecuentes[hidden] { display: none; }
 .chip-buscar { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; min-height: 32px; cursor: pointer; }
-.chip-buscar:hover { border-color: #9fd3bd; background: #f1f8f4; }
+@media (hover: hover) { .chip-buscar:hover { border-color: #9fd3bd; background: #f1f8f4; } }
 .res-doc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
 .res-doc h2 { margin: 0 0 8px; font-size: 17px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .res-doc h2 .res-n { font-size: 12px; background: #e8f3ee; color: #14532d; border-radius: 999px; padding: 1px 9px; }
@@ -109,9 +109,9 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .compartir-wa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; }
 .compartir-wa .cw-copiar, .compartir-wa .cw-abrir { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 650; cursor: pointer; text-decoration: none; }
 .compartir-wa .cw-copiar { border: 1px solid var(--brand); background: var(--brand); color: #fff; }
-.compartir-wa .cw-copiar:hover { background: var(--brand-dark); }
-.compartir-wa .cw-abrir { border: 1px solid #25d366; background: #fff; color: #128c4a; }
-.compartir-wa .cw-abrir:hover { background: #effaf3; }
+@media (hover: hover) { .compartir-wa .cw-copiar:hover { background: var(--brand-dark); } }
+.compartir-wa .cw-abrir { border: 1px solid #25d366; background: #fff; color: #0f7a40; }
+@media (hover: hover) { .compartir-wa .cw-abrir:hover { background: #effaf3; } }
 .compartir-wa .cw-nota { font-size: 13px; color: var(--aviso); flex: 1 1 220px; }
 .compartir-wa .cw-nota:empty { display: none; }
 .cw-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100% - 32px); background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
@@ -136,7 +136,7 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .gv-fig.gv-mal figcaption b { color: #b91c1c; }
 .gv-fotos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
 .gv-boton { min-height: 38px; padding: 6px 12px; border: 1px solid var(--brand); border-radius: 10px; background: #edf8f3; color: var(--brand-dark); font-weight: 650; font-size: 13.5px; cursor: pointer; }
-.gv-boton:hover { background: #dff1e8; }
+@media (hover: hover) { .gv-boton:hover { background: #dff1e8; } }
 .gv-nota { font-size: 12.5px; color: var(--muted); }
 .gv-cuenta { font-size: 12.5px; color: var(--muted); }
 .gv-miniaturas { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }

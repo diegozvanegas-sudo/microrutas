@@ -166,7 +166,7 @@
     <p class="nota-privada">🔒 Las plantillas salen del contrato y solo se ven con sesión y permiso. El membrete y las firmas no están en la aplicación: el membrete lo pone cada usuario en ⚙️ Configuración y cada persona firma el PDF.</p>
 </main>
 
-<dialog id="dlg-vista">
+<dialog id="dlg-vista" aria-label="Vista previa">
     <div class="cuerpo">
         <h2>👁 Vista previa</h2>
         <iframe id="vista-pdf" title="Vista previa del PDF"></iframe>
@@ -177,7 +177,7 @@
     </div>
 </dialog>
 
-<dialog id="dlg-config">
+<dialog id="dlg-config" aria-label="Configuración de los requerimientos">
     <div class="cuerpo">
         <h2>⚙️ Configuración de los requerimientos</h2>
         <div class="sub">Queda guardada en este equipo. Los valores iniciales salen de las plantillas.</div>
@@ -228,7 +228,7 @@
 </dialog>
 
 <!-- 📎 Agregar imagen a una visita (src/requerimiento/listos_ui.js): recorte pegado con Ctrl+V, o imágenes elegidas -->
-<dialog id="dlg-anexo">
+<dialog id="dlg-anexo" aria-label="Agregar imagen">
     <div class="cuerpo">
         <h2>📎 Agregar imagen</h2>
         <div class="sub" id="an-para"></div>
@@ -251,7 +251,7 @@
     </div>
 </dialog>
 
-<dialog id="dlg-correo">
+<dialog id="dlg-correo" aria-label="Enviar por correo">
     <div class="cuerpo">
         <h2>✉️ Enviar por correo</h2>
         <div class="sub">Elija a quién va. Se prepara el archivo y se abre el correo con el texto listo.</div>
@@ -270,7 +270,7 @@
     </div>
 </dialog>
 
-<dialog id="dlg-confirmar">
+<dialog id="dlg-confirmar" aria-labelledby="conf-titulo">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
         <p id="conf-texto"></p>

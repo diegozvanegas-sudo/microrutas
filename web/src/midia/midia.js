@@ -6,6 +6,13 @@ import { plazoPqr } from '../pqr/plazo.js';
 
 export var TOPE = 6;
 function dias(desde, hasta) { return Math.round((Date.parse(hasta + 'T00:00:00Z') - Date.parse(desde + 'T00:00:00Z')) / 864e5); }
+// El día en Colombia de una hora de la base (en UTC, después de las 7 p. m. ya es «mañana»)
+function diaBogota(v) {
+    var t = String(v || '');
+    if (!/T| \d/.test(t)) return t.slice(0, 10);
+    var d = new Date(t);
+    return isNaN(d) ? t.slice(0, 10) : d.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+}
 function nombreLote(lote, mr) { return lote ? 'Lote ' + lote : mr || 'Sin lote'; }
 function bloque(titulo, href, filas, total, nada) { return { titulo: titulo, href: href, filas: filas.slice(0, TOPE), total: total == null ? filas.length : total, nada: nada }; }
 
@@ -35,7 +42,7 @@ export function dePendientes(filas, hoy) {
 }
 // ¿La parada ya tiene visita? Misma regla de Subsanaciones: del mismo lote y del mismo corte, o hecha desde que se cargó
 export function paradaRevisada(p, visitas) {
-    var id = String(p.lote || '').trim().toUpperCase(), cargada = String(p.cargada || '').slice(0, 10);
+    var id = String(p.lote || '').trim().toUpperCase(), cargada = diaBogota(p.cargada);
     return (visitas || []).some(function (v) {
         if (v.tipo === 'OPERACION') return false;
         var mismo = /^\d+$/.test(id) ? String(+(v.lote || 0)) === String(+id) : String(v.microrruta || '').trim().toUpperCase() === id;

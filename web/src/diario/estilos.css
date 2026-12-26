@@ -8,7 +8,7 @@ body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink);
 main { max-width: var(--ancho-pagina); margin: 0 auto; padding: 16px 16px 40px; }
 button, .boton { font: inherit; border-radius: 8px; border: 0; padding: 9px 14px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; }
 .primario { color: #fff; background: var(--brand); }
-.primario:hover { background: var(--brand-dark); }
+@media (hover: hover) { .primario:hover { background: var(--brand-dark); } }
 .secundario { color: var(--brand); background: #edf8f3; }
 .peligro { color: var(--pend); background: var(--pend-bg); }
 .pequeno { padding: 5px 10px; font-size: 13px; }
@@ -26,7 +26,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .estado-carga { color: var(--muted); padding: 18px 0; text-align: center; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .chip { background: #fff; border: 1px solid var(--line); color: var(--muted); padding: 5px 12px; border-radius: 999px; font-size: 13px; }
-.chip:hover { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) { .chip:hover { border-color: var(--brand); color: var(--brand); } }
 .chip[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); background: #edf8f3; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 10px;
          font-size: 14px; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; }
@@ -47,11 +47,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .actividad:focus-within { border-color: var(--brand); background: #fff; }
 .actividad .mover { display: grid; gap: 2px; flex: none; }
 .icono { background: none; color: var(--muted); padding: 3px 7px; font-size: 14px; line-height: 1.2; }
-.icono:hover { color: var(--brand); background: #edf8f3; }
-.icono.quitar:hover { color: var(--pend); background: var(--pend-bg); }
+@media (hover: hover) { .icono:hover { color: var(--brand); background: #edf8f3; } }
+@media (hover: hover) { .icono.quitar:hover { color: var(--pend); background: var(--pend-bg); } }
 .vacio { color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; }
 .sugerencia { display: flex; gap: 10px; align-items: flex-start; border: 1px dashed #9fd3bb; background: #f4fbf8; border-radius: 10px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
-.sugerencia span { flex: 1; }
+.sugerencia span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sugerencia .origen { display: block; color: var(--muted); font-size: 12px; }
 .titulo-sugeridas { margin: 12px 0 0; }
 .grupo-frases { align-self: center; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; width: 100%; }
@@ -80,6 +80,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); out
 .pend input[type="checkbox"] { flex: none; width: 22px; height: 22px; accent-color: var(--brand); cursor: pointer; }
 .pend .texto { flex: 1; min-width: 0; cursor: text; overflow-wrap: anywhere; }
 .pend .texto input { padding: 4px 8px; }
+.pend button.texto { min-height: 40px; padding: 4px 0; background: none; border: 0; border-radius: 6px; font: inherit; font-weight: 400; color: inherit; text-align: left; cursor: text; }
+.pend .marca { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0 -6px 0 -8px; cursor: pointer; }
 .pend .etiqueta { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: #eef2f4; color: var(--muted); margin-left: 6px; white-space: nowrap; }
 .pend .etiqueta.manana { background: var(--aviso-bg); color: var(--aviso); }
 .pend .etiqueta.tarde { background: #ede9fe; color: #5b21b6; }
@@ -132,6 +134,9 @@ details.hechos > summary { cursor: pointer; color: var(--muted); font-weight: 60
 #dlg-base .pie button { min-height: 42px; padding: 10px 16px; }
 #dlg-base .pie #base-cerrar { margin-right: auto; }
 @media (max-width: 560px) { #dlg-base .pie button { flex: 1 1 auto; } }
+/* El pie queda a la vista aunque la ventana se desplace (celular acostado); los márgenes anulan el relleno del cuerpo */
+#dlg-base .pie { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); margin: 12px -18px -18px; padding: 10px 18px; }
+@media (max-width: 560px) { #dlg-base .pie { margin: 12px -14px -14px; padding: 10px 14px; } }
 
 
 /* Celular y tableta: botones de al menos 38 px y «eliminar» separado del de al lado */
@@ -145,3 +150,5 @@ details.hechos > summary { cursor: pointer; color: var(--muted); font-weight: 60
     details.hechos > summary { padding: 8px 0; }
     .por-pagina select { min-height: 36px; }
 }
+/* Con la barra «Deshacer» abajo, el aviso va arriba para que no se tapen */
+body:has(.aviso-deshacer) #toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }

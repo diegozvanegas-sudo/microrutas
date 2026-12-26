@@ -43,7 +43,7 @@
         Desactivar o eliminar una cuenta la afecta en las dos; para que no entre solo a una, quítele esa aplicación.</p>
 </main>
 
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlg-titulo">
     <form id="form" autocomplete="off">
         <h2><span id="dlg-titulo">Nuevo usuario</span><button type="button" class="cerrar-dlg" id="btn-cerrar" aria-label="Cerrar">×</button></h2>
         <div class="grid">
@@ -85,7 +85,7 @@
         </div>
     </form>
 </dialog>
-<dialog id="dlg-inst">
+<dialog id="dlg-inst" aria-label="Esta instalación">
     <div class="cuerpo">
         <h2>⚙️ Esta instalación<button type="button" class="cerrar-dlg" id="inst-x" aria-label="Cerrar">×</button></h2>
         <p class="sub">Lo que apague aquí desaparece de la app para todos, administradores incluidos (sirve para montar una versión con solo algunas secciones). Encima de esto siguen las secciones de cada usuario.</p>
@@ -104,7 +104,7 @@
         </div>
     </div>
 </dialog>
-<dialog id="dlg-confirmar">
+<dialog id="dlg-confirmar" aria-labelledby="conf-titulo">
     <div class="cuerpo">
         <h2 id="conf-titulo"></h2>
         <p id="conf-texto"></p>

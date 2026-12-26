@@ -78,3 +78,14 @@ export function faltantes(f) {
     if (!String(f.contenido || '').trim()) falta.push('contenido de la solicitud');
     return falta;
 }
+
+// ¿El formulario tiene algo escrito? (para no borrarlo sin preguntar). No cuentan el país, el departamento ni el municipio de siempre
+export function hayContenido(f) {
+    var fijos = { id: 1, mismaNotificacion: 1, pais: 'COLOMBIA', departamento: 'Antioquia', municipio: 'MEDELLÍN' };
+    return Object.keys(f || {}).some(function (k) {
+        var v = f[k];
+        if (fijos[k] === 1 || v === fijos[k]) return false;
+        if (v && typeof v === 'object') return Object.keys(v).some(function (p) { return !!String(v[p] || '').trim(); });
+        return !!String(v || '').trim();
+    });
+}

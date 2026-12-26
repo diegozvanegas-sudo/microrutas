@@ -48,22 +48,36 @@ async function traer() {
 }
 function avisoBase(txt) { $('aviso').innerHTML = txt ? '<div class="aviso">' + esc(txt) + '</div>' : ''; }
 // Sube lo pendiente de este equipo, uno por uno
-async function subir() {
-    if (subiendo || !configurado || !supabase || !usuarioId || sinTabla) return;
-    subiendo = true;
-    try {
-        var ids = Object.keys(locales);
-        for (var i = 0; i < ids.length; i++) {
-            var t = locales[ids[i]];
-            var r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(t), { usuario: usuarioId }), { onConflict: 'id' });
-            if (r.error) { if (/tramos_revisar|does not exist|schema cache/i.test(r.error.message || '')) sinTabla = true; break; }
-            base[t.id] = Object.assign({}, base[t.id] || {}, normalTramo(t), { geo: base[t.id] ? base[t.id].geo : null });
-            delete locales[t.id];
-        }
-    } catch (e) { /* sin señal: queda pendiente */ }
-    guardarLS(LOCALES, locales); guardarLS(BASE, base);
-    subiendo = false;
-    pintar();
+// subiendo: la subida en curso (quien llega mientras tanto la espera)
+function subir() {
+    if (subiendo) return subiendo;
+    if (!configurado || !supabase || !usuarioId || sinTabla) return Promise.resolve();
+    subiendo = (async function () {
+        try {
+            var intentados = [], otra = true;
+            // Otra vuelta si mientras subía se volvió a editar (o se anotó) un tramo
+            while (otra) {
+                var ids = Object.keys(locales);
+                for (var i = 0; i < ids.length; i++) {
+                    var t = locales[ids[i]];
+                    if (!t) continue;
+                    intentados.push(t);
+                    var r = await supabase.from('tramos_revisar').upsert(Object.assign(aFilaTramo(t), { usuario: usuarioId }), { onConflict: 'id' });
+                    if (r.error) { if (/tramos_revisar|does not exist|schema cache/i.test(r.error.message || '')) sinTabla = true; throw r.error; }
+                    base[t.id] = Object.assign({}, base[t.id] || {}, normalTramo(t), { geo: base[t.id] ? base[t.id].geo : null });
+                    // Solo sale de la cola si es la misma versión que se subió (una edición nueva trae otra hora)
+                    if (locales[t.id] && locales[t.id].hora === t.hora) delete locales[t.id];
+                }
+                otra = Object.keys(locales).some(function (k) { return intentados.indexOf(locales[k]) === -1; });
+            }
+        } catch (e) { /* sin señal: queda pendiente */ }
+        guardarLS(LOCALES, locales); guardarLS(BASE, base);
+    })().finally(function () {
+        // Se libera aquí, después de asignarla: sin pendientes la función de arriba termina sin esperar nada
+        subiendo = false;
+        pintar();
+    });
+    return subiendo;
 }
 async function guardarTramo(t, msg) {
     t = normalTramo(Object.assign({}, t, { hora: Date.now() }));
@@ -259,7 +273,7 @@ function pintarBaseTramo(t) {
 // ---------- Inicio ----------
 function prepararVentanas() {
     $('tr-tipo').innerHTML = TIPOS.map(function (p) { return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>'; }).join('');
-    $('tr-zonas').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (z) { return '<option value="Zona ' + z + '">'; }).join('');
+    $('tr-zonas-lista').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (z) { return '<option value="Zona ' + z + '">'; }).join('');
     $('rv-hallazgos').innerHTML = HALLAZGOS.map(function (h) {
         return '<label class="tr-casilla"><input type="checkbox" value="' + h[0] + '"> ' + esc(h[1]) + '</label>';
     }).join('');

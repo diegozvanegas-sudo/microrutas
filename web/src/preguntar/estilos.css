@@ -45,3 +45,6 @@ main.preg { max-width: 900px; margin: 0 auto; padding: 14px 16px 40px; }
     .preg-panel { padding: 14px; }
     .preg-fila > #preg-enviar { flex: 1 1 100%; }
 }
+
+/* Con el dedo */
+@media (pointer: coarse) { .preg-acc .pequeno { min-height: 36px; } }

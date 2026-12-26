@@ -938,6 +938,9 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // Los del archivo (capa_puntos_criticos.js) + lo de la base (puntos_criticos, 0033, por src/mapa/main.js →
     // window.PuntosCriticos) + lo de este equipo aún sin subir (criticos_locales). Los agregados en campo van en naranja.
     // Se agregan desde «Usted está aquí», el pin (dejar el dedo sobre el mapa) o el punto de una dirección buscada.
+    // Subidas en curso por punto o tramo: una segunda espera a la primera, así no van dos a la vez
+    var enCamino = {};
+    function unaALaVez(clave, fn) { var p = (enCamino[clave] || Promise.resolve()).then(fn, fn); enCamino[clave] = p; return p; }
     var pcFijos = [], pcBase = leer('criticos_base', {}), pcLocales = leer('criticos_locales', {}), pcLista = [], pcNuevo = null, pcSync = false;
     function pcTodos() {
         var P = window.PuntosCriticos;
@@ -958,7 +961,8 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         if (!pcSync) sincronizarCriticos();
     }
     // Sube lo pendiente de este equipo y trae lo de la base (solo con sesión; sin ella queda lo del equipo)
-    function subirCritico(id) {
+    function subirCritico(id) { return unaALaVez('pc:' + id, function () { return subirCriticoYa(id); }); }
+    function subirCriticoYa(id) {
         var P = window.PuntosCriticos, x = pcLocales[id];
         if (!P || !x) return Promise.resolve(false);
         return P.guardar(x).then(function (r) {
@@ -1403,7 +1407,20 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             }
         });
     }
-    window.addEventListener('online', function () { pintarAvisoFijo(); reintentarCargas(); });
+    // Al volver la señal también sube lo que quedó en este equipo, aunque su capa esté apagada (la sesión la mira cada guardar)
+    function subirPendientesMapa() {
+        // Puntos críticos: se comparten con criticos.html, que pudo cambiarlos o subirlos mientras tanto
+        var guardados = leer('criticos_locales', {}), base = leer('criticos_base', {});
+        Object.keys(pcLocales).forEach(function (id) { if (!guardados[id] && base[id] && (base[id].hora || 0) >= (pcLocales[id].hora || 0)) { delete pcLocales[id]; pcBase[id] = base[id]; } });
+        Object.keys(guardados).forEach(function (id) { if (!pcLocales[id] || (guardados[id].hora || 0) > (pcLocales[id].hora || 0)) pcLocales[id] = guardados[id]; });
+        if (Object.keys(pcLocales).length) {
+            if (capasExtra.puntos_criticos) sincronizarCriticos();
+            else Object.keys(pcLocales).forEach(subirCritico);
+        }
+        if (Object.keys(trPend).length) sincronizarTramos();
+        if (hayEspPendientes()) sincronizarEsp();
+    }
+    window.addEventListener('online', function () { pintarAvisoFijo(); reintentarCargas(); subirPendientesMapa(); });
     window.addEventListener('offline', pintarAvisoFijo);
 
     // ---------- Ventana del lote (mismos datos que el mapa completo) ----------
@@ -1655,8 +1672,11 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         }
         $('ficha-contenido').innerHTML = html;
         $('ficha').scrollTop = 0;
+        var yaAbierta = $('ficha').classList.contains('abierta');
         $('ficha').classList.add('abierta');
         document.body.classList.add('con-ficha');
+        // Teclado y lector de pantalla: entran a la ficha al abrirla (si solo se repinta, no se mueven de donde están)
+        if (!yaAbierta) { antesDeFicha = document.activeElement; $('ficha').tabIndex = -1; $('ficha').focus({ preventScroll: true }); }
         if (sinMover) return;
         // Si el punto quedó debajo del panel, se sube el mapa para verlo
         setTimeout(function () {
@@ -1664,7 +1684,16 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             if (y > alto - 30) map.panBy([0, y - alto / 2], { animate: true });
         }, 230);
     }
-    function cerrarFicha() { $('ficha').classList.remove('abierta'); document.body.classList.remove('con-ficha'); }
+    var antesDeFicha = null;
+    function cerrarFicha() {
+        var adentro = $('ficha').contains(document.activeElement), a = antesDeFicha;
+        $('ficha').classList.remove('abierta'); document.body.classList.remove('con-ficha');
+        antesDeFicha = null;
+        if (!adentro) return;
+        // Vuelve a donde estaba, menos a un campo: en el celular abriría el teclado
+        if (a && a !== document.body && a.isConnected && !a.matches('input, textarea, select')) a.focus({ preventScroll: true });
+        else map.getContainer().focus({ preventScroll: true });
+    }
     $('ficha-cerrar').onclick = cerrarFicha;
     document.addEventListener('click', function (ev) {
         var c = ev.target.closest('[data-copiar]');
@@ -1953,11 +1982,11 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         if (movil.matches) {
             $('hoja-ubicar').appendChild($('btn-foto'));
             $('hoja-ubicar').appendChild($('btn-pin'));
-            $('buscar').placeholder = 'Lote, ruta o dirección';
+            $('buscar').placeholder = window.innerWidth < 360 ? 'Lote o dirección' : 'Lote, ruta o dirección';
         } else {
             ancla.parentNode.insertBefore($('btn-pin'), ancla);
             ancla.parentNode.insertBefore($('btn-foto'), $('btn-pin'));
-            $('buscar').placeholder = phBuscar;
+            $('buscar').placeholder = window.innerWidth < 1200 ? 'Lote, ruta, dirección o coordenadas' : phBuscar;
         }
     }
     ubicarBuscar();
@@ -2199,7 +2228,8 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         var f = document.querySelector('.ficha-esp [data-esp-fijar]');
         if (f && !document.querySelector('.esp-lista')) verEspecial(+f.dataset.espFijar);
     }
-    function subirPuntoEsp(k, nombre) {
+    function subirPuntoEsp(k, nombre) { return unaALaVez('esp:' + k, function () { return subirPuntoEspYa(k, nombre); }); }
+    function subirPuntoEspYa(k, nombre) {
         var P = window.PuntosEspeciales, x = espPuntos[k];
         if (!P || !x || !x.pendiente) return Promise.resolve(false);
         var hecho = x.borrado ? P.borrar(k) : P.guardar(k, nombre || k, x.p[0], x.p[1]);
@@ -2215,7 +2245,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     var espSincronizando = false;
     function sincronizarEsp() {
         var P = window.PuntosEspeciales;
-        if (!P || espSincronizando || !especiales().length) return;
+        if (!P || espSincronizando || (!especiales().length && !hayEspPendientes())) return;
         espSincronizando = true;
         P.leer().then(function (r) {
             if (!r.ok) return;
@@ -2230,6 +2260,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             m.borrar.forEach(function (k) { espPuntos[k] = { borrado: true, pendiente: true, hora: Date.now() }; subirPuntoEsp(k); });
         }, function () {}).then(function () { espSincronizando = false; });
     }
+    function hayEspPendientes() { return Object.keys(espPuntos).some(function (k) { return espPuntos[k].pendiente; }); }
     window.addEventListener('especiales-lista', function () { if (espOn) sincronizarEsp(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && espOn) sincronizarEsp(); });
     document.addEventListener('click', function (ev) {
@@ -2286,6 +2317,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
             if (masAbierto && !movil.matches) { e.preventDefault(); cerrarMas({ foco: true }); return; }
             if (movil.matches && !plegada && hoja && !trDibujo) { e.preventDefault(); plegarBarra(true); return; }
+            if (movil.matches && !trDibujo && $('lista-lotes').hidden && $('ficha').classList.contains('abierta')) { e.preventDefault(); cerrarFicha(); return; }
         }
         if (e.key !== 'Tab') return;
         var panel = masAbierto && !movil.matches ? $('mas-capas') : (movil.matches && !plegada ? hoja : null);
@@ -2400,7 +2432,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         var rotas = cuadrillasRotas();
         var prefijo = rotas.length ? (rotas.length === 1 ? 'Cuadrilla ' + (rotas[0] === 'sin' ? 'sin número' : rotas[0]) + ' sin cargar. ' : rotas.length + ' cuadrillas sin cargar. ') : (faltan ? 'Cargando… ' : '');
         // En el celular las cuadrillas están en la hoja del botón 🗂 Capas (abajo); en el computador, en esta barra
-        $('estado').textContent = !activas.length && modoMapa === 'aseo' ? '🧹 Aseo: prenda las microrrutas de barrido, los tramos o los puntos críticos.' : !activas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija una o varias cuadrillas para ver sus lotes.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
+        $('estado').textContent = !activas.length && modoMapa === 'aseo' ? '🧹 Aseo: prenda las microrrutas de barrido, los tramos o los puntos críticos.' : !activas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija cuadrillas.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
             prefijo + (activas.length === 1 ? (activas[0] === 'sin' ? 'Sin cuadrilla' : 'Cuadrilla ' + activas[0]) : activas.length + ' cuadrillas') +
             ' · ' + n.toLocaleString('es-CO') + ' lotes';
         pintarAvisoFijo();
@@ -4125,7 +4157,8 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             (g.puntos || []).forEach(function (p) { al(L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: col, fillOpacity: 1, bubblingMouseEvents: false })); });
         });
     }
-    function subirGeoTramo(id) {
+    function subirGeoTramo(id) { return unaALaVez('tr:' + id, function () { return subirGeoTramoYa(id); }); }
+    function subirGeoTramoYa(id) {
         var T = window.TramosRevisar, x = trPend[id];
         if (!T || !x) return Promise.resolve(false);
         return T.guardarGeo(id, x.geo).then(function (r) {

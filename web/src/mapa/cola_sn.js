@@ -23,6 +23,7 @@ export async function subirSN(almacen, supabase, usuarioId) {
         for (var i = 0; i < ks.length; i++) {
             var que = ks[i].split(':')[0], t = c[ks[i]].t, fila = Object.assign({}, c[ks[i]].fila, que === 'tramo' ? { usuario: usuarioId } : {}), res;
             try { res = await supabase.from(TABLA[que]).upsert(fila, { onConflict: 'id' }).select().single(); } catch (e) { res = { error: e }; }
+            if (res.error && res.status && !res.error.status) res.error.status = res.status;
             if (res.error) { if (esErrorDeRed(res.error)) break; r.error = res.error.message || String(res.error); continue; }
             var ya = leer(almacen);
             if (ya[ks[i]] && ya[ks[i]].t === t) { delete ya[ks[i]]; escribir(almacen, ya); }

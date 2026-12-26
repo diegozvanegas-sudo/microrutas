@@ -290,3 +290,18 @@ export var FRASES_INFORMATIVOS = [
     { t: 'Novedad reportada', texto: 'Se informa novedad en … : … ; se reportó al grupo correspondiente para su atención.' },
     { t: 'Sin novedad', texto: 'Hasta el momento transcurre la jornada sin novedad.' },
 ];
+// Mientras la llamada anterior no termine, las nuevas no hacen nada (doble toque, tecla repetida)
+export function unaALaVez(fn) {
+    var ocupado = false;
+    return async function () {
+        if (ocupado) return;
+        ocupado = true;
+        try { return await fn.apply(this, arguments); } finally { ocupado = false; }
+    };
+}
+// Devuelve algo quitado a su puesto (o al final, si la lista se acortó)
+export function reponerEn(lista, i, algo) {
+    var out = lista.slice();
+    out.splice(Math.min(i, out.length), 0, algo);
+    return out;
+}

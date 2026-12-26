@@ -4,19 +4,25 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NORMALES, TODOS, tamanos, resumen } from '../tools/captura_tamanos.mjs';
+import { NORMALES, TODOS, IPHONES, tamanos, resumen } from '../tools/captura_tamanos.mjs';
 
 test('sin --todos siguen las dos capturas de siempre', function () {
     assert.deepEqual(tamanos(['a.html', 'x']).map(function (t) { return t.nombre + t.ancho; }), ['pc1280', 'cel390']);
     assert.equal(tamanos([]), NORMALES);
 });
 test('--todos trae 8 tamaños distintos y toca los dos lados de los cortes', function () {
-    assert.equal(tamanos(['a.html', 'x', '--todos']), TODOS);
+    assert.deepEqual(tamanos(['a.html', 'x', '--todos']), TODOS);
     assert.equal(new Set(TODOS.map(function (t) { return t.nombre; })).size, 8);
     [400, 560, 760, 1000].forEach(function (c) {
         assert.ok(TODOS.some(function (t) { return t.ancho <= c; }) && TODOS.some(function (t) { return t.ancho > c; }), 'corte ' + c);
     });
     assert.ok(TODOS.some(function (t) { return t.ancho > 760 && t.alto <= 500 && t.dedo && t.fijo; }), 'celular acostado');
+});
+test('--iphone: nombres únicos, acostados con el alto fijo y se puede sumar a --todos', function () {
+    assert.deepEqual(tamanos(['a.html', 'x', '--iphone']), IPHONES);
+    assert.equal(tamanos(['--todos', '--iphone']).length, TODOS.length + IPHONES.length);
+    assert.equal(new Set(TODOS.concat(IPHONES).map(function (t) { return t.nombre; })).size, TODOS.length + IPHONES.length);
+    IPHONES.forEach(function (t) { assert.ok(t.dedo && t.nombre.startsWith(t.ancho + '-'), t.nombre); if (t.alto <= 500) assert.ok(t.fijo, t.nombre); });
 });
 test('el resumen nombra los tamaños malos, también si solo hay barra horizontal', function () {
     assert.match(resumen([{ nombre: 'a', total: 0, pagina: 320, vw: 320 }]), /^✓/);

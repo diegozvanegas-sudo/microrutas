@@ -14,6 +14,10 @@ export var SIN_TABLA = 'Los reportes se guardan solo en este equipo: falta aplic
 export var CAMBIO_OTRO = 'Otra persona cambió después un reporte que usted corrigió sin señal: quedó el de ella. Revíselo.';
 export var SIN_BASE = 'Sin conexión con la base: los reportes quedan en este equipo y se suben cuando vuelva.';
 
+export var NO_BORRADO = 'No se quitó: no se pudo borrar en la base. Revise la conexión y vuelva a intentar.';
+// Nunca llegó a la base: se puede quitar aunque no haya señal
+function soloAqui(r) { return !!r.pendiente && !r.enBase; }
+
 function faltaTabla(e) { return !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message || '')); }
 // actualizado lo pone este equipo: la ficha del mapa baja solo lo que cambió. Si no se escribe, un reporte corregido
 // se queda con la hora en que se creó y el mapa no lo ve hasta el día siguiente.
@@ -50,14 +54,19 @@ export function crearGuardado(supabase, almacen) {
             });
             if (faltan.length) {
                 var sub = await supabase.from('reportes_ejecucion').upsert(faltan.map(aFila), { onConflict: 'fecha,cuadrilla' });
-                base = unirReportes(base, sub.error ? faltan : faltan.map(function (r) { var c = Object.assign({}, r); delete c.pendiente; delete c.cambiado; return c; }));
+                base = unirReportes(base, sub.error ? faltan : faltan.map(function (r) { var c = Object.assign({}, r); delete c.pendiente; delete c.cambiado; delete c.enBase; return c; }));
                 if (sub.error) aviso = motivo(sub.error);
             }
             return { reportes: aLocal(base), donde: 'base', aviso: aviso };
         } catch (e) { return { reportes: mios, donde: 'equipo', aviso: motivo(e) }; }
     }
     async function guardar(nuevos) {
-        var conMarca = nuevos.map(function (r) { return Object.assign({}, r, { pendiente: true, cambiado: new Date().toISOString() }); });
+        // enBase: la corrección de un reporte que ya está en la base (no es «solo de este equipo»)
+        var antes = {};
+        local().forEach(function (r) { if (!r.pendiente || r.enBase) antes[claveReporte(r)] = true; });
+        var conMarca = nuevos.map(function (r) {
+            return Object.assign({}, r, { pendiente: true, cambiado: new Date().toISOString() }, antes[claveReporte(r)] ? { enBase: true } : null);
+        });
         if (supabase) {
             try {
                 var res = await supabase.from('reportes_ejecucion').upsert(nuevos.map(aFila), { onConflict: 'fecha,cuadrilla' });
@@ -72,9 +81,15 @@ export function crearGuardado(supabase, almacen) {
         if (supabase) {
             try {
                 var res = await supabase.from('reportes_ejecucion').delete().eq('fecha', r.fecha).eq('cuadrilla', r.cuad).select('fecha');
-                if (res.error) { donde = 'equipo'; aviso = motivo(res.error); }
+                // Sin la tabla nada llegó a la base: se quita de aquí
+                if (res.error && faltaTabla(res.error)) { donde = 'equipo'; aviso = SIN_TABLA; }
+                else if (res.error) { if (!soloAqui(r)) throw new Error(NO_BORRADO); donde = 'equipo'; aviso = motivo(res.error); }
                 else if (!res.data.length && !r.pendiente) throw new Error('Ese reporte lo cargó otra persona: solo ella o un administrador lo pueden borrar.');
-            } catch (e) { if (/otra persona/.test(e.message)) throw e; donde = 'equipo'; aviso = SIN_BASE; }
+            } catch (e) {
+                if (/otra persona/.test(e.message)) throw e;
+                if (!soloAqui(r)) throw new Error(NO_BORRADO);
+                donde = 'equipo'; aviso = SIN_BASE;
+            }
         }
         return { reportes: aLocal(local().filter(function (x) { return claveReporte(x) !== k; })), donde: donde, aviso: aviso };
     }

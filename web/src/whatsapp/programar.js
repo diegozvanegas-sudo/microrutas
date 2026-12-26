@@ -4,11 +4,12 @@
 // abrirProgramar({ texto, origen, archivo }) → se abre vacía de lo anterior; lo que se recuerda es el último destino.
 import './programar.css';
 import { supabase } from '../supabase.js';
+import { confirmar } from '../subsanaciones/ui.js';
 import { gruposWhatsapp, estadoWhatsapp } from './cliente.js';
-import { ESTADO_NUMERO, ESTADOS, horaPorDefecto, aInputLocal, deInputLocal, destinoValido, validar, cuandoTexto, recordarDestino, nombreSeguro } from './programados.js';
+import { ESTADO_NUMERO, ESTADOS, horaPorDefecto, aInputLocal, deInputLocal, destinoValido, validar, cuandoTexto, recordarDestino, nombreSeguro, textoCancelar } from './programados.js';
 
 var DESTINOS = 'wap_destinos', TABLA = 'whatsapp_programados', BUCKET = 'whatsapp-programados';
-var dlg = null, archivo = null, origen = '', grupos = null, ocupado = false, alCambiar = null, avisoPagina = null;
+var dlg = null, archivo = null, origen = '', grupos = null, ocupado = false, alCambiar = null, avisoPagina = null, enLista = [];
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -65,6 +66,7 @@ export async function cancelarProgramado(id) {
 function crear() {
     dlg = document.createElement('dialog');
     dlg.id = 'dlg-wap';
+    dlg.setAttribute('aria-label', 'Programar envío por WhatsApp');
     dlg.innerHTML = '<div class="cuerpo">' +
         '<h2>⏰ Programar envío por WhatsApp</h2>' +
         '<div class="sub">A la hora elegida lo envía el servidor, aunque el celular y el computador estén apagados.</div>' +
@@ -85,7 +87,9 @@ function crear() {
         '<div class="pie"><button type="button" class="secundario" id="wap-cerrar">Cerrar</button>' +
         '<button type="button" class="primario" id="wap-programar">⏰ Programar</button></div></div>';
     document.body.appendChild(dlg);
-    q('#wap-cerrar').onclick = function () { dlg.close(); };
+    q('#wap-cerrar').onclick = function () { if (!ocupado) dlg.close(); };
+    // Mientras sube no se cierra: un segundo Esc se salta el «cancel»
+    dlg.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ocupado) ev.preventDefault(); });
     dlg.addEventListener('cancel', function (ev) { if (ocupado) ev.preventDefault(); });
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg && !ocupado) dlg.close(); });
     // Al cerrar se borra lo cargado (texto, archivo, mensajes); se recuerda solo el último destino
@@ -108,7 +112,9 @@ function crear() {
     q('#wap-programar').onclick = programar;
     q('#wap-items').onclick = async function (ev) {
         var b = ev.target.closest('[data-cancelar]');
-        if (!b) return;
+        if (!b || b.disabled) return;
+        var fila = enLista.find(function (f) { return String(f.id) === b.dataset.cancelar; });
+        if (!(await confirmar('¿Cancelar este envío?', textoCancelar(fila), 'Cancelar el envío', 'Volver'))) return;
         b.disabled = true;
         try { await cancelarProgramado(b.dataset.cancelar); await pintarLista(); if (alCambiar) alCambiar(); } catch (e) { mostrarError(e.message); b.disabled = false; }
     };
@@ -141,7 +147,7 @@ async function revisarServidor() {
 async function pintarLista() {
     var ul = q('#wap-items');
     try {
-        var filas = await listarProgramados(15), pend = filas.filter(function (f) { return f.estado === 'pendiente'; }).length;
+        var filas = enLista = await listarProgramados(15), pend = filas.filter(function (f) { return f.estado === 'pendiente'; }).length;
         q('#wap-cuenta').textContent = filas.length ? '· ' + pend + (pend === 1 ? ' pendiente' : ' pendientes') : '· ninguno';
         ul.innerHTML = filas.length ? filas.map(function (f) {
             return '<li class="wap-item ' + f.estado + '"><div><b>' + esc(cuandoTexto(new Date(f.enviar_en))) + '</b> → ' + esc(f.para_nombre || f.para) +
@@ -161,7 +167,7 @@ async function programar() {
     var errores = validar(envio);
     if (errores.length) return mostrarError(errores.join(' '));
     var b = q('#wap-programar');
-    ocupado = true; b.disabled = true; b.textContent = envio.archivo ? 'Subiendo el archivo…' : 'Guardando…'; mostrarError('');
+    ocupado = true; b.disabled = q('#wap-cerrar').disabled = true; b.textContent = envio.archivo ? 'Subiendo el archivo…' : 'Guardando…'; mostrarError('');
     try {
         await programarEnvio(envio);
         guardar(DESTINOS, recordarDestino(leer(DESTINOS, []), { id: envio.para, nombre: envio.paraNombre }));
@@ -171,7 +177,7 @@ async function programar() {
         if (alCambiar) alCambiar();
         avisar(aviso);
     } catch (e) { mostrarError(e.message); }
-    finally { ocupado = false; b.disabled = false; b.textContent = '⏰ Programar'; }
+    finally { ocupado = false; b.disabled = q('#wap-cerrar').disabled = false; b.textContent = '⏰ Programar'; }
 }
 // Aviso corto abajo con el toast de la página (opciones.avisar); si no lo dan, uno propio
 function avisar(t) {

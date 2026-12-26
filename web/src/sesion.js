@@ -8,6 +8,7 @@ var ventana = null, cliente = null;
 function crearVentana() {
     var d = document.createElement('dialog');
     d.id = 'dlg-ingreso';
+    d.setAttribute('aria-label', 'Ingresar');
     d.innerHTML =
         '<form class="cuerpo" method="dialog" autocomplete="on">' +
             '<h2>🌿 Ingresar</h2>' +

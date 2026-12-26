@@ -38,6 +38,7 @@
 .oz-tabla td.bien { color: #166534; font-weight: 700; }
 .oz-tabla td.mal { color: #b91c1c; font-weight: 700; }
 .oz-tabla button { min-height: 32px; }
+.oz-tabla .oz-cuad-btn { background: none; border: 0; padding: 0 4px; min-width: 36px; min-height: 36px; font: inherit; font-weight: 700; color: var(--brand-dark); text-decoration: underline; cursor: pointer; }
 
 .oz-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .oz-sel label { font-weight: 700; margin: 0; }
@@ -113,6 +114,10 @@
     .oz-acciones, .oz-acciones button { width: 100%; }
     .oz-dato b { font-size: 18px; }
     .oz-dias { max-height: none; overflow: visible; }
+    .oz-tabla th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+    .oz-tabla thead th:first-child { z-index: 2; }
+    .oz-tabla tbody th { background: var(--surface, #fff); }
+    .oz-tabla tbody tr.activa > th { background: #edf8f3; }
     .oz-map { height: clamp(420px, 68vh, 640px); }
     .oz-mapas.grande .oz-map { height: 80vh; }
 }

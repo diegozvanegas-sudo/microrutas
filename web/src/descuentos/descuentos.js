@@ -225,3 +225,21 @@ export function lugarCercano(ix, lat, lon) {
     }
     return nombreVia(/^calle|^diagonal/.test(m.b) ? m.b : m.a) + ' con ' + nombreVia(/^calle|^diagonal/.test(m.b) ? m.a : m.b);
 }
+
+// Lo que se pierde al quitar un lote del documento (su dibujo y sus fotos o imágenes puestas a mano). '' = nada
+export function loQueSePierde(f, medio) {
+    var dibujo = (f.dibujo || []).length + (f.otras || []).length > 0, md = medio || {};
+    var fotos = Math.max((md.fotos || []).length, (f.fotos || []).length);
+    var propias = [md.actual, md.descontar].filter(function (x) { return x && x.propia; }).length;
+    var l = [];
+    if (dibujo) l.push('el área dibujada');
+    if (fotos) l.push(fotos === 1 ? '1 foto' : fotos + ' fotos');
+    if (propias) l.push(propias === 1 ? '1 imagen puesta a mano' : propias + ' imágenes puestas a mano');
+    return l.join(', ');
+}
+
+// ¿Los textos siguen como los armó la app (armados)? Solo entonces se pueden rearmar sin perder lo escrito a mano
+export function sinTocar(textos, armados) {
+    var plano = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+    return !!armados && ['titulo', 'intro', 'conclusion', 'localizacion', 'sitio'].every(function (k) { return plano((textos || {})[k]) === plano(armados[k]); });
+}

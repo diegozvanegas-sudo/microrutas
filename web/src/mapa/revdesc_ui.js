@@ -2,6 +2,7 @@
 // de acciones rápidas (rapido.js le pasa abrir, el, estado…). Solo para quien puede ver el contrato: la base no le devuelve
 // nada a los demás y entonces ni la sección de la ficha ni el botón de Herramientas aparecen. Lo del lote llega al abrir:
 // al empezar solo se baja una lista ligera (microrruta, cuadrilla, alerta) y las revisiones. Avisa con «revdesc-cambio».
+import { comoMover } from '../movimiento.js';
 import { filaRevision, inicial, cuentas, cuadrillas, filtrar, COLUMNAS, filasExcel } from './revdesc.js';
 import * as H from './revdesc_html.js';
 import { esc } from './rapido_html.js';
@@ -154,7 +155,7 @@ export function crearRevDesc(x) {
             if (a.error) {
                 x.estado(a.error, 'error');
                 var c = x.el(OPCIONES.indexOf(a.campo) === -1 ? a.campo : 'rd-' + a.campo);
-                if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); (c.querySelector('input') || c).focus({ preventScroll: true }); }
+                if (c) { c.scrollIntoView({ block: 'center', behavior: comoMover() }); (c.querySelector('input') || c).focus({ preventScroll: true }); }
                 return;
             }
             x.trabajando(true); x.estado('Guardando…');

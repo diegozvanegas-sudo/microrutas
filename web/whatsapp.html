@@ -38,7 +38,7 @@
                 <span id="qr-codigo"></span></div>
         </div>
         <div class="acciones">
-            <input id="numero" inputmode="numeric" placeholder="Celular de envío (opcional, para código)" class="numero" autocomplete="off">
+            <input id="numero" aria-label="Celular de envío (opcional)" inputmode="numeric" placeholder="Celular de envío (opcional, para código)" class="numero" autocomplete="off">
             <button type="button" class="primario" id="btn-conectar">🔗 Conectar (QR)</button>
             <button type="button" class="secundario" id="btn-estado">↻ Revisar</button>
             <span class="espacio"></span>
@@ -64,7 +64,7 @@
         <h2>👥 Grupos <span class="sub" id="grupos-cuenta"></span></h2>
         <p class="ayuda">Los grupos donde está el número conectado. El ID (…@g.us) es el que se usa para enviar desde la aplicación.</p>
         <div class="acciones">
-            <input type="search" id="grupos-buscar" placeholder="Buscar grupo" autocomplete="off">
+            <input type="search" id="grupos-buscar" aria-label="Buscar grupo" placeholder="Buscar grupo" autocomplete="off">
             <button type="button" class="secundario" id="btn-grupos">↻ Cargar grupos</button>
         </div>
         <div id="grupos" class="grupos"></div>

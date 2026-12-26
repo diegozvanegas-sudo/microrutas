@@ -3,6 +3,7 @@
 // el administrador oculta y borra (0039: lo comprueba la base, aquí solo se esconden los botones). Cada fila puede tener
 // ficha: mensaje, dirección y enlace a una foto (0039, lógica en ficha.js); los reportes solo usan el texto.
 // La lógica para leerla y usarla está en ../base_info.js.
+import { confirmar } from '../subsanaciones/ui.js';
 import '../diario/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -39,12 +40,15 @@ function pintarOpciones() {
         var n = filas.filter(function (f) { return f.clase === c[0] && f.activo !== false; }).length;
         return '<button type="button" class="chip" data-clase="' + c[0] + '" aria-pressed="' + (c[0] === clase) + '">' + esc(c[1]) + (n ? ' · ' + n : '') + '</button>';
     }).join('');
+    // La zona elegida para una frase se lee antes de rehacer las opciones (viniendo de las vías no se hereda la suya)
+    var elegida = $('bi-zona').dataset.lista === 'frases' ? $('bi-zona').value : '';
+    $('bi-zona').dataset.lista = esVia() ? 'vias' : 'frases';
     $('bi-zona').innerHTML = (esVia() ? '' : '<option value="">Cualquier zona</option>') + ZONAS.map(function (z) {
         var n = filas.filter(function (f) { return f.clase === 'via' && String(f.zona) === z && f.activo !== false; }).length;
         return '<option value="' + z + '">Zona ' + z + (esVia() && n ? ' (' + n + ')' : '') + '</option>';
     }).join('');
     if (esVia() && !zona) zona = '2';
-    $('bi-zona').value = esVia() ? zona : $('bi-zona').value;
+    $('bi-zona').value = esVia() ? zona : elegida;
     $('bi-zona-ayuda').textContent = esVia() ? 'En el reporte salen como «Zona ' + zona + ': vía, vía».' : 'Con zona, la frase sale primero cuando se reporta esa zona.';
     $('bi-texto').placeholder = esVia() ? 'Una vía por renglón. Ej.:\nAv San Juan\nCarrera 70' : 'Una frase por renglón, tal como va en el reporte. Ej.:\nSe identifican RCD sobre la Avenida 80, reportados en el grupo.';
     $('bi-ayuda').textContent = info(clase)[2] + '.';
@@ -67,7 +71,7 @@ function pintarLista() {
         if (g !== grupoAnt) { cab = (grupoAnt !== null ? '</ul>' : '') + (g ? '<h3 class="bi-grupo">' + esc(g) + '</h3>' : '') + '<ul class="bi-filas">'; grupoAnt = g; }
         var oculta = f.activo === false, fi = fichas[f.id] || {};
         return cab + '<li class="bi-fila' + (oculta ? ' oculta' : '') + '" data-id="' + f.id + '">' +
-            (conSesion ? '<input class="bi-edit" value="' + esc(f.texto) + '" aria-label="Texto" maxlength="600">' : '<span class="bi-txt">' + esc(f.texto) + '</span>') +
+            (conSesion ? '<textarea class="bi-edit" rows="1" aria-label="Texto" maxlength="600">' + esc(f.texto) + '</textarea>' : '<span class="bi-txt">' + esc(f.texto) + '</span>') +
             (oculta ? '<span class="bi-etq">Oculta</span>' : '') +
             (conSesion ? '<span class="bi-botones">' +
                 (conFicha ? '<button type="button" class="secundario pequeno" data-ficha title="Mensaje, dirección y enlace a una foto">' + (tieneFicha(fi) ? '📝 Ficha' : '＋ Ficha') + '</button>' : '') +
@@ -82,7 +86,11 @@ function pintarLista() {
             '</li>';
     }).join('') + '</ul>';
     $('bi-lista').innerHTML = '<section class="tarjeta"><h2>' + esc(titulo) + ' <span class="sub">' + lista.filter(function (f) { return f.activo !== false; }).length + ' en uso</span></h2>' + html + '</section>';
+    crecerTodas();
 }
+// Cada cuadro mide lo que su texto: las frases largas se ven enteras
+function crecer(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; }
+function crecerTodas() { document.querySelectorAll('#bi-lista .bi-edit').forEach(crecer); }
 function pintar() { pintarOpciones(); pintarLista(); }
 
 async function cargar() {
@@ -231,7 +239,7 @@ async function arrancar() {
         if (!admin) return;
         if (b.hasAttribute('data-ocultar')) { if (await cambiar(f.id, { activo: f.activo === false })) cargar(); return; }
         if (b.hasAttribute('data-borrar')) {
-            if (!confirm('¿Borrar «' + f.texto + '»? Si solo no quiere que salga en las listas, mejor use «Ocultar».')) return;
+            if (!await confirmar('¿Borrar esta frase?', '«' + f.texto + '»\nSi solo no quiere que salga en las listas, mejor use «Ocultar».', 'Borrar')) return;
             var res = await supabase.from('base_info').delete().eq('id', f.id);
             if (res.error) return toast(explicar(res.error));
             toast('Borrada.'); cargar();
@@ -239,12 +247,14 @@ async function arrancar() {
     });
     $('bi-lista').addEventListener('change', async function (ev) {
         if (!ev.target.matches('.bi-edit')) return;
-        var li = ev.target.closest('[data-id]'), f = filas.find(function (x) { return x.id === li.dataset.id; }), t = ev.target.value.trim();
+        var li = ev.target.closest('[data-id]'), f = filas.find(function (x) { return x.id === li.dataset.id; }), t = ev.target.value.replace(/\s*[\r\n]+\s*/g, ' ').trim();
         if (!f || t === f.texto) return;
         if (!t) { ev.target.value = f.texto; return toast('Para quitarla use 🙈 Ocultar o 🗑.'); }
         if (await cambiar(f.id, { texto: t })) { f.texto = t; toast('Guardado.'); } else ev.target.value = f.texto;
     });
-    $('bi-lista').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('.bi-edit')) ev.target.blur(); });
+    $('bi-lista').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.isComposing && ev.target.matches('.bi-edit')) { ev.preventDefault(); ev.target.blur(); } });
+    $('bi-lista').addEventListener('input', function (ev) { if (ev.target.matches('.bi-edit')) crecer(ev.target); });
+    window.addEventListener('resize', crecerTodas);
     $('btn-recargar').onclick = cargar;
     prepararFicha();
     if (!configurado) { $('estado').textContent = 'Falta la conexión con Supabase (.env).'; return; }
