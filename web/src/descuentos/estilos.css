@@ -168,3 +168,19 @@ body.dz-sin-scroll { overflow: hidden; }
 
 /* Celular acostado: el pie fijo taparía el contenido; va al final del formulario */
 @media (max-height: 500px) and (pointer: coarse) { .dz-pie { position: static; } }
+
+/* ✉️ Correo del documento: el contenido se desplaza y el pie queda a la vista */
+@media (min-width: 761px) { #dlg-correo { width: min(760px, calc(100% - 24px)); } }
+#dlg-correo .cuerpo { display: flex; flex-direction: column; gap: 8px; max-height: calc(100dvh - 24px); box-sizing: border-box; }
+#dlg-correo h2, #dlg-correo .sub { margin: 0; }
+#dlg-correo .pie { margin-top: 4px; flex-wrap: wrap; }
+#dlg-correo .pie button { min-height: 40px; }
+.dz-co-cont { overflow-y: auto; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 2px 10px 2px 2px; }
+.dz-co-cont label:not(.dz-check) { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); min-width: 0; }
+.dz-co-cont .dz-entrada { flex: none; width: 100%; min-width: 0; box-sizing: border-box; font-weight: 400; }
+.dz-co-cont textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; font-weight: 400; color: var(--ink); line-height: 1.45; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+.dz-co-adjunto { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-width: 0; }
+.dz-co-adjunto legend { font-size: 12px; font-weight: 700; color: var(--muted); }
+.dz-co-adjunto .sub { min-width: 0; overflow-wrap: anywhere; }
+.dz-co-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
+@media (max-width: 560px) { #dlg-correo .pie > * { flex: 1 1 auto; } .dz-co-cont .dz-entrada, .dz-co-cont textarea { font-size: 16px; } }

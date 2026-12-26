@@ -113,6 +113,7 @@
                 <button type="button" class="secundario" id="dz-guardar">💾 Guardar en el historial</button>
                 <button type="button" class="secundario" id="dz-previa">👁 Vista previa</button>
                 <button type="button" class="secundario" id="dz-word">⬇️ Generar Word</button>
+                <button type="button" class="secundario" id="dz-correo" title="Arma el asunto, el texto y el archivo, y abre el correo listo para adjuntar y enviar">✉️ Armar correo</button>
                 <button type="button" class="primario" id="dz-pdf">⬇️ Generar PDF</button>
             </div>
         </div>
@@ -167,6 +168,49 @@
             <a class="boton secundario" id="dz-previa-abrir" target="_blank" rel="noopener" hidden>↗ Abrir en otra pestaña</a>
             <button type="button" class="secundario" id="dz-previa-word">⬇️ Descargar Word</button>
             <button type="button" class="primario" id="dz-previa-pdf" disabled>⬇️ Descargar este PDF</button>
+        </div>
+    </div>
+</dialog>
+<!-- ✉️ Correo del documento (correo_ui.js). Al cerrar se borra lo escrito; quedan los datos fijos que se guarden -->
+<dialog id="dlg-correo" aria-labelledby="dz-co-tit">
+    <div class="cuerpo">
+        <h2 id="dz-co-tit">✉️ Correo del documento</h2>
+        <div class="dz-co-cont">
+            <p class="sub">Revise y toque «Abrir el correo»: se descarga el archivo y se abre la redacción con todo escrito. Solo queda adjuntar el archivo y enviar.</p>
+            <div id="dz-co-faltan" class="dz-previa-faltan" hidden></div>
+            <label>PARA <input id="dz-co-para" class="dz-entrada" inputmode="email" autocomplete="off" spellcheck="false" placeholder="nombre@entidad.gov.co (varios, separados por coma)"></label>
+            <label>CON COPIA (opcional) <input id="dz-co-cc" class="dz-entrada" inputmode="email" autocomplete="off" spellcheck="false"></label>
+            <label>ASUNTO <input id="dz-co-asunto" class="dz-entrada" autocomplete="off"></label>
+            <label>TEXTO <textarea id="dz-co-cuerpo" rows="14"></textarea></label>
+            <div class="dz-fila">
+                <button type="button" class="secundario pequeno" id="dz-co-rearmar">↺ Volver a armar el texto</button>
+                <button type="button" class="secundario pequeno" id="dz-co-copiar">📋 Copiar</button>
+            </div>
+            <fieldset class="dz-co-adjunto"><legend>ARCHIVO</legend>
+                <label class="dz-check"><input type="radio" name="dz-co-adjunto" value="word" checked> Word</label>
+                <label class="dz-check"><input type="radio" name="dz-co-adjunto" value="pdf"> PDF</label>
+                <span class="sub" id="dz-co-archivo" role="status"></span>
+            </fieldset>
+            <details class="dz-plegable" id="dz-co-fijos">
+                <summary>⚙️ Datos fijos (contrato, firma y cuenta)</summary>
+                <div class="dz-co-rejilla">
+                    <label>CONTRATO <input id="dz-co-contrato" class="dz-entrada" autocomplete="off" spellcheck="false" placeholder="CW000000"></label>
+                    <label>SALUDO <input id="dz-co-saludo" class="dz-entrada" autocomplete="off"></label>
+                    <label>SU NOMBRE (firma) <input id="dz-co-firma" class="dz-entrada" autocomplete="off"></label>
+                    <label>CARGO O ÁREA <input id="dz-co-cargo" class="dz-entrada" autocomplete="off"></label>
+                    <label>SU CUENTA DE GMAIL (opcional) <input id="dz-co-cuenta" class="dz-entrada" inputmode="email" autocomplete="off" spellcheck="false" placeholder="Si tiene varias cuentas abiertas"></label>
+                </div>
+            </details>
+            <div class="dz-fila">
+                <button type="button" class="secundario pequeno" id="dz-co-guardar">💾 Usar siempre estos datos</button>
+                <span class="sub">Guarda en su cuenta el destinatario, la copia, el archivo y los datos fijos.</span>
+            </div>
+        </div>
+        <p class="sub" id="dz-co-estado" role="status"></p>
+        <div class="pie">
+            <button type="button" class="secundario" id="dz-co-cerrar">Cerrar</button>
+            <button type="button" class="secundario" id="dz-co-compartir" hidden>📤 Compartir con el archivo</button>
+            <button type="button" class="primario" id="dz-co-abrir" disabled>✉️ Abrir el correo</button>
         </div>
     </div>
 </dialog>

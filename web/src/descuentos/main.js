@@ -24,6 +24,7 @@ import { areaM2, areaFila, areaActualizada, m2, buscarLote, textoSector, comunaD
     nombreArchivo, pieFotos, textoLotes, nuevoId, filasHistorial, anillosDibujo, nombreFila, areaAnillos, coordsDeTexto, descripcionAuto, lugarCercano } from './descuentos.js';
 import { crearGuardado } from './guardado.js';
 import { prepararFormatoDescuento, membreteDeFormato, guardarArchivo, leerArchivo } from './formato.js';
+import { crearCorreo } from './correo_ui.js';
 import { crearFotosDescuento, carpetaFila, nombreNuevo, metaDeMedios, rutasDe, sobrantes, contarFotos } from './fotosguardadas.js';
 
 // fotosBase: fotos en el almacenamiento de Supabase (0032); sin base de datos, null (las fotos quedan solo en pantalla)
@@ -919,9 +920,10 @@ async function abrirDeVisita(id) {
     toast('Lleno con la visita ' + id + '. Falta el área: dibújela en el mapa.');
 }
 async function arrancar() {
+    var usuario = null;
     iniciarEncabezado();
     if (configurado) {
-        var usuario = await asegurarSesion(supabase);
+        usuario = await asegurarSesion(supabase);
         $('btn-salir').hidden = false;
         $('btn-salir').title = 'Cerrar sesión de ' + usuario.email;
         $('btn-salir').onclick = function () { cerrarSesion(supabase); };
@@ -1067,6 +1069,9 @@ async function arrancar() {
     $('dz-previa-pdf').onclick = function () { if (previa) bajar(previa); };
     $('dz-previa-word').onclick = function () { $('dlg-previa').close(); generar('word'); };
     $('dz-word').onclick = function () { generar('word'); };
+    crearCorreo({ supabase: configurado ? supabase : null, usuario: usuario ? usuario.id : '', documento: leerForm, armar: armarDoc, bajar: bajar,
+        falta: function (x) { pidio = true; avisos(); return revisar(x); },
+        fotos: function () { return medios.reduce(function (s, md) { return s + (md.fotos || []).length; }, 0); } });
     $('dz-formato').onchange = function () { var f = this.files[0]; this.value = ''; if (f) subirFormato(f); };
     $('dz-formato-quitar').onclick = async function () {
         if (!(await confirmar('Quitar el formato de este equipo', formatoBase ? 'El Word y el PDF vuelven a salir con el formato predeterminado del Colegio Mayor.' : 'El Word y el PDF vuelven a salir con el diseño de la aplicación (y la imagen de membrete, si hay).', 'Quitar'))) return;
