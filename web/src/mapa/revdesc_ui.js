@@ -90,7 +90,22 @@ export function crearRevDesc(x) {
         OPCIONES.forEach(function (k) { o[k] = valor(k); });
         return o;
     }
+    // El error va debajo de la pregunta que falta, no al final de la ventana
+    function quitarError() {
+        x.el('cont').querySelectorAll('.rd-error').forEach(function (n) { n.remove(); });
+        x.el('cont').querySelectorAll('[aria-describedby="rd-error"]').forEach(function (n) { n.removeAttribute('aria-describedby'); });
+    }
+    function ponerError(campo, texto) {
+        quitarError(); x.estado('');
+        var c = x.el(OPCIONES.indexOf(campo) === -1 ? campo : 'rd-' + campo), n = document.createElement('span'), foco = c.querySelector('input:checked') || c.querySelector('input') || c;
+        n.className = 'rd-error'; n.id = 'rd-error'; n.setAttribute('role', 'alert'); n.textContent = texto;
+        c.insertAdjacentElement('afterend', n);
+        foco.setAttribute('aria-describedby', 'rd-error');
+        c.scrollIntoView({ block: 'center', behavior: comoMover() });
+        foco.focus({ preventScroll: true });
+    }
     function ponerForm(o) {
+        quitarError();
         x.el('obs').value = o.obs || ''; x.el('propuesta').value = o.propuesta || '';
         OPCIONES.forEach(function (k) { x.el('rd-' + k).querySelectorAll('input').forEach(function (i) { marcar(i, i.value === o[k]); }); });
     }
@@ -100,7 +115,7 @@ export function crearRevDesc(x) {
         var antes = null;
         function deshacer(o) { antes = o; cont.querySelectorAll('[data-rd-deshacer]').forEach(function (b) { b.hidden = !o; }); }
         function cambiar(nuevo) { var a = leerForm(); ponerForm(Object.assign({}, a, nuevo)); deshacer(a); x.estado(''); }
-        cont.addEventListener('input', function () { deshacer(null); });
+        cont.addEventListener('input', function () { deshacer(null); quitarError(); });
         cont.addEventListener('click', function (ev) {
             var i = ev.target;
             if (i.matches('.rd-opc input')) {   // tocar la que ya estaba marcada la desmarca
@@ -152,12 +167,8 @@ export function crearRevDesc(x) {
         }
         async function enviar() {
             var a = filaRevision(Object.assign({ mr: mr, oficial: of.descripcion }, leerForm()));
-            if (a.error) {
-                x.estado(a.error, 'error');
-                var c = x.el(OPCIONES.indexOf(a.campo) === -1 ? a.campo : 'rd-' + a.campo);
-                if (c) { c.scrollIntoView({ block: 'center', behavior: comoMover() }); (c.querySelector('input') || c).focus({ preventScroll: true }); }
-                return;
-            }
+            if (a.error) return ponerError(a.campo, a.error);
+            quitarError();
             x.trabajando(true); x.estado('Guardando…');
             try {
                 await guardar(a.fila);
@@ -165,7 +176,7 @@ export function crearRevDesc(x) {
                 x.trabajando(false); x.cerrar();
                 x.avisar('📝 Revisión guardada · ' + nombre(of) + '.');
                 if (volver) volver();
-            } catch (e) { x.trabajando(false); x.estado('No se guardó: ' + mensaje(e) + '.', 'error'); }
+            } catch (e) { x.trabajando(false); x.estado('No se guardó: ' + mensaje(e) + '.', 'error'); x.el('estado').scrollIntoView({ block: 'nearest', behavior: comoMover() }); }
         }
     }
     // Al cerrar el formulario, su alCerrar ya vuelve a la lista si venía de ella

@@ -2,6 +2,7 @@
 // (src/mapa/revdesc.js) y HTML (src/mapa/revdesc_html.js). Uso: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parecido, alertaDe, normal } from '../tools/revdesc_alerta.mjs';
 import { filaRevision, inicial, cuentas, cuadrillas, filtrar, filasExcel, COLUMNAS, resumenDe, difArea, sinMarca } from '../src/mapa/revdesc.js';
 import { htmlFicha, htmlForm, htmlLista } from '../src/mapa/revdesc_html.js';
@@ -147,4 +148,22 @@ test('formulario: el texto y el dibujo van antes de las preguntas; la cuadrilla 
     assert.match(m, /data-seccion="manto"/); assert.match(m, /manto_verde\.html\?mr=Z1CC0055&revisar=Z1CC0055/);
     assert.ok(!m.includes('data-mr="dibujo"'));
     assert.ok(!htmlForm({ ...of, descripcion: '' }, inicial(of, null), { rev: null }).includes('data-rd-txt="copiar"'));   // nada que copiar
+});
+
+test('formulario: el aviso no cae encima de las preguntas y sale junto a la que falta', () => {
+    const leer = (f) => readFileSync(new URL('../src/mapa/' + f, import.meta.url), 'utf8').replace(/\r/g, '');
+    const css = leer('rapido.css'), ui = leer('revdesc_ui.js');
+    assert.match(css, /\.mr-cont:has\(> \.rd-comp\), \.mr-cont:has\(> \.rd-comp\) \+ \.mr-estado \{ flex: none; \}/);   // sin esto la ventana encoge el formulario y el mensaje
+    assert.match(css, /\.rd-error \{/);
+    assert.match(ui, /if \(a\.error\) return ponerError\(a\.campo, a\.error\)/);
+    // Todo campo que puede fallar existe en el formulario: ahí se pone el error
+    const of = { mr: 'Z1CC0055', cuadrilla: '1', alerta: 0, npol: 1, descripcion: 'Zona verde' };
+    const html = htmlForm(of, inicial(of, null), { rev: null }), base = { mr: of.mr, oficial: of.descripcion };
+    const malos = [{}, { mr: '' }, { estado: 'x' }, { dir_ok: 'x' }, { area_ok: 'x' }, { mapa: 'x' }, { claridad: 'x' }, { claridad: 'vaga', estado: 'coincide' }, { estado: 'no_coincide' },
+        { estado: 'no_coincide', propuesta: of.descripcion }, { estado: 'campo' }, { estado: 'coincide', obs: 'a'.repeat(5000) }, { estado: 'coincide', propuesta: 'a'.repeat(5000) }];
+    malos.forEach((m) => {
+        const r = filaRevision({ ...base, ...m });
+        assert.ok(r.error, JSON.stringify(m).slice(0, 80));
+        assert.ok(html.includes('data-mr="' + (['obs', 'propuesta'].includes(r.campo) ? '' : 'rd-') + r.campo + '"'), r.campo);
+    });
 });
