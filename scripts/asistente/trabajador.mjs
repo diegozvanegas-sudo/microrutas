@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { conectar } from '../db.mjs';
-import { MODELOS, prepararPoligonos, resumirCapa, aCsv, aJsonl, instrucciones, armarPrompt, leerSalida } from './datos.mjs';
+import { MODELOS, prepararPoligonos, resumirCapa, aCsv, aJsonl, instrucciones, armarPrompt, argumentosClaude, leerSalida } from './datos.mjs';
 
 var RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 var CAPAS = join(RAIZ, 'web', 'public', 'data', 'rapido');
@@ -59,7 +59,7 @@ var CONSULTAS = [
     ['base/revisiones.jsonl', 'Revisiones de LV, RyT y plan de choque (✅ Revisión), últimos 120 días. items: si/no/na por punto del checklist', "select fecha, turno, tipo, ruta, zona, control, items, operarios, novedad, enlace, public.nombre_usuario(usuario) interventor, creado from public.revisiones where fecha >= current_date - 120 order by fecha, creado"],
     ['base/reportes_despacho.jsonl', 'Reportes de 🚦 Despacho, últimos 120 días', "select fecha, datos, public.nombre_usuario(usuario) interventor from public.reportes_despacho where fecha >= current_date - 120 order by fecha"],
     ['base/informes.jsonl', 'Informes diarios de actividades, últimos 120 días', "select fecha, actividades, public.nombre_usuario(usuario) interventor from public.informes where fecha >= current_date - 120 order by fecha"],
-    ['base/visitas.jsonl', 'Visitas a lotes de zonas verdes (📋 Subsanaciones), últimos 180 días o sin cerrar', "select id, tipo, microrruta, lote, area_m2, zona, cuadrilla, fecha_ejecucion, fecha_visita, interventor, respuestas, observaciones, items_subsanados, cantidad_novedades, estado, fecha_subsanacion, observacion_subsanacion from public.visitas where fecha_visita >= current_date - 180 or estado is distinct from 'subsanada' order by fecha_visita"],
+    ['base/visitas.jsonl', 'Visitas a lotes de zonas verdes (📋 Subsanaciones), últimos 180 días o sin cerrar', "select id, tipo, microrruta, lote, area_m2, zona, cuadrilla, fecha_ejecucion, fecha_visita, interventor, respuestas, observaciones, items_subsanados, cantidad_novedades, estado, fecha_subsanacion, observacion_subsanacion from public.visitas where fecha_visita >= current_date - 180 or estado = 'PENDIENTE' order by fecha_visita"],
     ['base/reportes_ejecucion.jsonl', 'Lo que las cuadrillas reportaron ejecutado (📊 Cruce), últimos 60 días', "select fecha, cuadrilla, items, texto from public.reportes_ejecucion where fecha >= current_date - 60 order by fecha, cuadrilla"],
     ['base/rutas.csv', 'Pre-rutas de las cuadrillas, últimos 60 días', "select cuadrilla, lote, fecha_ejecucion, orden from public.rutas where fecha_ejecucion >= current_date - 60 order by fecha_ejecucion, cuadrilla, orden"],
     ['base/auditorias_zv.jsonl', 'Auditorías del ZIP de fotos por microrruta', 'select quincena, microrruta, lote, cuadrilla, novedad, observacion, con_novedad, decision, novedad_final, comentario from public.auditorias_zv order by quincena, microrruta'],
@@ -101,8 +101,7 @@ function correrClaude(carpeta, sistema, prompt, modelo) {
     return new Promise(function (listo) {
         var entorno = Object.assign({}, process.env);
         delete entorno.ANTHROPIC_API_KEY; delete entorno.ANTHROPIC_AUTH_TOKEN; // que use el plan, no una API
-        var p = spawn(rutaClaude(), ['-p', '--output-format', 'json', '--append-system-prompt-file', sistema,
-            '--allowedTools', 'Read,Grep,Glob', '--permission-mode', 'dontAsk', '--model', modelo], { cwd: carpeta, env: entorno });
+        var p = spawn(rutaClaude(), argumentosClaude(sistema, modelo), { cwd: carpeta, env: entorno });
         var out = '', err = '', fin = false;
         var t = setTimeout(function () { if (!fin) { p.kill(); listo({ ok: false, texto: 'Claude tardó más de 10 minutos. Pruebe con una pregunta más concreta.' }); fin = true; } }, TIEMPO_MAX);
         p.stdout.on('data', function (d) { out += d; });
@@ -131,7 +130,7 @@ async function responder(db, mapa, q) {
             'C1…C11 = cuadrillas de corte de césped; Q1/Q2 = quincenas.\n');
         var sistema = join(BASE_TMP, 'sistema.txt');
         writeFileSync(sistema, instrucciones({ nombre: base.nombre, hoy: fecha, diaSemana: DIAS[new Date(fecha + 'T12:00:00').getDay()], contrato: !!base.permisos.contrato }));
-        var historial = (await db.query("select texto, respuesta, estado from public.preguntas where hilo = $1 and id <> $2 and creado < $3 order by creado", [q.hilo, q.id, q.creado])).rows;
+        var historial = (await db.query("select texto, respuesta, estado from public.preguntas where hilo = $1 and id <> $2 and creado < $3 and usuario = $4 order by creado", [q.hilo, q.id, q.creado, q.usuario])).rows;
         try { return await correrClaude(carpeta, sistema, armarPrompt(q.texto, historial), MODELOS[q.modelo] || MODELOS.rapido); }
         finally { rmSync(sistema, { force: true }); }
     } finally { rmSync(carpeta, { recursive: true, force: true }); }

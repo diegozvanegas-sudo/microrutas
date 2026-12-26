@@ -81,12 +81,24 @@ export function instrucciones(op) {
         op.contrato ? '' : 'Esta persona NO tiene permiso para ver el contrato ni los convenios: si pregunta por ellos, dile que pida el permiso al administrador.'
     ].filter(Boolean).join('\n');
 }
+// «@ruta» en el texto hace que Claude Code adjunte ese archivo antes de revisar permisos: con la arroba separada es solo texto
+function sinAdjuntos(t) { return String(t || '').replace(/@(?=\S)/g, '@ '); }
 // Pregunta con el historial de la conversación (lo anterior del mismo hilo, ya respondido)
 export function armarPrompt(texto, historial) {
     var previo = (historial || []).filter(function (h) { return h.estado === 'lista'; }).slice(-6);
-    return (previo.length ? 'Conversación hasta ahora:\n\n' + previo.map(function (h) {
+    return sinAdjuntos((previo.length ? 'Conversación hasta ahora:\n\n' + previo.map(function (h) {
         return 'PREGUNTA: ' + h.texto + '\nRESPUESTA: ' + String(h.respuesta || '').slice(0, 6000);
-    }).join('\n\n') + '\n\nNueva pregunta:\n' : '') + String(texto || '').trim();
+    }).join('\n\n') + '\n\nNueva pregunta:\n' : '') + String(texto || '').trim());
+}
+
+// Cómo se llama a Claude Code: solo Read, Grep y Glob, y solo dentro de la carpeta de la pregunta (cwd). NO usar --allowedTools
+// Read: eso aprueba leer cualquier archivo del PC, y quien pregunta podría pedir el contrato o claves que no le tocan.
+// --restricted frena también las menciones @ruta y las sesiones guardadas; --no-session-persistence no guarda conversaciones
+// (todas comparten carpeta); --safe-mode y --disable-slash-commands dejan por fuera las instrucciones y comandos de este PC.
+export function argumentosClaude(sistema, modelo) {
+    return ['-p', '--output-format', 'json', '--append-system-prompt-file', sistema,
+        '--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--safe-mode', '--no-session-persistence', '--disable-slash-commands',
+        '--permission-mode', 'dontAsk', '--model', modelo];
 }
 
 // Salida de `claude -p --output-format json` → { ok, texto } (texto = respuesta o error en palabras)

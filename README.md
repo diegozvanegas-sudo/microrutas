@@ -74,8 +74,8 @@ npm run build              # deja todo en web/dist/ para publicar
   El primer administrador se pone en Supabase → SQL Editor:
   `update perfiles set rol = 'admin' where id = (select id from auth.users where email = 'correo@ejemplo.com');`
 - **Sin conexión**: instalada (o abierta una vez), la página abre sin señal y muestra la última copia de las
-  visitas y pre-rutas. Las capas del mapa y los fondos ya vistos también quedan guardados. Guardar una visita
-  sí necesita conexión por ahora.
+  visitas y pre-rutas. Las capas del mapa y los fondos ya vistos también quedan guardados. Una visita guardada
+  sin señal queda en ese equipo y sube sola cuando vuelve la conexión.
 - **Instalar en el celular**: abrir la página publicada en Chrome → menú ⋮ → *Agregar a la pantalla principal*.
 - **Publicar**: cada `git push` a `main` lo publica GitHub Pages solo en https://diegozvanegas-sudo.github.io/microrutas/subsanaciones.html
   (`.github/workflows`; las llaves van en GitHub → Settings → Secrets: `SUPABASE_URL` y `SUPABASE_ANON_KEY`). Netlify

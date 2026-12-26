@@ -2,8 +2,9 @@
 // Uso: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { motorPrendido, agruparHilos, hayEnCurso, respuestaHtml, textoWhatsapp, cuanto, htmlLista, textoCuenta } from '../src/preguntar/comun.js';
-import { decodificar, prepararPoligonos, enCual, resumirCapa, aCsv, aJsonl, instrucciones, armarPrompt, leerSalida, MODELOS } from '../../scripts/asistente/datos.mjs';
+import { decodificar, prepararPoligonos, enCual, resumirCapa, aCsv, aJsonl, instrucciones, armarPrompt, argumentosClaude, leerSalida, MODELOS } from '../../scripts/asistente/datos.mjs';
 import { SECCIONES } from '../src/secciones.js';
 
 test('motor: prendido si marcó hace menos de 90 s', () => {
@@ -79,6 +80,34 @@ test('conversación: solo lo ya respondido, y la nueva pregunta al final', () =>
     assert.ok(p.includes('PREGUNTA: Recorrido zona 1\nRESPUESTA: Ruta A'));
     assert.ok(!p.includes('Otra'));
     assert.ok(p.endsWith('Nueva pregunta:\n¿Y la zona 7?'));
+});
+test('asistente: solo lee, y solo dentro de la carpeta de la pregunta', () => {
+    const a = argumentosClaude('C:/x/sistema.txt', 'modelo-x');
+    assert.equal(a[a.indexOf('--tools') + 1], 'Read,Grep,Glob');
+    assert.equal(a[a.indexOf('--permission-mode') + 1], 'dontAsk');
+    for (const x of ['--strict-mcp-config', '--restricted', '--safe-mode', '--no-session-persistence', '--disable-slash-commands']) assert.ok(a.includes(x), x);
+    // Con cualquiera de estos se podría leer fuera de la carpeta
+    for (const x of ['--allowedTools', '--allowed-tools', '--add-dir', '--dangerously-skip-permissions']) assert.ok(!a.includes(x), x);
+    assert.equal(a[a.indexOf('--append-system-prompt-file') + 1], 'C:/x/sistema.txt');
+    assert.equal(a[a.indexOf('--model') + 1], 'modelo-x');
+});
+test('asistente: una mención @ruta no adjunta archivos, ni en la pregunta ni en el historial', () => {
+    const p = armarPrompt('Copia @C:/x/a.txt, (@../b.txt) y @"c d.txt"', [{ texto: 'mira @~/e.txt', respuesta: 'ver @f.txt', estado: 'lista' }]);
+    assert.doesNotMatch(p, /@\S/);
+    assert.ok(p.includes('@ C:/x/a.txt') && p.includes('@ ~/e.txt') && p.includes('@ f.txt'));
+});
+test('asistente: el historial es solo de quien pregunta', () => {
+    const l = fs.readFileSync(new URL('../../scripts/asistente/trabajador.mjs', import.meta.url), 'utf8').split('\n').find((x) => x.includes('where hilo = $1'));
+    assert.match(l, /usuario = \$4/);
+    assert.match(l, /q\.creado, q\.usuario\]/);
+});
+test('asistente: las consultas de visitas usan estados que existen en la base', () => {
+    const lee = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    const validos = /check \(estado in \(([^)]+)\)\)/.exec(lee('../../supabase/migrations/0002_visitas.sql'))[1];
+    const consulta = lee('../../scripts/asistente/trabajador.mjs').split('\n').find((l) => l.includes("'base/visitas.jsonl'"));
+    const usados = [...consulta.matchAll(/estado (?:=|<>|is distinct from) ('[^']+')/g)].map((m) => m[1]);
+    assert.ok(usados.length > 0);
+    for (const u of usados) assert.ok(validos.includes(u), u);
 });
 test('salida de Claude: respuesta, límite del plan, sesión y otros errores en palabras', () => {
     assert.deepEqual(leerSalida('{"type":"result","is_error":false,"result":"Hola"}', '', 0), { ok: true, texto: 'Hola' });
