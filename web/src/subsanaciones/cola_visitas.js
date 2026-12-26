@@ -10,6 +10,30 @@ export var MARCA = 'En este equipo · se sube al volver la señal';
 
 var FECHAS = ['FECHA DE EJECUCIÓN', 'FECHA DE LA VISITA', 'FECHA SUBSANACIÓN'];
 
+// La cuenta de la copia de visitas de este equipo (subsanaciones/main.js)
+export var DUENO = 'subsanaciones_cache_usuario';
+function colaEntera(almacen) { try { var c = JSON.parse(almacen.getItem(CLAVE)); return Array.isArray(c) ? c : []; } catch (e) { return []; } }
+// De quién es algo sin subir: la cuenta que lo hizo. Lo guardado antes de llevar la firma es de la cuenta de la copia
+export function duenoDe(almacen, x, cuenta) {
+    if (x && x.usuario) return x.usuario;
+    try { return almacen.getItem(DUENO) || cuenta || ''; } catch (e) { return cuenta || ''; }
+}
+// Cada cuenta solo ve, cambia y sube lo suyo. Al guardar, lo de las demás queda intacto. Sin cuenta no se filtra ni se firma
+export function leerColaDe(almacen, cuenta) {
+    return colaEntera(almacen).filter(function (op) { return !cuenta || duenoDe(almacen, op, cuenta) === cuenta; });
+}
+export function guardarColaDe(almacen, cuenta, cola) {
+    var ajenas = !cuenta ? [] : colaEntera(almacen).filter(function (op) { return duenoDe(almacen, op, cuenta) !== cuenta; });
+    almacen.setItem(CLAVE, JSON.stringify(ajenas.concat((cola || []).map(function (op) { return !cuenta || op.usuario === cuenta ? op : Object.assign({}, op, { usuario: cuenta }); }))));
+}
+// Antes de cambiar la cuenta de la copia: lo que no tenía firma queda a nombre de quien lo hizo
+export function firmarLista(almacen, clave, cuenta) {
+    var l;
+    try { l = JSON.parse(almacen.getItem(clave)); } catch (e) { return; }
+    if (!Array.isArray(l) || !l.some(function (x) { return x && !x.usuario; })) return;
+    almacen.setItem(clave, JSON.stringify(l.map(function (x) { return x.usuario ? x : Object.assign({}, x, { usuario: duenoDe(almacen, x, cuenta) }); })));
+}
+
 export function esLocal(id) { return /^LOCAL-/.test(String(id || '')); }
 
 export function idLocal(ahora, n) {

@@ -10,7 +10,7 @@ import { supabase, configurado } from '../supabase.js';
 import { asegurarSesion, cerrarSesion, aplicarPermisos, permitida } from '../sesion.js';
 import { $, toast, confirmar } from '../subsanaciones/ui.js';
 import { esc } from '../subsanaciones/util.js';
-import { nuevoIdCritico, deFilaCritico, aFilaCritico, textoCritico } from '../mapa/criticos.js';
+import { nuevoIdCritico, deFilaCritico, aFilaCritico, textoCritico, guardarCriticoNuevo, vistaCritico } from '../mapa/criticos.js';
 import { ZONAS, zonaNormal, fijosDeArchivo, listaCompleta, conLocales, contar, filtrar, validar, recorte, deTramo, nombreTramo } from './lista.js';
 import { colorZona, zonaDe } from '../mapa/tramos_filtro.js';
 import { deFilaTramo } from '../tramos/tramos.js';
@@ -86,10 +86,10 @@ async function subirLocales() {
         var l = leer(LOCALES, {}) || {}, ids = Object.keys(l);
         for (var i = 0; i < ids.length; i++) {
             var x = l[ids[i]];
-            if (base[x.id] && (base[x.id].hora || 0) >= (x.hora || 0)) { soltarLocal(x.id, x.hora); continue; }   // la base tiene algo más nuevo
-            var fila = Object.assign(aFilaCritico(x), { usuario: usuarioId }), r = await supabase.from('puntos_criticos').upsert(fila, { onConflict: 'id' });
+            var r = await guardarCriticoNuevo(supabase, x, usuarioId);
             if (r.error) { if (esErrorDeRed(r.error)) return; continue; }
-            base[x.id] = deFilaCritico(fila); guardarLS(BASE, base); soltarLocal(x.id, x.hora);
+            if (r.masNuevo) toast('«' + (r.masNuevo.nombre || 'Un punto crítico') + '» se cambió después en otro equipo: quedó lo más nuevo.');
+            base[x.id] = r.masNuevo || deFilaCritico(aFilaCritico(x)); guardarLS(BASE, base); soltarLocal(x.id, x.hora);
         }
     } finally { subiendo = false; }
 }
@@ -97,9 +97,8 @@ async function subirLocales() {
 // → true si quedó en la base o, sin señal, en este equipo
 async function guardarPunto(p, msg) {
     if (!configurado || !usuarioId) { toast('Para guardar hay que entrar con la sesión.'); return false; }
-    var x = Object.assign({}, p, { hora: Date.now() });
-    var fila = Object.assign(aFilaCritico(x), { usuario: usuarioId });
-    var r = await supabase.from('puntos_criticos').upsert(fila, { onConflict: 'id' });
+    var x = Object.assign({}, p, { hora: Date.now(), vista: vistaCritico((leer(LOCALES, {}) || {})[p.id], base[p.id]) });
+    var r = await guardarCriticoNuevo(supabase, x, usuarioId);
     // Sin señal queda en este equipo, en la misma cola del mapa (criticos_locales), y se sube al volver
     if (r.error && esErrorDeRed(r.error)) {
         var locales = leer(LOCALES, {}) || {};
@@ -110,10 +109,11 @@ async function guardarPunto(p, msg) {
         return true;
     }
     if (r.error) { toast(explicar(r.error)); return false; }
-    base[p.id] = deFilaCritico(fila); guardarLS(BASE, base);
+    base[p.id] = r.masNuevo || deFilaCritico(aFilaCritico(x)); guardarLS(BASE, base);
     soltarLocal(p.id);
     pintar();
-    if (msg) toast(msg);
+    if (r.masNuevo) toast('Este punto se cambió después en otro equipo: quedó lo más nuevo. Revíselo.');
+    else if (msg) toast(msg);
     return true;
 }
 

@@ -1,18 +1,21 @@
 // 📷 Evidencia sin señal: el PDF de las fotos queda en este equipo (los bytes en IndexedDB, la lista en localStorage) atado a su
 // visita, y se sube a Drive después. La visita se guarda sin esperar las fotos; el enlace se le pone al subir.
-import { esErrorDeRed } from './subsanaciones/cola_visitas.js';
+import { esErrorDeRed, duenoDe } from './subsanaciones/cola_visitas.js';
 
 export var CLAVE_EV = 'evidencias_cola', PDF = 'evidencia_pdf:';
 export function leerEvidencias(almacen) { try { var v = JSON.parse(almacen.getItem(CLAVE_EV)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+// Solo las de esta cuenta: las fotos de otra persona esperan a que ella entre
+export function evidenciasDe(almacen, cuenta) { return leerEvidencias(almacen).filter(function (x) { return !cuenta || duenoDe(almacen, x, cuenta) === cuenta; }); }
 function escribir(almacen, l) { if (l.length) almacen.setItem(CLAVE_EV, JSON.stringify(l)); else almacen.removeItem(CLAVE_EV); }
 function cambiar(almacen, id, d) { escribir(almacen, leerEvidencias(almacen).map(function (x) { return x.id === id ? Object.assign({}, x, d) : x; })); }
 
+// dep.cuenta: id de quien tiene la sesión (firma lo que deja y solo sube lo suyo)
 // dep: { almacen, guardarPdf(clave, bytes), leerPdf(clave), borrarPdf(clave) }
 // d: { visita, nombre, fecha, destino, bytes, antes: el enlace que la visita tenía al guardarla (ese sí se reemplaza) }. Primero los bytes: una entrada en la lista siempre tiene su PDF
 export async function dejarEvidencia(dep, d, ahora) {
     var id = ahora + '-' + Math.random().toString(36).slice(2, 7);
     await dep.guardarPdf(PDF + id, d.bytes);
-    try { escribir(dep.almacen, leerEvidencias(dep.almacen).concat({ id: id, visita: d.visita, nombre: d.nombre, fecha: d.fecha, destino: d.destino, antes: String(d.antes || '').trim(), t: ahora })); }
+    try { escribir(dep.almacen, leerEvidencias(dep.almacen).concat({ id: id, visita: d.visita, nombre: d.nombre, fecha: d.fecha, destino: d.destino, antes: String(d.antes || '').trim(), t: ahora, usuario: dep.cuenta || undefined })); }
     catch (e) { await dep.borrarPdf(PDF + id); throw e; }
     return id;
 }
@@ -26,7 +29,7 @@ export function pasarEvidencias(almacen, subidas) {
 // Las que no van a subir nunca: la visita ya no existe o el PDF no está. No se borran solas: se ofrece descargar o descartar.
 // enEquipo(id) → true si la visita LOCAL-… sigue en la cola · visita(id) → registro o null
 export function evidenciasSinDestino(dep) {
-    return leerEvidencias(dep.almacen).filter(function (x) {
+    return evidenciasDe(dep.almacen, dep.cuenta).filter(function (x) {
         if (x.sinPdf) return true;
         if (/^LOCAL-/.test(x.visita)) return !!dep.enEquipo && !dep.enEquipo(x.visita);
         return !!x.sinVisita && !(dep.visita && dep.visita(x.visita));   // si se deshizo el borrado, vuelve a subir
@@ -39,7 +42,7 @@ export async function quitarEvidencia(dep, id) {
 // dep suma: espera(id) → true si la visita está en cola o abierta (al guardarse pisaría el enlace) · subir(bytes, nombre, fecha, destino) → { enlace } · visita(id) → registro o null · actualizar(id, cambio) → registro
 // → { subidas: [registro], conEnlace: [visita], esperan, error }. Sin señal se para; otro error no frena a las demás
 export async function subirEvidencias(dep) {
-    var r = { subidas: [], conEnlace: [], esperan: 0, error: null }, l = leerEvidencias(dep.almacen);
+    var r = { subidas: [], conEnlace: [], esperan: 0, error: null }, l = evidenciasDe(dep.almacen, dep.cuenta);
     var fuera = evidenciasSinDestino(dep).map(function (x) { return x.id; });
     for (var i = 0; i < l.length; i++) {
         var x = l[i];

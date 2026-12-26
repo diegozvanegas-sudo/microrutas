@@ -72,6 +72,6 @@ export function momentoTexto(v) {
 export function aCopia(filas) {
     return (filas || []).map(function (f) {
         return { cuadrilla: txt(f.cuadrilla), lote: txt(f.lote), fecha: fechaTexto(f.fecha_ejecucion), orden: f.orden == null ? '' : String(f.orden),
-            cargada: momentoTexto(f.cargada), encurso: momentoTexto(f.en_curso), sinfotos: txt(f.sin_fotos), despues: !!f.despues, llegada: !!f.por_llegada };
+            cargada: momentoTexto(f.cargada), encurso: momentoTexto(f.en_curso), sinfotos: txt(f.sin_fotos), despues: !!f.despues, llegada: !!f.por_llegada, act: txt(f.actualizado) };
     });
 }

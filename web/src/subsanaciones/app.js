@@ -8,7 +8,7 @@ import { ofrecerDeshacer } from '../deshacer.js';
 import { abrirHistorial } from '../cambios_ui.js';
 import { permitida } from '../sesion.js';
 import { ponerDictado } from '../dictado.js';
-import { PDF as PDF_EV, dejarEvidencia, leerEvidencias, pasarEvidencias, subirEvidencias, evidenciasSinDestino, quitarEvidencia } from '../evidencia_cola.js';
+import { PDF as PDF_EV, dejarEvidencia, evidenciasDe, pasarEvidencias, subirEvidencias, evidenciasSinDestino, quitarEvidencia } from '../evidencia_cola.js';
 import { bloqueoCierre } from './bloqueo.js';
 import { leerRutasPendientes, anotarRuta, rutaSubida } from './rutas_pendientes.js';
 import { respaldoLeer, respaldoGuardar, respaldoBorrar } from '../almacen.js';
@@ -38,7 +38,7 @@ import { MODOS as MODOS_FECHA, esModoFecha, fechaISO, criterioFecha, cumpleFecha
 import { examinar, ordenar as ordenarFotos, fotosAPdf, fechaCorta, fotoRotulada } from './fotospdf.js';
 import { revisarFotos, MAX_FOTOS } from './fotos.js';
 import { leerImagenes, ordenarPorNombre } from './ocr.js';
-import { mezclarRutas, tocaReleer, revisadosDeRuta, claveQuincena, versionRutas } from './prerutas.js';
+import { mezclarRutas, rutaSuperada, mismaRuta, vistaDe, tocaReleer, revisadosDeRuta, claveQuincena, versionRutas } from './prerutas.js';
 import { iniciarUbicar } from './ubicar_ui.js';
 import { leerLotes as leerLotesVl, cuadrillas as cuadrillasVl, lotesParaElegir, registroDeLote as registroDeLoteVl, nombreLote as nombreLoteVl, guardarVarias } from './varios.js';
 import { crearLibreta } from './lugares.js';
@@ -49,7 +49,7 @@ import { crearGuardado as crearGuardadoCruce } from '../cruce/guardado.js';
 import { normMr, sumarReportes, cierres as cierresQuincena, tituloCierre, textoCierre } from '../cruce/cruce.js';
 import { crearAnexos, carpetaReporte } from '../requerimiento/anexos.js';
 import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombreCarpeta, idCliente as driveId, elegirCarpeta as driveElegirCarpeta, cancelarSelector as driveCancelarSelector } from '../drive.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, opDe, idReal, enVuelo, quedaPorSubir, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola, rechazadas, descartar } from './cola_visitas.js';
+import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, opDe, idReal, enVuelo, quedaPorSubir, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola, rechazadas, descartar, leerColaDe, guardarColaDe } from './cola_visitas.js';
 import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
 import { textoError } from '../errores.js';
 
@@ -80,7 +80,12 @@ export function iniciar(api, CFG) {
 
     // ---------- API (Supabase: src/api.js responde igual que el Apps Script) ----------
     function leer(opciones) { return api.leer(opciones); }
-    function enviar(accion, datos) { return api.enviar(accion, datos); }
+    function enviar(accion, datos) {
+        return Promise.resolve(CFG.otraCuenta && CFG.otraCuenta()).then(function (otra) {
+            if (otra) throw new Error('Su sesión venció en esta pestaña: en este equipo entró otra cuenta. Recargue la página');
+            return api.enviar(accion, datos);
+        });
+    }
 
     // Deja cada registro con los nombres de columna conocidos aunque en la hoja tengan otra tilde o espacios
     // Visita más reciente primero; el mismo día, la última registrada (ID mayor) arriba.
@@ -157,7 +162,7 @@ export function iniciar(api, CFG) {
             // Las pre-rutas salen de la base (las mismas en todos los equipos del usuario). Solo se deja lo de este equipo
             // en la cuadrilla que se cambió aquí mientras se leía o que aún no se pudo subir. Si la hora no cambió,
             // d.rutas viene null y se queda la copia.
-            if (d.rutas) { d.rutas = mezclarRutas(d.rutas, cambiosRuta, inicio); ultimasRutas = d.rutas; }
+            if (d.rutas) { soltarSuperadas(d.rutas); d.rutas = mezclarRutas(d.rutas, cambiosRuta, inicio); ultimasRutas = d.rutas; }
             aplicarDatos(d, false, inicio);
             var guardo = guardarCache();
             try {
@@ -233,10 +238,9 @@ export function iniciar(api, CFG) {
             registros: registros, rutas: ultimasRutas || (leerCache() || {}).rutas || null });
     }
     // Visitas que la base todavía no aceptó. Van en otra clave: si la copia no cabe, la cola no se borra con ella.
-    function leerCola() {
-        try { var c = JSON.parse(localStorage.getItem(CLAVE_COLA)); return Array.isArray(c) ? c : []; } catch (e) { return []; }
-    }
-    function persistirCola() { localStorage.setItem(CLAVE_COLA, JSON.stringify(colaVisitas)); }
+    // Solo las de esta cuenta; las de otra persona siguen guardadas hasta que ella entre
+    function leerCola() { return leerColaDe(localStorage, CFG.id); }
+    function persistirCola() { guardarColaDe(localStorage, CFG.id, colaVisitas); }
     var colaVisitas = leerCola(), subiendoVisitas = false;
     // Todo cambio parte de la cola guardada, no de la memoria: así no se borra lo que dejó el mapa u otra pestaña
     function cambiarCola(cambio) { colaVisitas = cambio(leerCola()); persistirCola(); }
@@ -1449,7 +1453,7 @@ export function iniciar(api, CFG) {
     };
     // ---------- 📷 Fotos sin señal: quedan con la visita y se suben después (src/evidencia_cola.js) ----------
     var evFotos = null, subiendoEv = false;
-    var depEv = { almacen: localStorage, guardarPdf: respaldoGuardar, leerPdf: respaldoLeer, borrarPdf: respaldoBorrar, subir: subirPdf,
+    var depEv = { almacen: localStorage, cuenta: CFG.id, guardarPdf: respaldoGuardar, leerPdf: respaldoLeer, borrarPdf: respaldoBorrar, subir: subirPdf,
         espera: function (id) { return dlg.open && !!editando && editando.ID === id || leerCola().some(function (op) { return op.pendiente && op.id === id; }); },
         visita: function (id) { return registros.find(function (r) { return r.ID === id; }); },
         enEquipo: function (id) { return leerCola().some(function (op) { return op.id === id || op.idLocal === id; }); },
@@ -1462,7 +1466,7 @@ export function iniciar(api, CFG) {
         setTimeout(subirEvidenciasSolas, 0);
     }
     function pintarEvCola(texto) {
-        var n = leerEvidencias(localStorage).length, suelta = evidenciasSinDestino(depEv)[0], resto = n - evidenciasSinDestino(depEv).length;
+        var n = evidenciasDe(localStorage, CFG.id).length, suelta = evidenciasSinDestino(depEv)[0], resto = n - evidenciasSinDestino(depEv).length;
         $('ev-cola').hidden = !n && !texto;
         // La suelta manda sobre los demás mensajes: los botones de al lado hablan de ella
         $('ev-cola-txt').textContent = suelta && !subiendoEv ? '⚠ El PDF «' + suelta.nombre + '» no se puede subir: ' + (suelta.sinPdf ? 'ya no está en este equipo. Vuelva a elegir las fotos en la visita.' : 'su visita ya no existe. Descárguelo o descártelo.')
@@ -1472,7 +1476,7 @@ export function iniciar(api, CFG) {
         $('ev-cola-subir').textContent = driveConectado() ? '📷 Subir ahora' : '☁️ Conectar Drive y subir';
     }
     async function subirFotos() {
-        if (subiendoEv || !leerEvidencias(localStorage).length) return;
+        if (subiendoEv || !evidenciasDe(localStorage, CFG.id).length) return;
         subiendoEv = true; pintarEvCola('Subiendo las fotos a Drive…');
         var r = await subirEvidencias(depEv);
         subiendoEv = false;
@@ -1776,26 +1780,55 @@ export function iniciar(api, CFG) {
             return { cuadrilla: ruta.cuad, lote: p.lote, fecha: p.fecha, orden: String(n + 1), cargada: p.cargada, encurso: p.encurso, sinfotos: p.sinfotos,
                 despues: p.despues, llegada: llegada };
         });
+        // Hora de la base que este equipo conocía de esta cuadrilla: si sigue igual, nadie más la cambió
+        var antes = cambiosRuta[ruta.cuad], vista = antes && antes.pendiente ? antes.vista : vistaDe((ultimasRutas || (leerCache() || {}).rutas || []).filter(function (r) { return r.cuadrilla === ruta.cuad; }));
+        if (vista) filas.forEach(function (f) { f.act = vista; });
         // La copia del equipo queda igual de una vez: al recargar no reaparecen los lotes quitados
         ultimasRutas = (ultimasRutas || (leerCache() || {}).rutas || []).filter(function (r) { return r.cuadrilla !== ruta.cuad; }).concat(filas);
         guardarCache();
         // Antes de que llegue la base, lo de este equipo puede estar viejo: el cambio espera y se sube encima de lo leído
-        cambiosRuta[ruta.cuad] = { t: Date.now(), filas: filas, paradas: paradas, pendiente: !rutasAlDia };
+        cambiosRuta[ruta.cuad] = { t: Date.now(), filas: filas, paradas: paradas, vista: vista, pendiente: !rutasAlDia };
         try { anotarRuta(localStorage, CFG.id, ruta.cuad, cambiosRuta[ruta.cuad]); }
         catch (e) { toast('El equipo está lleno: no cierre la página hasta que la pre-ruta suba.'); }
         if (rutasAlDia) mandarRuta(ruta.cuad);
     }
-    function mandarRuta(cuad) {
+    // Gana lo más nuevo: un cambio que se quedó aquí no pisa una pre-ruta que se guardó después en otro equipo
+    function soltarRuta(cuad, igual) {
+        var c = cambiosRuta[cuad];
+        delete cambiosRuta[cuad];
+        try { rutaSubida(localStorage, cuad, c.t); } catch (e) { /* al abrir se vuelve a comparar */ }
+        if (!igual) toast('La pre-ruta de la cuadrilla ' + (cuad || 'sin número') + ' se cambió después en otro equipo: quedó la más nueva.');
+    }
+    function soltarSuperadas(filas) {
+        Object.keys(cambiosRuta).forEach(function (cuad) {
+            var deCuad = filas.filter(function (f) { return String(f.cuadrilla || '') === cuad; }), c = cambiosRuta[cuad];
+            if (c.pendiente && rutaSuperada(deCuad, c)) soltarRuta(cuad, mismaRuta(deCuad, c.paradas));
+        });
+    }
+    // reintento: el cambio esperó en este equipo; antes de guardarlo se mira si la base tiene uno más nuevo
+    function mandarRuta(cuad, reintento) {
         var c = cambiosRuta[cuad];
         c.pendiente = false;
-        enviar('guardar_ruta', { cuadrilla: cuad, paradas: c.paradas }).then(function () {
+        enviar('guardar_ruta', { cuadrilla: cuad, paradas: c.paradas, espero: reintento ? { t: c.t, vista: c.vista } : null }).then(function (d) {
+            var sigue = cambiosRuta[cuad] === c;
+            if (d && d.superada) {
+                if (!sigue) return;
+                soltarRuta(cuad, d.igual);
+                try { localStorage.removeItem('subsanaciones_rutas_marca'); } catch (e) { /* se baja completa igual */ }
+                return cargar();
+            }
+            if (d && d.act) {
+                if (!sigue && cambiosRuta[cuad]) cambiosRuta[cuad].vista = d.act;   // lo último que hay en la base también es de aquí
+                (ultimasRutas || []).forEach(function (f) { if (f.cuadrilla === cuad) f.act = d.act; });
+                guardarCache();
+            }
             try { rutaSubida(localStorage, cuad, c.t); } catch (e) { /* sin espacio: se reenvía al abrir */ }
         }, function (err) {
             if (cambiosRuta[cuad] === c) c.pendiente = true;
             toast('La pre-ruta quedó en este equipo pero no en la base de datos: ' + err.message + '. Se vuelve a intentar al actualizar.');
         });
     }
-    function subirPendientes() { Object.keys(cambiosRuta).forEach(function (c) { if (cambiosRuta[c].pendiente) mandarRuta(c); }); }
+    function subirPendientes() { Object.keys(cambiosRuta).forEach(function (c) { if (cambiosRuta[c].pendiente) mandarRuta(c, true); }); }
     // desdeCache: copia guardada en el celular mientras llega la hoja; no sube nada a la hoja
     function rutasDeHoja(lista, desdeCache) {
         modoHoja = true;

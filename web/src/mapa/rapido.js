@@ -5,7 +5,7 @@
 import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
-import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, idReal, enVuelo, opDe, quedaPorSubir, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola } from '../subsanaciones/cola_visitas.js';
+import { MARCA, esLocal, idLocal, esErrorDeRed, idReal, enVuelo, opDe, quedaPorSubir, encolar, filaPendiente, fusionar, tomar, subirPendientes as subirCola, leerColaDe, guardarColaDe } from '../subsanaciones/cola_visitas.js';
 import { resumenSubida } from './aviso_mapa.js';
 import { atajarEsc } from '../subsanaciones/bloqueo.js';
 import { registroSinNovedad, visitaDeHoy, fechaEscrita, clasificarVarios, cuentaVarios } from './sinnovedad.js';
@@ -34,10 +34,18 @@ export function crearRapido(supabase, configurado) {
     var api = configurado && supabase ? crearApi(supabase) : null;
 
     // ---------- Sesión y copia de Subsanaciones ----------
+    var cuenta = '';   // la última con sesión: firma lo que queda sin subir
     async function usuario() {
         if (!api) return null;
-        try { var s = await supabase.auth.getSession(); return s.data && s.data.session ? s.data.session.user : null; } catch (e) { return null; }
+        try {
+            var s = await supabase.auth.getSession(), u = s.data && s.data.session ? s.data.session.user : null;
+            if (u) cuenta = u.id;
+            return u;
+        } catch (e) { return null; }
     }
+    // Visitas sin subir, solo las de esta cuenta
+    function miCola() { return leerColaDe(localStorage, cuenta); }
+    function guardarMiCola(cola) { try { guardarColaDe(localStorage, cuenta, cola); return true; } catch (e) { return false; } }
     function copia() { return leerCopia() || {}; }
     function ponerEnCopia(nuevos, quitar) {
         var c = copia(), ids = (nuevos || []).map(function (r) { return r.ID; }).concat(quitar || []);
@@ -62,8 +70,8 @@ export function crearRapido(supabase, configurado) {
     }
     function datosFijos() { return { usuario: (function () { try { return localStorage.getItem('subsanaciones_usuario') || ''; } catch (e) { return ''; } })() }; }
     function dejarEnCola(op) {
-        var cola = encolar(leer(CLAVE_COLA, []), op);
-        if (!guardarLS(CLAVE_COLA, cola)) throw new Error('el almacenamiento del equipo está lleno');
+        var cola = encolar(miCola(), op);
+        if (!guardarMiCola(cola)) throw new Error('el almacenamiento del equipo está lleno');
         return cola;
     }
     async function crearVisita(registro) {
@@ -81,7 +89,7 @@ export function crearRapido(supabase, configurado) {
     async function borrarVisitas(ids) {
         var hechos = [], mal = [], enPantalla = [];
         for (var i = 0; i < ids.length; i++) {
-            var real = idReal(leer(CLAVE_COLA, []), ids[i]);   // el LOCAL- que ya subió se borra con su número
+            var real = idReal(miCola(), ids[i]);   // el LOCAL- que ya subió se borra con su número
             if (real !== ids[i]) { enPantalla.push(ids[i]); ids[i] = real; }
             if (esLocal(ids[i])) {
                 try { dejarEnCola({ accion: 'eliminar', id: ids[i], t: Date.now() }); hechos.push(ids[i]); }
@@ -422,7 +430,7 @@ export function crearRapido(supabase, configurado) {
         async function dejarFotos(id) {
             if (!fotos || ev.value.trim()) return '';
             var f = fotos; fotos = null;
-            try { await dejarEvidencia({ almacen: localStorage, guardarPdf: respaldoGuardar, borrarPdf: respaldoBorrar }, Object.assign({ visita: id, antes: r.EVIDENCIA }, f), Date.now()); return ' 📷 Las fotos quedaron en este equipo: con señal, súbalas en Subsanaciones.'; }
+            try { await dejarEvidencia({ almacen: localStorage, cuenta: cuenta, guardarPdf: respaldoGuardar, borrarPdf: respaldoBorrar }, Object.assign({ visita: id, antes: r.EVIDENCIA }, f), Date.now()); return ' 📷 Las fotos quedaron en este equipo: con señal, súbalas en Subsanaciones.'; }
             catch (e) { (await import('../subsanaciones/zippdf.js')).descargar(f.bytes, f.nombre, 'application/pdf'); return ' ⚠ No hubo espacio para las fotos: se descargó el PDF.'; }
         }
         ev.addEventListener('input', function () { avisadoSin = false; pintarOk(); });
@@ -471,7 +479,7 @@ export function crearRapido(supabase, configurado) {
             trabajando(true); estado('Guardando…');
             var cambio = cambioSubsanar(plan.pasan, { fecha: f, obs: el('obs').value, evidencia: ev.value });
             // La ventana puede tener el LOCAL- de una visita que la cola ya subió
-            var cola = leer(CLAVE_COLA, []), id = idReal(cola, r.ID);
+            var cola = miCola(), id = idReal(cola, r.ID);
             if (id !== r.ID) { var antes = r.ID; r = (copia().registros || []).filter(function (x) { return x.ID === id; })[0] || Object.assign({}, r, { ID: id }); ponerEnCopia([r], [antes]); }
             try {
                 // Un id LOCAL- no existe en la base: el cambio reemplaza el alta de este equipo y se sube como una sola visita.
@@ -772,15 +780,16 @@ export function crearRapido(supabase, configurado) {
     }
     async function subirColaMapa() {
         if (!api || subiendoCola) return;
-        var cola = leer(CLAVE_COLA, []);
-        if (!cola.some(function (op) { return op.pendiente; })) { publicarCola(null); return; }
         subiendoCola = true;
+        // Sin sesión no se sabe de quién es: espera
+        var cola = await usuario() ? miCola() : [];
+        if (!cola.some(function (op) { return op.pendiente; })) { subiendoCola = false; publicarCola(null); return; }
         var marca = Date.now(), tomada = tomar(cola, marca);
-        if (!guardarLS(CLAVE_COLA, tomada)) { subiendoCola = false; return; }
+        if (!guardarMiCola(tomada)) { subiendoCola = false; return; }
         try {
             var res = await subirCola(tomada, marca, enviarOp);
-            var queda = fusionar(leer(CLAVE_COLA, []), tomada, res.subidas);
-            guardarLS(CLAVE_COLA, queda);
+            var queda = fusionar(miCola(), tomada, res.subidas);
+            guardarMiCola(queda);
             pasarEvidencias(localStorage, res.subidas);
             var nuevos = [], quitar = [];
             res.subidas.forEach(function (s) {
@@ -794,7 +803,7 @@ export function crearRapido(supabase, configurado) {
             if (quedaPorSubir(queda, res.subidas)) setTimeout(subirColaMapa, 0);
             return res;
         } catch (e) {
-            publicarCola(resumenSubida([{ ok: false, red: esErrorDeRed(e), error: e }], leer(CLAVE_COLA, [])));
+            publicarCola(resumenSubida([{ ok: false, red: esErrorDeRed(e), error: e }], miCola()));
         }
         subiendoCola = false;
     }

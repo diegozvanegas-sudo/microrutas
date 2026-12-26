@@ -15,6 +15,23 @@ export function versionRutas(marca, usuario, hayCopia) {
     return marca.version;
 }
 
+// La hora de la base (la pone ella) de las paradas de una cuadrilla; '' si no hay o no se conoce
+export function vistaDe(filas) {
+    return (filas || []).reduce(function (m, f) { return f.act && (!m || Date.parse(f.act) > Date.parse(m)) ? f.act : m; }, '');
+}
+// ¿La base tiene algo más nuevo que un cambio que se quedó en este equipo? cambio: { t (ms), vista }.
+// Si la base sigue en la hora que este equipo ya conocía, nadie más la tocó: así un celular con el reloj atrasado no pierde
+// su cambio. Una cuadrilla que en la base quedó vacía no trae hora: se sube lo del equipo.
+export function rutaSuperada(filas, cambio) {
+    var act = vistaDe(filas);
+    return !!act && act !== cambio.vista && Date.parse(act) > cambio.t;
+}
+// Mismos lotes y fechas en el mismo orden (el cambio sí había entrado y se perdió la respuesta)
+export function mismaRuta(filas, paradas) {
+    var clave = function (p) { return String(p.lote) + '|' + String(p.fecha || ''); };
+    return (filas || []).map(clave).join() === (paradas || []).map(clave).join();
+}
+
 export function mezclarRutas(filasBase, cambios, desde) {
     cambios = cambios || {};
     var propias = Object.keys(cambios).filter(function (c) { return cambios[c].pendiente || cambios[c].t >= desde; });

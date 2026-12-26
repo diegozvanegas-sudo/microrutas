@@ -11,7 +11,7 @@ import { supabase, configurado } from '../supabase.js';
 import { infoLote, chipReporte, htmlAvisos, htmlMas, resumenAvisos } from './ficha.js';
 import { encuadre, urlEarth, kmlLote, alturaTerreno } from './earth.js';
 import { mezclarPuntos } from './especiales.js';
-import { mezclarCriticos, claveFija, nuevoIdCritico, textoCritico, deFilaCritico, aFilaCritico } from './criticos.js';
+import { mezclarCriticos, claveFija, nuevoIdCritico, textoCritico, deFilaCritico, guardarCriticoNuevo } from './criticos.js';
 import { crucesDelTexto, lugarDelTexto, quitarLejanos, ordenarEsquinas, geoLimpia, geoVacia, centroGeo, deFilaTramo, nombreTipo, textoZona } from '../tramos/tramos.js';
 import { crearProgBase } from '../programacion_base.js';
 import { enInstalacion } from '../secciones.js';
@@ -144,8 +144,9 @@ window.PuntosCriticos = {
     guardar: async function (p) {
         if (!(await conSesion())) return { ok: false };
         var s = await supabase.auth.getSession();
-        var r = await supabase.from('puntos_criticos').upsert(Object.assign(aFilaCritico(p), { usuario: s.data.session.user.id }), { onConflict: 'id' });
-        return r.error ? { ok: false, error: r.error.message } : { ok: true };
+        // masNuevo: la base tenía uno más nuevo y ese es el que queda
+        var r = await guardarCriticoNuevo(supabase, p, s.data.session.user.id);
+        return r.error ? { ok: false, error: r.error.message } : r;
     }
 };
 window.dispatchEvent(new Event('criticos-lista'));

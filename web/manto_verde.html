@@ -968,9 +968,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         return P.guardar(x).then(function (r) {
             if (!r.ok || pcLocales[id] !== x) return false;   // si se cambió mientras subía, el cambio nuevo sigue pendiente
             delete pcLocales[id];
-            pcBase[id] = Object.assign({}, x, { pendiente: false });
+            pcBase[id] = r.masNuevo || Object.assign({}, x, { pendiente: false });
             guardar('criticos_locales', pcLocales); guardar('criticos_base', pcBase);
-            return true;
+            if (r.masNuevo) toast('🗑 «' + (r.masNuevo.nombre || 'El punto crítico') + '» se cambió después en otro equipo: quedó lo más nuevo.');
+            return r.masNuevo ? 'otro' : true;
         }, function () { return false; });
     }
     function sincronizarCriticos() {
@@ -1118,12 +1119,14 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     }, true);
     // Primero en el equipo (pendiente), luego a la base; si no se puede, queda pendiente y se sube en la próxima lectura con sesión
     function guardarCritico(x, msg) {
-        x = Object.assign({}, x, { hora: Date.now(), pendiente: true });
+        var ant = pcLocales[x.id], b = pcBase[x.id];
+        x = Object.assign({}, x, { hora: Date.now(), pendiente: true, vista: ant ? ant.vista || 0 : (b && b.hora) || 0 });
         pcLocales[x.id] = x;
         guardar('criticos_locales', pcLocales);
         pintarCriticos();
         subirCritico(x.id).then(function (ok) {
             if (ok) { pintarCriticos(); refrescarFichaCritico(); }
+            if (ok === 'otro') return;   // ya se avisó
             toast((msg || '🗑 Punto crítico guardado.') + (ok ? ' Lo ven todos los equipos.' : ' Quedó en este equipo: se comparte cuando haya señal y sesión (inicie sesión una vez en Subsanaciones).'));
         });
     }

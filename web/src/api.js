@@ -11,11 +11,13 @@
 //   api.enviar('actualizar', { id, registro })   -> { registro }
 //   api.enviar('eliminar', { id })               -> { eliminado, fila, propia }
 //   api.enviar('restaurar', { fila })            -> { registro }   (la fila que devolvió «eliminar»; solo las propias)
-//   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> {}
+//   api.enviar('guardar_ruta', { cuadrilla, paradas }) -> { act: hora que le puso la base }
+//     con espero: { t, vista } (cambio que se quedó sin subir): si la base tiene algo más nuevo no guarda -> { superada, igual }
 
 import { marcaDe, porPartes } from './delta.js';
 import { esFallaServidor, esCaidaPasajera, SIN_RESPUESTA } from './errores.js';
 import { esErrorDeRed } from './subsanaciones/cola_visitas.js';
+import { rutaSuperada, mismaRuta, vistaDe } from './subsanaciones/prerutas.js';
 
 var TZ = 'America/Bogota';
 var PAGINA = { EJECUCION: 'EJECUCIÓN', OPERACION: 'OPERACIÓN' };
@@ -130,6 +132,7 @@ function aRuta(f) {
         // Sin la migración 0019: undefined, y «Para después» / «por llegada» se toman de este equipo
         despues: f.despues === undefined ? undefined : !!f.despues,
         llegada: f.por_llegada === undefined ? undefined : !!f.por_llegada,
+        act: f.actualizado || '',
     };
 }
 
@@ -302,15 +305,20 @@ export function crearApi(supabase) {
         return { registro: aRegistro(revisar(await supabase.from('visitas').insert(fila).select().single())) };
     }
 
-    async function guardarRuta(cuadrilla, paradas) {
-        revisar(await supabase.rpc('guardar_ruta', {
+    async function guardarRuta(cuadrilla, paradas, espero) {
+        if (espero) {
+            // Las reglas de la base solo dejan ver las propias
+            var hay = revisar(await supabase.from('rutas').select('*').eq('cuadrilla', String(cuadrilla || '').trim().replace(/^C\s*/i, '')).order('orden')).map(aRuta);
+            if (rutaSuperada(hay, espero)) return { superada: true, igual: mismaRuta(hay, paradas) };
+        }
+        var filas = revisar(await supabase.rpc('guardar_ruta', {
             cuadrilla: String(cuadrilla || ''),
             paradas: (paradas || []).map(function (p) {
                 return { lote: String(p.lote || ''), fecha: fechaIso(p.fecha) || '', cargada: momentoIso(p.cargada) || '', encurso: momentoIso(p.encurso) || '', sinfotos: String(p.sinfotos || ''),
                     despues: !!p.despues, llegada: !!p.llegada };
             }),
         }));
-        return {};
+        return { act: vistaDe((Array.isArray(filas) ? filas : []).map(aRuta)) };
     }
 
     async function enviar(accion, datos) {
@@ -319,7 +327,7 @@ export function crearApi(supabase) {
             if (accion === 'actualizar') return await actualizar(datos.id, datos.registro || {});
             if (accion === 'eliminar') return await eliminar(datos.id);
             if (accion === 'restaurar') return await restaurar(datos.fila);
-            if (accion === 'guardar_ruta') return await guardarRuta(datos.cuadrilla, datos.paradas);
+            if (accion === 'guardar_ruta') return await guardarRuta(datos.cuadrilla, datos.paradas, datos.espero);
         } catch (e) { throw error(e); }
         throw new Error('Acción no válida: ' + accion);
     }

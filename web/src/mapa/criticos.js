@@ -54,6 +54,34 @@ export function aFilaCritico(p) {
         quitado: !!p.quitado, actualizado: new Date(p.hora || Date.now()).toISOString() };
 }
 
+// Guarda un punto sin pisar uno más nuevo. p.hora: cuándo se cambió aquí · p.vista: hora de la versión que se estaba
+// corrigiendo; si la base sigue en esa, nadie más lo tocó y se guarda aunque el reloj del equipo esté atrasado.
+// Se cambia solo si la fila sigue como se leyó: si otro la cambia en ese instante, se vuelve a comparar.
+// → { ok, masNuevo: el de la base si ganó ese, error }
+var COLUMNAS_CRITICO = 'id, nombre, direccion, zona, descripcion, lat, lon, origen, quitado, actualizado';
+export async function guardarCriticoNuevo(supabase, p, usuario) {
+    var fila = Object.assign(aFilaCritico(p), { usuario: usuario }), tabla = function () { return supabase.from('puntos_criticos'); };
+    function falla(r) { if (r.status && !r.error.status) r.error.status = r.status; return { ok: false, error: r.error }; }
+    for (var i = 0; i < 3; i++) {
+        var r = await tabla().select(COLUMNAS_CRITICO).eq('id', p.id).maybeSingle();
+        if (r.error) return falla(r);
+        if (!r.data) {
+            r = await tabla().insert(fila);
+            if (!r.error) return { ok: true };
+            if (r.error.code !== '23505') return falla(r);
+            continue;
+        }
+        var hay = deFilaCritico(r.data);
+        if (hay.hora > (p.hora || 0) && hay.hora !== p.vista) return { ok: true, masNuevo: hay };
+        r = await tabla().update(fila).eq('id', p.id).eq('actualizado', r.data.actualizado).select('id');
+        if (r.error) return falla(r);
+        if ((r.data || []).length) return { ok: true };
+    }
+    return { ok: false, error: { message: 'Otra persona lo está cambiando al mismo tiempo. Intente de nuevo' } };
+}
+// La versión que se está corrigiendo: si ya había un cambio sin subir, la de antes de ese
+export function vistaCritico(local, base) { return local ? local.vista || 0 : (base && base.hora) || 0; }
+
 // Texto para copiar o mandar por WhatsApp
 export function textoCritico(p, enlace) {
     return ['🗑 Punto crítico: ' + (p.nombre || 'sin nombre'), p.direccion && p.direccion !== p.nombre ? '📍 ' + p.direccion : '', p.zona ? p.zona : '',

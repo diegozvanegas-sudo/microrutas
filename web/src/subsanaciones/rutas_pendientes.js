@@ -19,7 +19,7 @@ export function anotarRuta(almacen, usuario, cuad, cambio) {
     if (!usuario) return;
     var v = todo(almacen);
     if (!v || v.usuario !== usuario) v = { usuario: usuario, cambios: {} };
-    v.cambios[cuad] = { t: cambio.t, filas: cambio.filas, paradas: cambio.paradas };
+    v.cambios[cuad] = { t: cambio.t, filas: cambio.filas, paradas: cambio.paradas, vista: cambio.vista };
     escribir(almacen, v);
 }
 // La base aceptó el cambio hecho a la hora t: se quita, salvo que después haya otro más nuevo de esa cuadrilla

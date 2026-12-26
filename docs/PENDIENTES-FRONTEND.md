@@ -34,7 +34,7 @@ Los 26 hallazgos anteriores, ya corregidos, están en `REVISION_INTERFAZ.md`.
 | 9 | ✅ | Media | Si «Eliminar» falla, se borra la edición de la revisión sin subir | `revision/main.js` |
 | 10 | ✅ | Media | Informe diario: se pueden sobrescribir actividades del otro equipo | `diario/informe.js` |
 | 11 | ✅ | Media | Auditoría: una consulta fallida congela el avance y la fila | `subsanaciones/auditoria.js` |
-| 12 | 🟡 | Media | **Decisión de Diego:** las visitas sin subir de una persona se suben a nombre de otra si cambian de cuenta en el mismo equipo | `subsanaciones/main.js` |
+| 12 | ✅ | Media | Las visitas sin subir de una persona se suben a nombre de otra si cambian de cuenta en el mismo equipo | `subsanaciones/main.js` |
 
 ### Interfaz: el resto de secciones
 
@@ -84,9 +84,9 @@ Los 26 hallazgos anteriores, ya corregidos, están en `REVISION_INTERFAZ.md`.
 
 ### Decisiones de Diego (cuentan como cerradas)
 
-- 🟡 **Visitas sin subir y cambio de cuenta (12):** hoy lo pendiente de una persona se sube a nombre de quien entre después en ese equipo. ¿Se sube solo lo propio, o se avisa al salir?
-- 🟡 **Pre-ruta vieja sin subir:** si estuvo días sin señal, al subir puede reemplazar una más nueva que la misma persona hizo en otro equipo. ¿Gana siempre la más nueva? Lo mismo pasa con un punto crítico editado sin señal.
-- 🟡 **Visitas que ya se hayan duplicado (61):** el arreglo evita las nuevas, pero las que ya estén en la base siguen ahí. ¿Se buscan los pares (mismo lote, fecha y persona) para que usted decida cuáles borrar?
+- ✅ **Visitas sin subir y cambio de cuenta (12):** cada quien sube solo lo suyo (decidido y hecho el 26/12/2026).
+- ✅ **Pre-ruta o punto crítico viejo sin subir:** gana el más nuevo y se avisa (decidido y hecho el 26/12/2026). Queda un caso: si en otro equipo se vació por completo la pre-ruta de una cuadrilla, la base no guarda a qué hora y se sube la de este equipo.
+- ✅ **Visitas que ya se hayan duplicado (61):** se buscaron el 26/12/2026; se borró la única segura y Diego decidió no tocar las dudosas.
 
 Notas: en la 17, el pie de Descuentos no quedaba fijo en Chrome, así que no tapaba tanto como se decía; igual quedó compacto. En iPhone no se probó.
 
@@ -115,6 +115,6 @@ Notas: en la 17, el pie de Descuentos no quedaba fijo en Chrome, así que no tap
 
 ## Cierre
 
-Las 3 rondas se hicieron. De las 61 fallas graves y medias, 60 están arregladas y 1 es decisión de Diego; ninguna quedó abierta.
+Las 3 rondas se hicieron. De las 61 fallas graves y medias, 60 quedaron arregladas y 1 era decisión de Diego, que se hizo el 26/12/2026; ninguna quedó abierta.
 
 **Sin probar:** la base y Drive reales, celulares físicos, Safari y lectores de pantalla.
