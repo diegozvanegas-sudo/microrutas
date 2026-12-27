@@ -128,5 +128,19 @@
         return { estado: e, guardado: g };
     }
 
-    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, destino: destino, cambiar: cambiar };
+    // Al abrir la pre-ruta el barrido no se ve (tampoco en 🔀 Todo): se apaga y queda guardado con lo de aseo, para cuando
+    // se abra el mapa sin pre-ruta. Devuelve { capas, guardado } nuevos.
+    function sinBarrido(capas, guardado) {
+        var es = function (k) { return /^barrido_/.test(k); }, sale = (capas || []).filter(es), g = copia(guardado) || {};
+        if (sale.length) g.aseo = unir(g.aseo, { capas: sale, tramos: false, guia: { on: [], hoy: false } });
+        return { capas: (capas || []).filter(function (k) { return !es(k); }), guardado: g };
+    }
+    // Capa apagada a mano: que no vuelva sola por haber quedado guardada
+    function olvidarCapa(guardado, k) {
+        var g = copia(guardado) || {};
+        ['cesped', 'aseo'].forEach(function (grupo) { if (g[grupo] && g[grupo].capas) g[grupo].capas = g[grupo].capas.filter(function (c) { return c !== k; }); });
+        return g;
+    }
+
+    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, destino: destino, sinBarrido: sinBarrido, olvidarCapa: olvidarCapa, cambiar: cambiar };
 })(typeof window !== 'undefined' ? window : this);

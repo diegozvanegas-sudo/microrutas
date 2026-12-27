@@ -2737,6 +2737,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             var k = b.dataset.capa, j = capasActivas.indexOf(k);
             if (j === -1) capasActivas.push(k); else capasActivas.splice(j, 1);
             guardar('rapido_capas', capasActivas);
+            if (j !== -1) guardar('rapido_modo_guardado', MM.olvidarCapa(leer('rapido_modo_guardado', {}), k));
             mostrarCapa(k, j === -1);
             pintarChips();
         }
@@ -4480,9 +4481,19 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     var modoAbre = MM.deEnlace(function (k) { return q.get(k); }, modoMapa);
     var cambiaModo = modoAbre !== modoMapa;
     // También sin cambiar de modo: lo que quedó prendido del otro trabajo se apaga y se guarda aparte
-    if (cambiaModo || modoAbre !== 'todo') {
+    // En 🔀 Todo no se oculta nada: si algo quedó guardado (el barrido, por abrir una pre-ruta), vuelve
+    if (cambiaModo || modoAbre !== 'todo' || Object.keys(leer('rapido_modo_guardado', null) || {}).length) {
         aplicarModo(modoAbre, true);
         if (cambiaModo && !q.get('modo')) setTimeout(function () { toast({ todo: 'Abrió en 🔀 Todo', cesped: 'Abrió en 🌿 Césped', aseo: 'Abrió en 🧹 Aseo' }[modoAbre] + ' por el enlace. Cambie el modo arriba del panel de capas.'); }, 400);
+    }
+    // La pre-ruta abre sin el barrido encima; se puede prender a mano en Capas
+    if (estadoRuta) {
+        var sinB = MM.sinBarrido(capasActivas, leer('rapido_modo_guardado', {}));
+        if (sinB.capas.length !== capasActivas.length) {
+            capasActivas = sinB.capas;
+            guardar('rapido_capas', capasActivas);
+            guardar('rapido_modo_guardado', sinB.guardado);
+        }
     }
     pintarChips();
     if (q.get('c')) activas = q.get('c').split(',').filter(function (c) { return IDX.cuadrillas[c]; });

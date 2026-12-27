@@ -90,3 +90,29 @@ test('modos: una capa de aseo que quedó prendida en Césped se apaga y se suma 
     const a = M.cambiar({ cuadrillas: ['3'], capas: [], predios: {}, vencidos: false }, { cesped: { capas: ['espartillos'], cuadrillas: ['2'], predios: { publico: true }, especiales: true, vencidos: false } }, 'aseo');
     assert.deepEqual(plano(a.guardado.cesped), { capas: ['espartillos'], cuadrillas: ['2', '3'], predios: { publico: true }, especiales: true, vencidos: false });
 });
+
+test('modos: la pre-ruta abre sin barrido y el barrido vuelve al abrir el mapa sin ella', () => {
+    const capas = ['barrido_dom', 'comunas', 'barrido_noche', 'puntos_criticos', 'rutas_lv'];
+    const r = M.sinBarrido(capas, {});
+    assert.deepEqual(plano(r.capas), ['comunas', 'puntos_criticos', 'rutas_lv'], 'solo sale el barrido');
+    assert.equal(capas.length, 5, 'no cambia lo que recibe');
+    const otra = M.sinBarrido(r.capas, r.guardado);
+    assert.deepEqual(plano(otra), plano(r), 'abrir otra pre-ruta no pierde ni repite lo guardado');
+    const v = M.cambiar({ capas: r.capas, cuadrillas: ['2'], tramos: true, guia: { on: ['llantas'], hoy: false } }, r.guardado, 'todo');
+    assert.deepEqual(plano(v.estado.capas).sort(), capas.slice().sort());
+    assert.ok(v.estado.tramos && v.estado.guia.on.length === 1, 'tramos y guía siguen como estaban');
+    assert.deepEqual(plano(v.guardado), {});
+});
+
+test('modos: sin barrido prendido no se guarda nada, y se suma a lo ya guardado de aseo', () => {
+    assert.deepEqual(plano(M.sinBarrido([], null)), { capas: [], guardado: {} });
+    assert.deepEqual(plano(M.sinBarrido(['comunas'], {})), { capas: ['comunas'], guardado: {} });
+    const g = M.sinBarrido(['barrido_dom', 'barrido_tarde'], { aseo: { capas: ['barrido_tarde'], tramos: true, guia: { on: ['llantas'], hoy: true } } }).guardado;
+    assert.deepEqual(plano(g.aseo), { capas: ['barrido_tarde', 'barrido_dom'], tramos: true, guia: { on: ['llantas'], hoy: true } });
+});
+
+test('modos: una capa apagada a mano no vuelve sola', () => {
+    const g = M.olvidarCapa({ aseo: { capas: ['barrido_dom', 'barrido_tarde'], tramos: true } }, 'barrido_dom');
+    assert.deepEqual(plano(g), { aseo: { capas: ['barrido_tarde'], tramos: true } });
+    assert.deepEqual(plano(M.olvidarCapa(null, 'barrido_dom')), {});
+});
