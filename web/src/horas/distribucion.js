@@ -32,6 +32,8 @@ export function festivos(a) {
         mas(p, -3), mas(p, -2)].forEach(function (d) { r[iso(d)] = true; });                    // jueves y viernes santo
     [dia(a, 1, 6), dia(a, 3, 19), dia(a, 6, 29), dia(a, 8, 15), dia(a, 10, 12), dia(a, 11, 1), dia(a, 11, 11),
         mas(p, 39), mas(p, 60), mas(p, 68)].forEach(function (d) { r[iso(lunes(d))] = true; }); // Ascensión, Corpus, Sagrado Corazón
+    // Virgen de Chiquinquirá, 9 de julio (Ley 2578 del 1 de junio de 2026): antes de ese año no era festivo
+    if (a >= 2026) r[iso(lunes(dia(a, 7, 9)))] = true;
     return (cache[a] = r);
 }
 // 'aaaa-mm-dd' -> true si es domingo o festivo

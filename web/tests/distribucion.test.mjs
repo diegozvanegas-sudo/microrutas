@@ -9,7 +9,7 @@ const sin = (d) => [d.od, d.on, d.fd, d.fn, d.total];
 
 test('distribución: festivos de Colombia 2026 y domingos', () => {
     assert.deepEqual(Object.keys(festivos(2026)).sort(), ['2026-01-01', '2026-01-12', '2026-03-23', '2026-04-02', '2026-04-03', '2026-05-01',
-        '2026-05-18', '2026-06-08', '2026-06-15', '2026-06-29', '2026-07-20', '2026-08-07', '2026-08-17', '2026-10-12', '2026-11-02',
+        '2026-05-18', '2026-06-08', '2026-06-15', '2026-06-29', '2026-07-13', '2026-07-20', '2026-08-07', '2026-08-17', '2026-10-12', '2026-11-02',
         '2026-11-16', '2026-12-08', '2026-12-25']);
     assert.equal(esFestivo('2026-11-01'), true);    // domingo
     assert.equal(esFestivo('2026-11-02'), true);    // Todos los Santos, pasa al lunes
@@ -50,4 +50,12 @@ test('distribución: horas enteras, la fracción de 36 minutos o más sube a la 
     assert.deepEqual(e(enHoras({ od: 155, on: 36, fd: 60, fn: 95 })), [2, 1, 1, 1, 5]);   // 1:35 → 1
     // Sábado → domingo: 1:00 ON y 1:30 FN -> 1 y 1
     assert.deepEqual(e(enHoras(distribuir('2026-10-31', h(15), h(23), h(1, 30)))), [0, 1, 0, 1, 2]);
+});
+
+test('Virgen de Chiquinquirá: festivo desde 2026, corrido al lunes, y no antes', async () => {
+    const { festivos, esFestivo } = await import('../src/horas/distribucion.js');
+    const { nombreFestivo } = await import('../src/revision/guia.js');
+    assert.equal(Object.keys(festivos(2027)).length, 19);
+    for (const f of ['2026-07-13', '2027-07-12', '2029-07-09']) { assert.equal(esFestivo(f), true, f); assert.equal(nombreFestivo(f), 'Virgen de Chiquinquirá', f); }
+    for (const f of ['2025-07-14', '2026-07-09', '2027-07-09']) assert.equal(esFestivo(f), false, f);
 });

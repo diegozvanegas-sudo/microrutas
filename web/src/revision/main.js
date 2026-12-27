@@ -19,7 +19,7 @@ import { descargar } from '../subsanaciones/zippdf.js';
 import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, conectar, desconectar, subirPdf, nombreCarpeta, ID_CLIENTE, carpetaPrincipal, fijarCarpetaPrincipal, ultimaCarpeta, PRINCIPAL } from '../drive.js';
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
 import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viaMarcada, marcarVia, marcarVias, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
-import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
+import { GUIA, turnoGuia, diaGuia, nombreFestivo, enlaceMapa, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES, eliminarRevision, tieneDatos } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import { textoError } from '../errores.js';
@@ -380,9 +380,9 @@ async function eliminar(id) {
 }
 
 // ---------- Lo revisado en el día y el reporte ----------
-function delDia() {
+function delDia(dia) {
     var ids = {}, out = [];
-    valoresCola().concat(revisiones).forEach(function (r) { if (r.fecha === fecha && !ids[r.id]) { ids[r.id] = 1; out.push(r); } });
+    valoresCola().concat(revisiones).forEach(function (r) { if (r.fecha === (dia || fecha) && !ids[r.id]) { ids[r.id] = 1; out.push(r); } });
     return out;
 }
 function todas() {
@@ -440,42 +440,47 @@ function detalle(r) {
         }).join('') + '</div>';
 }
 // ---------- Guía dominical: lo que toca según el turno y cuánto lleva ----------
-function claveGuia() {
-    var c = leer('revision_guia_turno_' + fecha, '') || leer('revision_guia_turno', '');
-    return GUIA[c] ? c : '';
-}
+function claveGuia(dia) { return turnoGuia(leer, dia || fecha); }
+// El día de la guía: el que se está viendo; hoy de madrugada, en el turno de la noche, el día en que empezó
+function fechaGuia() { return fecha === hoy() ? diaGuia(leer, fecha, new Date().getHours()) : fecha; }
 // ¿El día siguiente es un lunes festivo? (cuenta para la noche del domingo)
-function lunesFestivoSiguiente() {
-    var manana = new Date(fecha + 'T12:00:00Z'); manana.setUTCDate(manana.getUTCDate() + 1);
+function lunesFestivoSiguiente(dia) {
+    var manana = new Date((dia || fecha) + 'T12:00:00Z'); manana.setUTCDate(manana.getUTCDate() + 1);
     return manana.getUTCDay() === 1 && esFestivo(manana.toISOString().slice(0, 10));
 }
-function marcasGuia(c) { return leer('revision_guia_' + fecha + '_' + c, {}); }
+function marcasGuia(c, dia) { return leer('revision_guia_' + (dia || fecha) + '_' + c, {}); }
 function pintarGuia() {
-    var ver = esFestivo(fecha);
+    var dia = fechaGuia(), ver = esFestivo(dia);
     $('guia').hidden = !ver;
     if (!ver) return;
-    var c = claveGuia();
+    var c = claveGuia(dia), nombre = (dia !== fecha ? 'sigue la noche de ayer · ' : '') + nombreFestivo(dia);
     $('guia-turno').innerHTML = '<option value="">Elija su turno…</option>' + Object.keys(GUIA).map(function (k) {
         return '<option value="' + k + '"' + (k === c ? ' selected' : '') + '>' + esc(GUIA[k].nombre + ' (' + GUIA[k].horario + ')') + '</option>';
     }).join('');
-    if (!c) { $('guia-cuenta').textContent = ''; $('guia-barra').style.width = 0; $('guia-items').innerHTML = '<div class="sub">Elija su turno para ver lo que toca hoy.</div>'; return; }
+    $('guia-mapa').hidden = !c || !permitida('mapa');
+    if (!c) { $('guia-cuenta').textContent = '· ' + nombre; $('guia-barra').style.width = 0; $('guia-items').innerHTML = '<div class="sub">Elija su turno para ver lo que toca hoy.</div>'; return; }
     // Solo las revisiones propias de ese día: la guía es de cada inspector, y el administrador ve las de todos
-    var mias = delDia().filter(function (r) { return !usuarioId || !r.usuario || r.usuario === usuarioId; });
-    var a = avanceGuia(c, mias, marcasGuia(c), lunesFestivoSiguiente());
-    $('guia-cuenta').textContent = '· ' + a.hechos + ' de ' + a.total + (a.hechos === a.total ? ' ✓ Completo' : '');
+    // De madrugada cuentan las de la noche registradas antes y después de las 12
+    var delTurno = dia === fecha ? delDia() : delDia(dia).concat(delDia()).filter(function (r) { return r.turno === 'Noche'; });
+    var mias = delTurno.filter(function (r) { return !usuarioId || !r.usuario || r.usuario === usuarioId; });
+    var marcas = marcasGuia(c, dia), a = avanceGuia(c, mias, marcas, lunesFestivoSiguiente(dia));
+    $('guia-mapa').href = enlaceMapa(c);
+    $('guia-cuenta').textContent = '· ' + nombre + ' · ' + a.hechos + ' de ' + a.total + (a.hechos === a.total ? ' ✓ Completo' : '');
     $('guia-barra').style.width = Math.round(100 * a.hechos / a.total) + '%';
     $('guia-items').innerHTML = a.items.map(function (i) {
+        var url = permitida('mapa') ? enlaceMapa(c, i.id) : '';
+        var mapa = url ? '<a class="boton secundario pequeno" href="' + url + '" title="Ver en el mapa: ' + esc(i.texto) + '">🗺️ Mapa</a>' : '';
         var cab = i.tipo
             ? '<span class="guia-marca">' + (i.hecho ? '✅' : '⬜') + '</span><span class="guia-txt">' + esc(i.texto) + ' <b>' + i.lleva + ' de ' + i.meta + '</b></span>' +
                 (i.hecho ? '' : '<button type="button" class="secundario pequeno" data-guia-nueva="' + i.tipo + '" data-zona="' + i.zona + '">+ Registrar</button>')
             : '<label class="guia-check"><input type="checkbox" data-guia-marca="' + i.id + '"' + (i.hecho ? ' checked' : '') + '><span class="guia-txt">' + esc(i.texto) +
 '</span></label>';
         // Al marcar las pruebas de alcoholemia: el mensaje de inicio para el grupo, listo para copiar o mandar
-        var alco = i.id === 'alcoholemia' && i.hecho ? mensajeAlcoholemia(GUIA[c].turno, !!marcasGuia(c).alco_neg) : '';
-        var msg = alco ? '<div class="guia-alco"><span class="sub">📲 Mensaje para el grupo' + (marcasGuia(c).alco_neg ? '' : ' (marque «todas negativas» si no hubo positivos)') + '</span>' +
+        var alco = i.id === 'alcoholemia' && i.hecho ? mensajeAlcoholemia(GUIA[c].turno, !!marcas.alco_neg) : '';
+        var msg = alco ? '<div class="guia-alco"><span class="sub">📲 Mensaje para el grupo' + (marcas.alco_neg ? '' : ' (marque «todas negativas» si no hubo positivos)') + '</span>' +
             '<button type="button" class="secundario pequeno" data-alco-copiar>📋 Copiar</button>' +
             '<a class="boton primario pequeno" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(alco) + '">WhatsApp</a></div>' : '';
-        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + '">' + cab + (i.ayuda ? '<div class="sub guia-ayuda">' + esc(i.ayuda) + '</div>' : '') + msg + '</div>';
+        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + (mapa ? ' con-mapa' : '') + '">' + cab + mapa + (i.ayuda ? '<div class="sub guia-ayuda">' + esc(i.ayuda) + '</div>' : '') + msg + '</div>';
     }).join('') + (GUIA[c].pendiente ? '<div class="guia-pendiente"><b>👀 Estar pendiente toda la noche</b>' + GUIA[c].pendiente.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>' : '');
 }
 // En la línea del celular: Hoy, Ayer, Mañana, o el día y el mes
@@ -675,7 +680,7 @@ function arrancarEventos() {
     });
     $('btn-guardar').onclick = guardar;
     $('guia-turno').onchange = function () {
-        escribir('revision_guia_turno_' + fecha, this.value);
+        escribir('revision_guia_turno_' + fechaGuia(), this.value);
         escribir('revision_guia_turno', this.value);
         // Las revisiones nuevas de hoy salen con ese turno
         if (this.value) escribir('revision_turno_' + hoy(), GUIA[this.value].turno);
@@ -684,15 +689,15 @@ function arrancarEventos() {
     };
     $('guia-items').addEventListener('change', function (ev) {
         if (!ev.target.dataset.guiaMarca) return;
-        var c = claveGuia(), m = marcasGuia(c);
+        var dia = fechaGuia(), c = claveGuia(dia), m = marcasGuia(c, dia);
         if (ev.target.checked) m[ev.target.dataset.guiaMarca] = 1; else delete m[ev.target.dataset.guiaMarca];
-        escribir('revision_guia_' + fecha + '_' + c, m);
+        escribir('revision_guia_' + dia + '_' + c, m);
         pintarGuia();
         pintarReporte();
     });
     $('guia-items').addEventListener('click', function (ev) {
         if (ev.target.closest('[data-alco-copiar]')) {
-            var c = claveGuia(), t = mensajeAlcoholemia(GUIA[c].turno, !!marcasGuia(c).alco_neg);
+            var dia = fechaGuia(), c = claveGuia(dia), t = mensajeAlcoholemia(GUIA[c].turno, !!marcasGuia(c, dia).alco_neg);
             navigator.clipboard.writeText(t).then(function () { toast('Mensaje de alcoholemia copiado.'); }, function () { toast('No se pudo copiar: use el botón WhatsApp.'); });
             return;
         }
@@ -701,7 +706,7 @@ function arrancarEventos() {
         var deBase = b.dataset.guiaNueva === 'despacho', f = formVacio(deBase ? 'ryt' : b.dataset.guiaNueva, '', b.dataset.zona);
         if (deBase) { f.items.en_despacho = 'si'; f.items.verificacion = 'Despacho'; }
         f.fecha = fecha;
-        f.turno = GUIA[claveGuia()].turno;
+        f.turno = GUIA[claveGuia(fechaGuia())].turno;
         abrirForm(f);
     });
     $('msg-cerrar').onclick = function () { $('dlg-msg').close(); };

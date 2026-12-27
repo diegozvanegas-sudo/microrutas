@@ -1,0 +1,55 @@
+/* Posibles hallazgos y Buena operación encima del mapa (mensajes_ui.js): prefijo mc- */
+.mc-dlg { box-sizing: border-box; width: min(660px, calc(100vw - 24px)); height: min(800px, calc(100dvh - 24px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 14px;
+    overflow: hidden; color: var(--tinta); background: var(--superficie); box-shadow: 0 18px 50px rgba(15, 23, 42, .28); overflow-wrap: anywhere; }
+.mc-dlg::backdrop { background: rgba(15, 23, 42, .45); }
+.mc-dlg > .cuerpo { box-sizing: border-box; height: 100%; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.mc-dlg [hidden] { display: none !important; }
+.mc-dlg h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 18px; line-height: 1.3; }
+.mc-dlg .mc-x { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--fondo); color: var(--tinta); font-size: 22px; line-height: 1; }
+.mc-dlg input:not([type=checkbox]) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linea); border-radius: 10px; background: #fff; color: var(--tinta); font: inherit; font-size: 16px; font-weight: 400; }
+.mc-dlg input:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.mc-dlg button, .mc-dlg .boton { min-height: 40px; }
+.mc-dlg .boton { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.mc-dlg .wa { color: #fff; background: #198048; }
+.mc-dlg button:disabled { opacity: .55; cursor: default; }
+.mc-dlg button[aria-pressed="true"] { color: #fff; background: var(--marca); }
+.mc-et { font-size: 12px; font-weight: 700; color: var(--tenue); display: grid; gap: 4px; min-width: 0; }
+.mc-ayuda { font-size: 13px; line-height: 1.4; color: var(--tenue); min-width: 0; }
+.mc-dir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; }
+.mc-fila { display: flex; gap: 8px; width: 100%; min-width: 0; }
+.mc-fila input { flex: 1; }
+.mc-fila button { flex: none; }
+.mc-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+/* Las opciones del GPS no se comen la lista: pasan de lado */
+.mc-opc { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 2px; }
+.mc-opc .mc-ayuda { align-self: center; }
+.mc-dlg .mc-opc button { flex: none; max-width: min(300px, 78vw); overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--linea); border-radius: 999px; padding: 6px 12px; background: #fff; color: var(--tinta); font-size: 13px; font-weight: 500; }
+.mc-dlg .mc-opc button[aria-pressed="true"] { border-color: var(--marca); background: var(--marca-suave); color: var(--marca-oscura); font-weight: 700; }
+.mc-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.mc-barra .mc-ayuda { flex: 1 1 160px; }
+.mc-solo { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; color: var(--tenue); cursor: pointer; }
+.mc-dlg input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--ok); }
+.mc-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+.mc-item { padding: 10px 12px; border: 1px solid var(--linea); border-radius: 10px; }
+.mc-item.mc-si { border-color: #86c5a8; background: #f1f8f4; }
+.mc-item b { display: block; margin-bottom: 3px; color: var(--marca); font-size: 15px; }
+.mc-item p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; }
+.mc-item .mc-formato { white-space: pre-line; padding: 8px 10px; border: 1px dashed var(--linea); border-radius: 8px; }
+.mc-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.mc-marca { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; cursor: pointer; }
+.mc-marca > span { min-width: 0; }
+.mc-texto { display: block; font-size: 15px; line-height: 1.45; }
+.mc-grupo { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--tenue); }
+.mc-vista { flex: none; max-height: 18dvh; overflow-y: auto; white-space: pre-wrap; padding: 8px 10px; border: 1px solid #b7e1c6; border-radius: 10px; background: #e7f6ec; font-size: 14px; line-height: 1.45; }
+.mc-pie { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 760px) {
+    .mc-dlg { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
+    .mc-dlg > .cuerpo { padding: 14px; gap: 8px; }
+    .mc-pie > * { flex: 1 1 auto; }
+}
+/* Celular acostado: todo pasa junto, que si no la lista queda en nada */
+@media (max-height: 500px) {
+    .mc-dlg > .cuerpo { height: auto; max-height: 100%; overflow-y: auto; }
+    .mc-lista { flex: none; overflow: visible; }
+    .mc-pie { position: sticky; bottom: -14px; padding: 8px 0; background: var(--superficie); }
+}

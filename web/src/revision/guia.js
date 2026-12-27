@@ -1,6 +1,7 @@
 // Guía dominical y festivos 2026 (v2) y su imagen de actividades por turno: lo que le toca a cada inspector y cuánto lleva.
 // Sin nada de la página, para probarlo. Lo que se puede contar sale de las revisiones del día; lo demás se marca a mano.
 // item.siLunes: solo cuando el lunes siguiente es festivo.
+import { esFestivo, festivos } from '../horas/distribucion.js';
 function lv(zona, meta, extra) { return { id: 'lv' + zona, texto: 'Rutas LV Zona ' + zona + (extra || ''), tipo: 'lv', zona: String(zona), meta: meta }; }
 function ryt(zona, meta, extra) { return { id: 'ryt' + zona, texto: 'Rutas R&T Zona ' + zona + (extra || ''), tipo: 'ryt', zona: String(zona), meta: meta }; }
 function mano(id, texto, ayuda, siLunes) { return { id: id, texto: texto, ayuda: ayuda || '', siLunes: !!siLunes }; }
@@ -97,6 +98,69 @@ export function mensajeAlcoholemia(turno, negativas) {
     return (turno === 'Noche' ? 'Buenas noches' : turno === 'Tarde' ? 'Buenas tardes' : 'Buenos días') +
         ', la Interventoría del Área de Servicios de Aseo realizó verificación de pruebas de alcoholemia en despacho, ambas fundaciones las realizaron y ' +
         (negativas ? 'no se encontraron novedades.' : 'se encontraron novedades, que se reportan en el grupo para su gestión.');
+}
+
+// ---------- Qué día y turno valen ahora, y qué se ve en el mapa (Revisión y Mapa rápido usan lo mismo) ----------
+function masDias(f, n) { return new Date(Date.parse(f + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+// leer(clave, porDefecto): localStorage. El turno elegido ese día o, si no, el último que se usó
+export function turnoGuia(leer, fecha) {
+    var c = leer('revision_guia_turno_' + fecha, '') || leer('revision_guia_turno', '');
+    return GUIA[c] ? c : '';
+}
+// El turno de la noche termina a las 4:00: después de medianoche sigue valiendo la guía del día en que empezó
+export function diaGuia(leer, hoy, hora) {
+    var ayer = masDias(hoy, -1);
+    return hora < 5 && esFestivo(ayer) && leer('revision_guia_turno_' + ayer, '') === 'noche' ? ayer : hoy;
+}
+var FIJOS = { '01-01': 'Año Nuevo', '05-01': 'Día del Trabajo', '07-20': 'Independencia', '08-07': 'Batalla de Boyacá', '12-08': 'Inmaculada Concepción', '12-25': 'Navidad' };
+var LUNES = [['01', 'Reyes Magos'], ['03', 'San José'], ['07', 'Virgen de Chiquinquirá'], ['08', 'Asunción de la Virgen'], ['10', 'Día de la Raza']];
+// 'Navidad', 'Domingo'… o '' si es un día corriente. Las fechas las pone esFestivo(); aquí solo va el nombre
+export function nombreFestivo(f) {
+    if (!esFestivo(f)) return '';
+    var md = f.slice(5), mes = f.slice(5, 7), dia = +f.slice(8), sem = new Date(f + 'T00:00:00Z').getUTCDay();
+    if (FIJOS[md]) return FIJOS[md];
+    if (sem === 0) return 'Domingo';
+    if (sem === 4) return 'Jueves Santo';
+    if (sem === 5) return 'Viernes Santo';
+    if (mes === '11') return dia <= 7 ? 'Todos los Santos' : 'Independencia de Cartagena';
+    if (md >= '06-29' && md <= '07-05') return 'San Pedro y San Pablo';
+    if (mes === '05' || mes === '06') {   // las que dependen de la Pascua, siempre en este orden
+        var pascua = Object.keys(festivos(+f.slice(0, 4))).sort().filter(function (x) { return x.slice(5) > '05-01' && x.slice(5) < '06-29'; });
+        return ['Ascensión del Señor', 'Corpus Christi', 'Sagrado Corazón'][pascua.indexOf(f)] || 'Festivo';
+    }
+    return (LUNES.find(function (x) { return x[0] === mes; }) || [])[1] || 'Festivo';
+}
+
+// Zonas y jornadas con plano de barrido de domingos y festivos (public/data/rapido/capa_barrido_dom.js; lo compara una prueba)
+var CON_PLANO = ['1|Mañana', '2|Mañana', '3|Mañana', '4|Mañana', '5|Mañana', '6|Mañana', '7|Mañana', '1|Tarde', '4|Tarde', '5|Tarde', '7|Tarde', '5|Noche', '7|Noche'];
+// En el plano, la tarde de la Zona 7 va numerada como Z8R150_DOM…
+export function zonaPlano(d) { var m = /^Z(\d+)/i.exec((d && d.n) || ''), z = m ? String(+m[1]) : ''; return z === '8' ? '7' : z; }
+function paresDe(clave) {
+    return GUIA[clave].items.filter(function (i) { return i.tipo === 'lv'; }).map(function (i) {
+        var j = / AM\b/.test(i.texto) ? 'Mañana' : / PM\b/.test(i.texto) ? 'Tarde' : GUIA[clave].turno;
+        return { id: i.id, zona: i.zona, jornada: j, plano: CON_PLANO.indexOf(i.zona + '|' + j) !== -1 };
+    });
+}
+// Lo que el mapa muestra de la guía. ver: una actividad (lv7, vias5…) o vacío = todo el turno
+// → { clave, ver, rutas: [{ id, zona, jornada, plano }], zonas: ['7', …] (tramos de vías principales) } o null
+export function vistaGuia(clave, ver) {
+    if (!Object.prototype.hasOwnProperty.call(GUIA, clave)) return null;
+    var todas = paresDe(clave), una = todas.filter(function (x) { return x.id === ver; }), via = /^vias(\d+)$/.exec(ver || '');
+    if (ver === 'vias' || via) {
+        if (!GUIA[clave].items.some(function (i) { return i.id === ver; })) return null;
+        return { clave: clave, ver: ver, rutas: [], zonas: via ? [via[1]] : todas.map(function (x) { return x.zona; }) };
+    }
+    if (ver && !una.length) return null;
+    var r = ver ? una : todas;
+    return { clave: clave, ver: ver || '', rutas: r, zonas: r.map(function (x) { return x.zona; }) };
+}
+// ¿Esta ruta del plano dominical es de lo que se está viendo?
+export function enVista(v, d) { return v.rutas.some(function (x) { return x.zona === zonaPlano(d) && x.jornada === d.j; }); }
+// Enlace al Mapa rápido con lo de la guía prendido; '' si esa actividad no tiene nada que mostrar en el mapa
+export function enlaceMapa(clave, ver) {
+    var v = vistaGuia(clave, ver);
+    if (!v || !/^vias/.test(ver || '') && !v.rutas.some(function (x) { return x.plano; })) return '';
+    return 'mapa_rapido.html?modo=aseo&guiadom=' + clave + (ver ? '&ver=' + ver : '');
 }
 
 function claveRuta(r) { return String(r.ruta || '').trim().toUpperCase() + '|' + String(r.control || '').trim().toUpperCase(); }

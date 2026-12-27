@@ -39,4 +39,6 @@
 - ⚠ **Subir `main` aplica solas en la base real las migraciones nuevas** (Supabase está conectado a GitHub): pedir confirmación antes de cada push que lleve una. 0045-0053 aplicadas el 24/12/2026. Los 🔔 avisos siguen apagados (`docs/AVISOS_CELULAR.md`).
 - Lo común de las ventanas (margen, título, fondo quieto, `.nota-privada`) está en `src/ventanas.css`; la barra de abajo con «⋯ Más», en `src/barra_mas.js`.
 - 🫧 Menús de vidrio: `src/lente.css` (`--vidrio`) y la burbuja de la opción elegida en `src/lente.js` (encabezado y Todo · Césped · Aseo). `.nav-app` nunca lleva `backdrop-filter`: encerraría sus listas, que son fijas. Sobre el mapa no se desenfoca nada.
+- 📋 **Posibles hallazgos y ✅ Buena operación en el mapa**: se abren encima del Mapa rápido (`src/mapa/mensajes_ui.js`, datos en `mensajes_datos.js`), con los mismos textos de Subsanaciones; el enlace viejo queda de respaldo.
+- 📋 **Guía dominical en el mapa** (`?guiadom=<turno>&ver=<actividad>`; reglas en `src/revision/guia.js`, `vistaGuia`): domingos y festivos, con turno elegido, 🧹 Aseo prende sola sus rutas de barrido y sus tramos. No cambia los filtros guardados. La tarde de la Zona 7 va numerada Z8 en el plano (`zonaPlano`).
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.

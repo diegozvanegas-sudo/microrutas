@@ -25,6 +25,13 @@ body.solo-mapa { --riel: 0px; --pie: 0px; }
 /* Apagado: el círculo queda vacío y el texto sigue legible (antes salía tachado) */
 #leyenda .ley-chip[aria-pressed="false"] { opacity: 1; text-decoration: none; color: var(--tenue); }
 #leyenda .ley-chip[aria-pressed="false"] i { background: none !important; border-color: var(--tenue) !important; }
+/* 📋 Guía dominical puesta en el mapa: turno, zonas y quitar */
+#guia-dom { display: flex; gap: 6px; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px 2px; }
+#guia-dom::-webkit-scrollbar { display: none; }
+#guia-dom[hidden] { display: none; }
+#guia-dom > * { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radio-pill); background: var(--superficie); color: var(--tinta); box-shadow: var(--sombra); font-size: 13px; font-weight: 650; text-decoration: none; }
+#guia-dom [aria-pressed="true"] { border-color: var(--marca); background: var(--marca-suave); color: var(--marca-oscura); }
+#guia-dom [data-gd-quitar] { width: 40px; padding: 0; justify-content: center; }
 #estado { flex: 0 1 auto; max-width: 100%; min-height: 0; padding: 7px 12px; border-radius: var(--radio); background: var(--tinta); color: #fff; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
 #estado:empty { display: none; }
 

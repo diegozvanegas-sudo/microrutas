@@ -51,6 +51,7 @@
         <button type="button" class="primario" id="btn-buscar" aria-label="Buscar" title="Buscar"><span data-icono="buscar" aria-hidden="true"></span></button>
     </div>
     <div id="leyenda" role="group" aria-label="Lotes por estado" hidden></div>
+    <div id="guia-dom" role="group" aria-label="Guía dominical en el mapa" hidden></div>
     <div id="estado" role="status"></div>
 </div>
 <main id="map"></main>
@@ -155,6 +156,8 @@ import { icono } from '/src/mapa/iconos.js';
 import { armarLista } from '/src/mapa/lista_lotes.js';
 import { resumen as resumenRuta, siguiente as siguienteParada, porRevisar, htmlRuta, htmlSinRuta } from '/src/mapa/ruta_lista.js';
 import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
+import { GUIA as GUIA_DOM, turnoGuia, diaGuia as diaGuiaDom, vistaGuia, enVista } from '/src/revision/guia.js';
+import { esFestivo } from '/src/horas/distribucion.js';
 (function () {
     document.querySelectorAll('[data-icono]').forEach(function (el) { el.innerHTML = icono(el.getAttribute('data-icono')); });
     var IDX = window.indiceRapido || { cuadrillas: {}, lotes: {}, mrs: {}, capas: {} };
@@ -874,7 +877,8 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     function textoJornada(j) { var x = JORNADAS.filter(function (p) { return p[0] === j; })[0]; return x ? x[1] : ''; }
     function zonaRuta(d) { var m = /^Z(\d+)/i.exec(d.n || '') || /Zona\s*(\d+)/i.exec(d.z || ''); return m ? m[1] : ''; }
     // Filtro de las capas de rutas por zona y por jornada (vacío = todas); la ruta elegida se ve aunque no pase
-    function pasaFiltro(d) {
+    function pasaFiltro(d, k) {
+        if (domVista) return k === CAPA_BARRIDO && enVista(domVista, d);   // con la guía dominical puesta, solo lo de ese turno
         return (!filtroRutas.z.length || filtroRutas.z.indexOf(zonaRuta(d)) !== -1) && (!filtroRutas.j.length || filtroRutas.j.indexOf(d.j || '-') !== -1);
     }
     function filtrarRutas() {
@@ -883,7 +887,7 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
             var g = capasExtra[k];
             if (!g) return;
             g.rutas.forEach(function (c) {
-                var ver = pasaFiltro(c.datos) || barridoSel.indexOf(c) !== -1;
+                var ver = pasaFiltro(c.datos, k) || barridoSel.indexOf(c) !== -1;
                 if (ver && !g.hasLayer(c)) { if (c.halo) g.addLayer(c.halo); g.addLayer(c); }
                 else if (!ver && g.hasLayer(c)) { g.removeLayer(c); if (c.halo) g.removeLayer(c.halo); }
                 if (ver && capasActivas.indexOf(k) !== -1) n++;
@@ -1139,7 +1143,7 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
                 });
                 capa.on('contextmenu', function (e) { ponerPin(e.latlng); });
                 g.rutas.push(capa);
-                if (!pasaFiltro(p)) return;
+                if (!pasaFiltro(p, k)) return;
                 if (capa.halo) g.addLayer(capa.halo);
                 g.addLayer(capa);
                 return;
@@ -1965,6 +1969,8 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     var MM = window.MapaModos, modoMapa = MM.valido(leer('rapido_modo', 'todo'));
     var filtroRutas = leer('rapido_filtro_rutas', null);
     if (!filtroRutas || !Array.isArray(filtroRutas.z) || !Array.isArray(filtroRutas.j)) filtroRutas = { z: [], j: [] };
+    // 📋 Guía dominical puesta en el mapa: { clave, ver, rutas, zonas } de vistaGuia(), o null
+    var domVista = null;
     var ZONAS_RUTA = ['1', '2', '3', '4', '5', '6', '7', '8'];
     // Celular: barra plegada = hoja de cuadrillas cerrada (abajo queda el botón que dice cuáles están puestas).
     // Las cuadrillas se ponen tocando varias seguidas y la hoja se cierra con Listo o tocando el mapa.
@@ -2414,7 +2420,7 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
         var modosAcc = [vencidos && 'Vencidos', seleccion && 'Pre-ruta'].filter(Boolean);
         var modosAj = [verPrecision && 'GPS', leer('rapido_defecto', null) && 'guardado', encuadrarAlAbrir && 'Ver todo'].filter(Boolean);
         var filtroTxt = filtroRutas.z.map(function (z) { return 'Z' + z; }).concat(filtroRutas.j.map(textoJornada));
-        hayAlgo = !!(activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn ||
+        hayAlgo = !!(activas.length || modos.length || capasActivas.length || guiaPref.on.length || guiaPref.hoy || filtroTxt.length || espOn || domVista ||
             OPC_PREDIOS.some(function (o) { return predPref[o[0]]; }) || trOn || rutaVista.length || estadoRuta);
         if (hojaAbierta === 'mas') $('btn-quitar').disabled = !hayAlgo;
         var TIT_MODO = { todo: 'Todo junto, como siempre', cesped: 'Solo lo del corte de césped: cuadrillas, lotes, predios y especiales',
@@ -2446,6 +2452,10 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
                 '<button type="button" class="chip modo" data-lista-lotes title="Lotes que se ven en el mapa, para elegirlos con el teclado">' + icono('lista') + ' Lista</button>') +
             seccion('capas', 'Capas', puestas(ksOtras).join(', ') || 'ninguna', '<span class="separador"></span>', ksOtras.map(capaChip).join('')) +
             seccion('rutas', 'Microrrutas', puestas(ksRuta).join(', ') || 'ninguna', '<span class="separador"></span>', ksRuta.map(capaChip).join('')) +
+            // 📋 Guía dominical (LV y RyT › Revisión): domingos y festivos, o con ella puesta por un enlace
+            (!window.MantoVerde && (domVista || esFestivo(diaDom())) ? seccion('guiadom', '📋 Guía dominical', domVista ? GUIA_DOM[domVista.clave].nombre : 'apagada', '<span class="separador"></span>',
+                (domVista || turnoGuia(leer, diaDom()) ? '<button type="button" class="chip capa" data-gd-on aria-pressed="' + !!domVista + '" title="Las rutas de barrido y las vías principales de su turno">📋 ' + esc(GUIA_DOM[domVista ? domVista.clave : turnoGuia(leer, diaDom())].nombre) + '</button>' : '') +
+                '<a class="chip capa" href="revision.html" data-seccion="revision" title="Elegir el turno y ver lo que falta">' + (turnoGuia(leer, diaDom()) ? '✏️ Abrir la guía' : 'Elegir mi turno') + '</a>') : '') +
             (guias.length ? seccion('guia', '🗓️ Guía de recorridos', guias.filter(function (g) { return guiaPref.on.indexOf(g.id) !== -1; }).map(function (g) { return g.titulo.split(' · ')[0]; })
                 .concat(guiaPref.hoy ? ['solo el ' + DIAS_GUIA[diaGuia()]] : []).join(', ') || 'apagada', '<span class="separador"></span>',
                 guias.map(function (g) {
@@ -2528,6 +2538,7 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     // Lo del modo que se oculta se apaga (no se descarga) y queda en rapido_modo_guardado; vuelve al volver a mostrarse.
     function aplicarModo(nuevo, inicio) {
         nuevo = MM.valido(nuevo);
+        if (domVista && nuevo === 'cesped') quitarGuiaDom(false);
         var antes = { cuadrillas: activas.slice(), capas: capasActivas.slice(), predios: JSON.parse(JSON.stringify(predPref)), especiales: !!espOn,
             vencidos: !!vencidos, tramos: !!trOn, guia: { on: guiaPref.on.slice(), hoy: !!guiaPref.hoy } };
         var r = MM.cambiar(antes, leer('rapido_modo_guardado', {}), nuevo), e = r.estado;
@@ -2565,9 +2576,92 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
         m = MM.valido(m);
         if (m === modoMapa) return;
         aplicarModo(m);
+        if (autoGuiaDom()) return;
         toast({ todo: '🔀 Todo: se ve todo junto, como siempre.', cesped: '🌿 Césped: cuadrillas, lotes, predios y especiales. Lo de aseo queda guardado.',
             aseo: '🧹 Aseo: barrido, tramos, puntos críticos y guía. Lo de césped queda guardado.' }[m]);
     }
+    // ---------- 📋 Guía dominical en el mapa (src/revision/guia.js) ----------
+    // Domingos y festivos: con el turno elegido en Revisión, 🧹 Aseo abre con sus rutas de barrido y sus vías principales
+    // (tramos) prendidas. También con enlace (?guiadom=pm&ver=lv7). No cambia el filtro ni las capas que la persona tenía:
+    // «antes» guarda lo que estaba apagado, para dejarlo igual al quitarla. rapido_guia_dom vale solo para ese día.
+    function diaDom() { var d = new Date(); return diaGuiaDom(leer, isoDia(d), d.getHours()); }
+    function isoDia(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function ponerGuiaDom(clave, ver, encuadrarla, callado) {
+        var v = vistaGuia(clave, ver);
+        if (!v) return false;
+        if (!domVista) pasarModo('aseo');
+        var antes = domVista ? domVista.antes : { capa: capasActivas.indexOf(CAPA_BARRIDO) !== -1, tramos: !!trOn };
+        if (barridoSel.length) { quitarBarridoSel(); cerrarFicha(); }
+        domVista = Object.assign(v, { antes: antes });
+        guardar('rapido_guia_dom', { fecha: diaDom(), clave: clave, ver: v.ver, antes: antes });
+        if (!antes.capa && capasActivas.indexOf(CAPA_BARRIDO) === -1) { capasActivas.push(CAPA_BARRIDO); guardar('rapido_capas', capasActivas); }
+        trOn = true;
+        pintarTramos();
+        if (!trSync) sincronizarTramos();
+        var listo = function () {
+            if (!domVista) return;
+            mostrarCapa(CAPA_BARRIDO, true);
+            var n = filtrarRutas(), b = L.latLngBounds([]), tr = trVisibles().filter(trGeo);
+            pintarChips(); pintarGuiaDom();
+            if (encuadrarla) {
+                capasExtra[CAPA_BARRIDO].rutas.forEach(function (c) { if (pasaFiltro(c.datos, CAPA_BARRIDO)) b.extend(c.getBounds()); });
+                if (!b.isValid()) trCapa.eachLayer(function (c) { b.extend(c.getBounds ? c.getBounds() : c.getLatLng()); });
+                if (b.isValid()) { map.invalidateSize(); map.fitBounds(b, { padding: [30, 30] }); }
+            }
+            var sin = v.rutas.filter(function (x) { return !x.plano; }).map(function (x) { return 'Zona ' + x.zona; });
+            if (!callado) toast('📋 ' + GUIA_DOM[clave].nombre + ': ' + [n ? n + ' rutas de barrido' : '', tr.length ? tr.length + (tr.length === 1 ? ' tramo' : ' tramos') + ' de vías' : ''].filter(Boolean).join(' y ') +
+                (n || tr.length ? ' en el mapa.' : 'nada para mostrar todavía. Los tramos se bajan con sesión y señal.') + (sin.length ? ' Sin plano de ese turno: ' + sin.join(', ') + '.' : ''));
+        };
+        if (capasExtra[CAPA_BARRIDO]) listo(); else cargarArchivo('capa_' + CAPA_BARRIDO, listo);
+        pintarGuiaDom();
+        return true;
+    }
+    // aMano: la quitó la persona → ese día ya no vuelve sola
+    function quitarGuiaDom(aMano) {
+        if (!domVista) return;
+        var antes = domVista.antes;
+        domVista = null;
+        guardar('rapido_guia_dom', aMano ? { fecha: diaDom(), quitada: true } : null);
+        if (barridoSel.length) { quitarBarridoSel(); cerrarFicha(); }
+        if (!antes.capa) { capasActivas = capasActivas.filter(function (k) { return k !== CAPA_BARRIDO; }); guardar('rapido_capas', capasActivas); mostrarCapa(CAPA_BARRIDO, false); }
+        trOn = antes.tramos; guardar('rapido_tramos', trOn);
+        filtrarRutas(); pintarTramos(); pintarChips(); pintarGuiaDom();
+        var u = new URLSearchParams(location.search);
+        if (u.has('guiadom')) { u.delete('guiadom'); u.delete('ver'); history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : '')); }
+    }
+    // Sola, sin que la pidan: solo en 🧹 Aseo, un domingo o festivo, con turno elegido y si hoy no la quitaron
+    function autoGuiaDom() {
+        var dia = diaDom(), c = turnoGuia(leer, dia), g = leer('rapido_guia_dom', null);
+        if (window.MantoVerde || domVista || modoMapa !== 'aseo' || !c || !esFestivo(dia) || g && g.fecha === dia && g.quitada) return false;
+        return ponerGuiaDom(c, '', false);
+    }
+    // Al abrir: la del enlace; si no, deja las capas como estaban antes de la guía de la última vez y mira si toca la de hoy
+    function abrirGuiaDom(clave, ver, sola) {
+        var g = leer('rapido_guia_dom', null);
+        if (g && g.antes) {
+            if (!g.antes.capa) { capasActivas = capasActivas.filter(function (k) { return k !== CAPA_BARRIDO; }); guardar('rapido_capas', capasActivas); mostrarCapa(CAPA_BARRIDO, false); }
+            trOn = g.antes.tramos; guardar('rapido_tramos', trOn);
+            guardar('rapido_guia_dom', null);
+        }
+        if (clave && !ponerGuiaDom(clave, ver, true)) toast('Ese enlace de la guía dominical no es válido: ábralo otra vez desde Revisión.');
+        else if (!clave && sola) autoGuiaDom();
+        pintarTramos(); pintarChips();
+    }
+    function pintarGuiaDom() {
+        var el = $('guia-dom'), v = domVista;
+        el.hidden = !v;
+        if (!v) { el.innerHTML = ''; return; }
+        var chip = function (ver, texto, titulo) { return '<button type="button" data-gd-ver="' + ver + '" aria-pressed="' + (v.ver === ver) + '" title="' + esc(titulo) + '">' + esc(texto) + '</button>'; };
+        el.innerHTML = '<button type="button" data-gd-quitar aria-label="Quitar la guía del mapa" title="Quitar la guía del mapa">✕</button>' +
+            chip('', '📋 ' + GUIA_DOM[v.clave].nombre.split(' · ')[0] + ' · todo', GUIA_DOM[v.clave].nombre) +
+            vistaGuia(v.clave).rutas.filter(function (x) { return x.plano; }).map(function (x) { return chip(x.id, 'Zona ' + x.zona + ' ' + x.jornada.toLowerCase(), 'Solo las rutas de limpieza vial de la zona ' + x.zona); }).join('') +
+            '<a href="revision.html" data-seccion="revision" title="Volver a la guía para registrar">✏️ Guía</a>';
+    }
+    $('guia-dom').addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-gd-quitar]')) return quitarGuiaDom(true);
+        var b = ev.target.closest('[data-gd-ver]');
+        if (b && domVista) ponerGuiaDom(domVista.clave, b.dataset.gdVer, true);
+    });
     // Cancela «toque el mapa para…» si su sección ya no se ve: el siguiente toque movía un especial. (El de punto crítico lo cancela alternarTramos)
     function cancelarToques(todos) {
         if (espFijando != null && (todos || !MM.veSeccion(modoMapa, 'especiales'))) { espFijando = null; map.getContainer().style.cursor = ''; }
@@ -2641,10 +2735,14 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
             modoSel(true); seleccion = d.seleccion; pintarSel();
             seleccion.forEach(function (id) { partesDe(id).forEach(function (x) { x.setStyle(estiloBase(x)); }); });
         }
+        if (d.dom) ponerGuiaDom(d.dom.clave, d.dom.ver, false, true);
         toast('El mapa quedó como estaba.');
     }
     function quitarTodo() {
+        var dom = domVista && { clave: domVista.clave, ver: domVista.ver };
+        quitarGuiaDom(true);   // primero: así «antes» queda con las capas de la persona, y la guía aparte
         var antes = comoEsta();
+        antes.dom = dom;
         cancelarToques(true);
         puntoCapa.clearLayers(); dirCapa.clearLayers(); capaPredios.clearLayers(); limpiarResaltado();
         if (seleccion) modoSel(false);
@@ -2805,6 +2903,13 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
             pintarCirculo();
             return pintarChips();
         }
+        if (b.hasAttribute('data-gd-on')) {
+            if (domVista) return quitarGuiaDom(true);
+            if (movil.matches) plegarBarra(true);
+            return ponerGuiaDom(turnoGuia(leer, diaDom()), '', true);
+        }
+        // Con la guía puesta manda su filtro: tocar el barrido o el filtro de rutas la quita primero
+        if (domVista && (b.dataset.capa === CAPA_BARRIDO || b.dataset.fzona || b.dataset.fjor || b.dataset.trZona || b.hasAttribute('data-tr-on'))) return quitarGuiaDom(true);
         if (b.dataset.capa) {
             var k = b.dataset.capa, j = capasActivas.indexOf(k);
             if (j === -1) capasActivas.push(k); else capasActivas.splice(j, 1);
@@ -3758,8 +3863,9 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
         direccion: direccionDe,
         toast: toast
     });
-    // Herramientas de la barra y de «Más»: foto, marca de agua, y posibles hallazgos y buena operación, que abren esas ventanas de
-    // Subsanaciones con su ubicación (GPS de los últimos 2 minutos); sin GPS se abren igual y allá está «📍 Dónde estoy»
+    // Herramientas de la barra y de «Más»: foto, marca de agua, y posibles hallazgos y buena operación, que abren aquí encima
+    // (src/mapa/mensajes_ui.js) con su ubicación (GPS de los últimos 2 minutos); sin GPS se abren igual y está «📍 Dónde estoy».
+    // Si el código no baja o la cuenta la tiene apagada, sigue el enlace a Subsanaciones
     function tocarHerramienta(ev) {
         var r = ev.target.closest('a[data-registrar]');
         if (r) {
@@ -3767,6 +3873,13 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
             var gpsOk = miPos && Date.now() - miHora < 120000;
             r.href = 'subsanaciones.html?herramienta=' + r.dataset.registrar +
                 (gpsOk ? '&lat=' + miPos.lat.toFixed(6) + '&lng=' + miPos.lng.toFixed(6) + '&prec=' + Math.round(miPrec || 0) : '');
+            if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;   // la persona pidió otra pestaña
+            ev.preventDefault();
+            var url = r.href, irAlla = function () { location.href = url; };
+            cerrarHoja(true);
+            import('/src/mapa/mensajes_ui.js').then(function (m) {
+                return m.abrirMensajes(r.dataset.registrar, gpsOk ? { lat: miPos.lat, lon: miPos.lng, prec: miPrec } : null);
+            }).then(function (abierta) { if (!abierta) irAlla(); }, irAlla);
             return;
         }
         var a = ev.target.closest('[data-h]');
@@ -4153,7 +4266,7 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     function trFiltro() { return window.TramosRevisar && window.TramosRevisar.filtro; }
     // Color de la zona del tramo (src/mapa/tramos_filtro.js); sin el módulo todavía, el morado de siempre
     function colorTr(t) { var F = trFiltro(); return F ? F.colorZona(F.zonaDe(t)) : COLOR_TR; }
-    function trVisibles() { var F = trFiltro(); return F ? trLista.filter(function (t) { return F.visible(t, trPref, trForzado); }) : trLista; }
+    function trVisibles() { var F = trFiltro(); if (F && domVista) return trLista.filter(function (t) { return t.id === trForzado || domVista.zonas.indexOf(F.zonaDe(t).replace('Zona ', '')) !== -1; }); return F ? trLista.filter(function (t) { return F.visible(t, trPref, trForzado); }) : trLista; }
     function guardarFiltroTr(p) {
         trPref = p; guardar('rapido_tramos_filtro', trPref);
         pintarTramos(); pintarChips();
@@ -4512,10 +4625,10 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     pintarChips();
     if (q.get('c')) activas = q.get('c').split(',').filter(function (c) { return IDX.cuadrillas[c]; });
     // La hoja arranca cerrada; en el computador se abre sola si no hay nada prendido que ver
-    plegarBarra(movil.matches || activas.length > 0 || modoMapa === 'aseo' || ['lote', 'mr', 'puntos', 'll', 'q', 'guia', 'tramo', 'critico'].some(function (k) { return q.get(k); }));
+    plegarBarra(movil.matches || activas.length > 0 || modoMapa === 'aseo' || ['lote', 'mr', 'puntos', 'll', 'q', 'guia', 'tramo', 'critico', 'guiadom'].some(function (k) { return q.get(k); }));
     // Al abrir no se encuadran todas las cuadrillas guardadas (alejaba el mapa a todo el valle); solo si vienen en el enlace (?c=)
     // o si se prendió «🔭 Ver todo al abrir». Un enlace que ya dice qué mostrar (lote, punto, búsqueda, guía) manda sobre eso
-    var conDestino = ['lote', 'mr', 'puntos', 'll', 'q', 'guia', 'tramo'].some(function (k) { return q.get(k); });
+    var conDestino = ['lote', 'mr', 'puntos', 'll', 'q', 'guia', 'tramo', 'guiadom'].some(function (k) { return q.get(k); });
     // Se encuadra cuando la barra y la hoja ya se acomodaron: antes, el mapa aún no tiene su tamaño final y queda corrido
     mostrarCuadrillas(false);
     if ((!!q.get('c') || encuadrarAlAbrir) && !conDestino) setTimeout(function () { map.invalidateSize(); mostrarCuadrillas(true); }, 150);
@@ -4549,6 +4662,8 @@ import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
     if (espOn && especiales().length) { pintarEspeciales(); sincronizarEsp(); ubicarEspeciales(); }
     // 🚶 Tramos prendidos la última vez (lo guardado en el equipo; se pone al día con la base) o el del enlace (?tramo=)
     pintarTramos();
+    // 📋 Guía dominical: la del enlace, o la del turno de hoy si se abre en 🧹 Aseo sin otro destino
+    abrirGuiaDom(q.get('guiadom'), q.get('ver') || '', !conDestino && !q.get('critico'));
     if (q.get('tramo')) abrirTramoUrl(q.get('tramo'));
     if (q.get('critico')) abrirCriticoUrl(q.get('critico'));
     // ?puntos=…: las direcciones de un mensaje, numeradas (solas o junto con ?lote=)
