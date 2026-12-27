@@ -135,6 +135,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
 <script src="js/placas.js"></script>
 <script src="js/entre_calles.js"></script>
 <script src="js/camara_marca.js"></script>
+<script src="js/filtro_ruta.js"></script>
 <script src="js/mapa_modos.js"></script>
 <script src="data/rapido/manto_resumen.js"></script>
 <script src="js/manto_verde.js"></script>
@@ -701,9 +702,9 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     var TEXTO_RUTA = { pendiente: 'Falta revisar', vencido: '⚠ Pasó el plazo · falta revisar', hecho: '✓ Ya revisado', subsanar: '⚠ Revisado · falta subsanar', cerrado: '🔒 Lote cerrado', curso: '▶ Cuadrilla trabajando aquí ahora' };
     // Estado de la visita (hoja) -> color del lote en la pre-ruta (src/mapa/ruta_estado.js)
     function estiloBase(c) {
+        if (c.lote && seleccion && seleccion.indexOf(idCapa(c)) !== -1) return ESTILO_SEL;   // antes que la pre-ruta: si no, no se nota que quedó elegido
         if (c.rutaEstado) return ESTILO_RUTA[c.rutaEstado];
         if (!c.lote) return ESTILOS_CAPA[c.capa] || {};   // espartillo de la pre-ruta (no es lote)
-        if (seleccion && seleccion.indexOf(idCapa(c)) !== -1) return ESTILO_SEL;
         if (vencidos) return ESTILO_VENCE[venceDe(c).estado];
         return MantoVerde.estilo(c.lote, visitadoQuincena(c) ? estiloVisitado(c.lote.c, c.lote.u) : L.extend({ dashArray: null }, estiloLote(c.lote.c, c.lote.u)));
     }
@@ -988,6 +989,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     }
     window.addEventListener('criticos-lista', function () { pcSync = false; pintarCriticos(); });
     function activarCriticos(listo) {
+        pasarModo('aseo');
         if (capasActivas.indexOf('puntos_criticos') === -1) { capasActivas.push('puntos_criticos'); guardar('rapido_capas', capasActivas); pintarChips(); }
         if (capasExtra.puntos_criticos) { capasExtra.puntos_criticos.addTo(map); return listo && listo(); }
         cargarArchivo('capa_puntos_criticos', function () { mostrarCapa('puntos_criticos', true); if (listo) listo(); });
@@ -1193,6 +1195,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // "Z7R191B_DOM", "Z7R191B", "R191B" o "R191" (trae la A y la B). Un lote es solo número: no se confunde.
     var CAPA_BARRIDO = 'barrido_dom', marcasBarrido = L.layerGroup().addTo(map), barridoSel = [];
     function buscarBarrido(cods, texto) {
+        pasarModo(MM.grupoCapa(CAPA_BARRIDO));
         if (capasActivas.indexOf(CAPA_BARRIDO) === -1) { capasActivas.push(CAPA_BARRIDO); guardar('rapido_capas', capasActivas); pintarChips(); }
         $('estado').textContent = 'Cargando microrrutas de barrido…';
         // Ya cargada: directo (cargarArchivo volvería a bajar el archivo y la capa quedaría dos veces)
@@ -1226,6 +1229,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
                     var esta = false;
                     // g.rutas: también las que el filtro de zona o jornada tiene ocultas
                     capasExtra[k].rutas.forEach(function (c) { if (cods.indexOf(c.datos.n) !== -1) { capas.push(c); esta = true; } });
+                    if (esta) pasarModo(MM.grupoCapa(k));
                     if (esta && capasActivas.indexOf(k) === -1) { capasActivas.push(k); guardar('rapido_capas', capasActivas); }
                     if (esta) mostrarCapa(k, true);
                 });
@@ -1252,6 +1256,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // Todas las palabras deben estar. Una sola ruta se abre de una vez; varias salen en una lista para elegir.
     var rutasHalladas = [];
     function verRutaHallada(c) {
+        pasarModo(MM.grupoCapa(c.capa));
         if (capasActivas.indexOf(c.capa) === -1) { capasActivas.push(c.capa); guardar('rapido_capas', capasActivas); }
         mostrarCapa(c.capa, true);
         pintarChips();
@@ -1380,11 +1385,13 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         var s = document.createElement('script');
         s.src = 'data/rapido/' + MantoVerde.archivo(nombre) + '.js';
         s.onerror = function () {
+            var enEspera = esperando[nombre] || [];
             delete esperando[nombre];
             fallosCarga[nombre] = true;
             s.remove();
             pintarChips();
             pintarAvisoFijo();
+            enEspera.forEach(function (fn) { if (fn && fn.siFalla) fn.siFalla(); });
         };
         document.head.appendChild(s);
     }
@@ -1394,10 +1401,12 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             delete fallosCarga[nombre];
             if (nombre.indexOf('lotes_') === 0) {
                 var c = nombre.slice(6);
-                if (!activas || activas.indexOf(c) === -1) return;
+                if (!activas || activas.indexOf(c) === -1 && ocultasRuta.indexOf(c) === -1) return;
                 asegurarCuadrilla(c, function () {
-                    if (activas.indexOf(c) !== -1 && grupos[c] && !map.hasLayer(grupos[c])) grupos[c].addTo(map);
+                    if (cuadsVistas().indexOf(c) !== -1 && grupos[c] && !map.hasLayer(grupos[c])) grupos[c].addTo(map);
                     pintarChips();
+                    // La pre-ruta quedó sin los lotes de esta cuadrilla: se completa (si no se veía nada, también se encuadra)
+                    if (estadoRuta && rutaVista.length) ir(rutaVista, false, null, marcadores.getLayers().length > 0);
                 });
                 return;
             }
@@ -1788,7 +1797,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     function enProceso(b, texto) { b.dataset.guardando = '1'; b.dataset.texto = b.innerHTML; b.classList.add('guardando'); b.textContent = texto; }
     function finProceso(b) { delete b.dataset.guardando; b.classList.remove('guardando'); if (b.dataset.texto) b.innerHTML = b.dataset.texto; }
     // Lo guardado desde la ficha (visitas, subsanado, pre-ruta) ya está en la copia del equipo: colores y ficha al día
-    window.addEventListener('subs-cambio', function () { copiaSubs = null; ultimas = null; repintarLotes(); refrescarFicha(); });
+    window.addEventListener('subs-cambio', function () { copiaSubs = null; ultimas = null; repintarLotes();
+        if (estadoRuta && rutaVista.length) ir(rutaVista, false, null, true);   // número, color y conteos de la pre-ruta también al día
+        refrescarFicha();
+    });
     window.addEventListener('tramos-cambio', function (e) {
         // Sin señal: el marcado «Sin novedad» queda en el equipo y ya no sale como pendiente
         if (window.TramosRevisar && window.TramosRevisar.enCola(e.detail)) {
@@ -1823,7 +1835,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             var x = porId[k], nom = x.r.lote ? 'Lote ' + x.r.lote : x.r.lote_id;
             L.marker([x.r.lat, x.r.lon], { icon: L.divIcon({ className: 'rc-pin rc-' + x.est, html: '<span>🔔</span>', iconSize: [30, 30], iconAnchor: [15, 34] }),
                 title: '🔔 ' + nom + (x.n > 1 ? ' · ' + x.n + ' recordatorios' : ''), zIndexOffset: 1500, keyboard: true })
-                .on('click', function () { ir([x.r.lote_id], true, x.r.lote_id); })
+                .on('click', function () { verAparte(x.r.lote_id); })
                 .addTo(capaRec);
         });
     }
@@ -1961,6 +1973,9 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
 
     // ---------- Cuadrillas y capas (chips) ----------
     var ordenCuad = Object.keys(IDX.cuadrillas).sort(function (a, b) { return (a === 'sin') - (b === 'sin') || Number(a) - Number(b); });
+    // Las que el filtro de la pre-ruta oculta (leyenda de arriba) siguen prendidas, pero no se dibujan mientras haya ruta
+    var ocultasRuta = [];
+    function cuadsVistas() { return activas.filter(function (c) { return ocultasRuta.indexOf(c) === -1; }); }
     var activas = leer('rapido_cuadrillas', ['4']).filter(function (c) { return IDX.cuadrillas[c]; });
     // «🔭 Ver todo al abrir» (Cuadrillas): apagado, el mapa arranca cerca (encuadrar todas alejaba el mapa a todo el valle)
     var encuadrarAlAbrir = leer('rapido_encuadrar', false) === true;
@@ -2020,9 +2035,9 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         if (corrido) map.panBy([0, corrido], { animate: false });
     }
     function pintarPlegar() {
-        var resumen = activas.length === 1 ? (activas[0] === 'sin' ? 'S/C' : 'C' + activas[0]) : activas.length ? activas.length + ' C' : 'Capas';
+        var vistas = cuadsVistas(), resumen = vistas.length === 1 ? (vistas[0] === 'sin' ? 'S/C' : 'C' + vistas[0]) : vistas.length ? vistas.length + ' C' : 'Capas';
         $('btn-plegar').textContent = plegada ? resumen + ' ▾' : '▴';
-        var nombres = activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; });
+        var nombres = vistas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; });
         // "Capas" porque la hoja trae más que cuadrillas (modos y capas); al lado, las cuadrillas puestas
         $('btn-capas').innerHTML = icono('capas') + ' Capas' + (!nombres.length ? '' : ' · ' + (nombres.length <= 3 ? nombres.join(' · ') : nombres.length + ' cuadrillas'));
     }
@@ -2340,7 +2355,8 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             '<div class="grupo-cuerpo">' + antes + botones + '</div></div>';
     }
     function pintarChips() {
-        var todas = ordenCuad.length && ordenCuad.every(function (c) { return activas.indexOf(c) !== -1; });
+        var vistas = cuadsVistas();
+        var todas = ordenCuad.length && ordenCuad.every(function (c) { return vistas.indexOf(c) !== -1; });
         var capaChip = function (k) {
             return '<button type="button" class="chip capa" data-capa="' + k + '" aria-pressed="' + (capasActivas.indexOf(k) !== -1) + '">' + NOMBRES_CAPA[k] + '</button>';
         };
@@ -2360,10 +2376,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             }).join('') + '</div>';
         var htmlCuad =
             '<div class="fila-quitar"><button type="button" class="chip quitar-todo" data-quitar-todo' + (hayAlgo ? '' : ' disabled') +
-                ' title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">' + icono('cerrar') + ' Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', activas.length ? activas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
+                ' title="Apagar de una vez cuadrillas, la pre-ruta de césped, herramientas, predios, capas, microrrutas y guía">' + icono('cerrar') + ' Quitar todo</button></div>' +            seccion('cuad', 'Cuadrillas', vistas.length ? vistas.map(function (c) { return c === 'sin' ? 'S/C' : 'C' + c; }).join(', ') : 'ninguna', '',
                 '<button type="button" class="chip" data-todas aria-pressed="' + todas + '" title="Cargar todas las cuadrillas">Todas</button>' +
                 ordenCuad.map(function (c) {
-                    var info = IDX.cuadrillas[c], on = activas.indexOf(c) !== -1, rota = on && !grupos[c] && fallosCarga['lotes_' + c], cargando = on && !grupos[c] && !rota;
+                    var info = IDX.cuadrillas[c], on = vistas.indexOf(c) !== -1, rota = on && !grupos[c] && fallosCarga['lotes_' + c], cargando = on && !grupos[c] && !rota;
                     return '<button type="button" class="chip' + (cargando ? ' cargando' : '') + '" data-cuad="' + esc(c) + '" aria-pressed="' + on + '" title="' + info.n + ' lotes">' +
                         '<span class="punto" style="background:' + colorCuadrilla(c) + '"></span>' + (c === 'sin' ? 'Sin cuadrilla' : 'C' + esc(c)) + '</button>';
                 }).join(''));
@@ -2430,13 +2446,13 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             htmlCuad + '<div class="mas-capas" id="mas-capas">' + htmlMas + htmlAjustes + '</div>';
         $('hoja-quitar').disabled = !hayAlgo;
         var n = 0;
-        activas.forEach(function (c) { n += IDX.cuadrillas[c].n; });
-        var faltan = activas.filter(function (c) { return !grupos[c]; }).length;
+        vistas.forEach(function (c) { n += IDX.cuadrillas[c].n; });
+        var faltan = vistas.filter(function (c) { return !grupos[c]; }).length;
         var rotas = cuadrillasRotas();
         var prefijo = rotas.length ? (rotas.length === 1 ? 'Cuadrilla ' + (rotas[0] === 'sin' ? 'sin número' : rotas[0]) + ' sin cargar. ' : rotas.length + ' cuadrillas sin cargar. ') : (faltan ? 'Cargando… ' : '');
         // En el celular las cuadrillas están en la hoja del botón 🗂 Capas (abajo); en el computador, en esta barra
-        $('estado').textContent = !activas.length && modoMapa === 'aseo' ? '🧹 Aseo: prenda las microrrutas de barrido, los tramos o los puntos críticos.' : !activas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija cuadrillas.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
-            prefijo + (activas.length === 1 ? (activas[0] === 'sin' ? 'Sin cuadrilla' : 'Cuadrilla ' + activas[0]) : activas.length + ' cuadrillas') +
+        $('estado').textContent = !vistas.length && modoMapa === 'aseo' ? '🧹 Aseo: prenda las microrrutas de barrido, los tramos o los puntos críticos.' : !vistas.length ? (movil.matches && plegada ? 'Toque 🗂 Capas (abajo) y elija cuadrillas.' : 'Elija una o varias cuadrillas para ver sus lotes.') :
+            prefijo + (vistas.length === 1 ? (vistas[0] === 'sin' ? 'Sin cuadrilla' : 'Cuadrilla ' + vistas[0]) : vistas.length + ' cuadrillas') +
             ' · ' + n.toLocaleString('es-CO') + ' lotes';
         pintarAvisoFijo();
         pintarPlegar();
@@ -2444,10 +2460,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     }
     function mostrarCuadrillas(encuadrar) {
         guardar('rapido_cuadrillas', activas);
-        Object.keys(grupos).forEach(function (c) { if (activas.indexOf(c) === -1 && map.hasLayer(grupos[c])) map.removeLayer(grupos[c]); });
+        Object.keys(grupos).forEach(function (c) { if (cuadsVistas().indexOf(c) === -1 && map.hasLayer(grupos[c])) map.removeLayer(grupos[c]); });
         activas.forEach(function (c) {
             asegurarCuadrilla(c, function () {
-                if (activas.indexOf(c) !== -1 && !map.hasLayer(grupos[c])) grupos[c].addTo(map);
+                if (cuadsVistas().indexOf(c) !== -1 && !map.hasLayer(grupos[c])) grupos[c].addTo(map);
                 pintarChips();
                 pedirEtiquetas();
                 if (vencidos && !estadoRuta) leyendaVence();
@@ -2489,6 +2505,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         pintarBuscador(); pintarControlPrivados();
         if (inicio) { trOn = trAhora; guardar('rapido_tramos', trOn); return; }   // al abrir, el arranque pinta lo que quedó prendido
         window.dispatchEvent(new CustomEvent('mapa-modo', { detail: modoMapa }));   // src/mapa/main.js pide los datos de la ficha si faltan
+        cancelarToques(false);
         if (modoMapa !== 'cesped' && !trSync) sincronizarTramos();
         if (seleccion && !MM.veHerramienta(modoMapa, 'sel')) modoSel(false);
         if (barridoSel.length && capasFuera.some(function (k) { return CAPAS_RUTA[k]; })) { quitarBarridoSel(); cerrarFicha(); }
@@ -2510,20 +2527,26 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         toast({ todo: '🔀 Todo: se ve todo junto, como siempre.', cesped: '🌿 Césped: cuadrillas, lotes, predios y especiales. Lo de aseo queda guardado.',
             aseo: '🧹 Aseo: barrido, tramos, puntos críticos y guía. Lo de césped queda guardado.' }[m]);
     }
+    // Cancela «toque el mapa para…» si su sección ya no se ve: el siguiente toque movía un especial. (El de punto crítico lo cancela alternarTramos)
+    function cancelarToques(todos) {
+        if (espFijando != null && (todos || !MM.veSeccion(modoMapa, 'especiales'))) { espFijando = null; map.getContainer().style.cursor = ''; }
+    }
+    // Lo que se va a mostrar es del otro trabajo: se cambia de modo. Prenderlo sin cambiar dejaba en el mapa una capa
+    // que el panel de ese modo no muestra y que no había cómo apagar
+    function pasarModo(grupo) {
+        var m = MM.destino(modoMapa, grupo, !!rutaVista.length);
+        if (m === modoMapa) return;
+        aplicarModo(m);
+        toast({ cesped: 'Pasó a 🌿 Césped para mostrar el lote. Lo de aseo vuelve al tocar 🧹 Aseo o 🔀 Todo.',
+            aseo: 'Pasó a 🧹 Aseo para mostrarlo. Lo de césped vuelve al tocar 🌿 Césped o 🔀 Todo.',
+            todo: 'Pasó a 🔀 Todo para mostrarlo sin quitar la pre-ruta.' }[m]);
+    }
     // La pre-ruta de césped (leyenda de colores, números y el enlace ?lote=). No toca el barrido ni la ficha de una microrruta.
     function quitarPreRuta() {
-        rutaGen++;
         var habia = !!(rutaVista.length || estadoRuta);
         var textoRuta = rutaVista.filter(function (v) { return String(v).trim(); }).join(', ');
-        marcadores.clearLayers();
-        espRuta.clearLayers();
-        enRuta.forEach(function (c) { delete c.rutaEstado; delete c.rutaVisita; c.setStyle(estiloBase(c)); });
-        enRuta = [];
+        soltarRuta();
         limpiarResaltado();
-        estadoRuta = null;
-        Object.keys(visitaRuta).forEach(function (k) { delete visitaRuta[k]; });
-        rutaVista = [];
-        puestoQuitado = {};
         if (habia && $('buscar').value.trim() === textoRuta) $('buscar').value = '';
         if (MM.tieneRutaCesped(location.search)) {
             var queda = MM.sinRutaCesped(location.search);
@@ -2532,11 +2555,24 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         }
         var cont = $('ficha-contenido');
         if (habia && $('ficha').classList.contains('abierta') && cont && !cont.querySelector('.ficha-barrido, .ficha-yo')) { cerrarFicha(); map.closePopup(); }
-        if (!vencidos) $('leyenda').hidden = true;
-        else leyendaVence();
+    }
+    // Deja de pintar la pre-ruta: números, colores, leyenda y las cuadrillas que su filtro tenía ocultas. No toca el enlace
+    function soltarRuta() {
+        rutaGen++;
+        marcadores.clearLayers(); espRuta.clearLayers();
+        enRuta.forEach(function (c) { delete c.rutaEstado; delete c.rutaVisita; c.setStyle(estiloBase(c)); });
+        enRuta = [];
+        estadoRuta = null;
+        Object.keys(visitaRuta).forEach(function (k) { delete visitaRuta[k]; });
+        rutaVista = [];
+        puestoQuitado = {}; estadoSuelto = null;   // ↶ Deshacer de una ruta vieja no se mete en la siguiente
+        pintarLeyenda(null);
+        if (ocultasRuta.length) { ocultasRuta = []; mostrarCuadrillas(false); }
     }
     // «✕ Quitar todo»: deja el mapa limpio de una vez (cuadrillas, pre-ruta de césped, herramientas, predios, capas, microrrutas, guía y filtro)
     function quitarTodo() {
+        cancelarToques(true);
+        puntoCapa.clearLayers(); dirCapa.clearLayers(); capaPredios.clearLayers(); limpiarResaltado();
         if (seleccion) modoSel(false);
         if (barridoSel.length) { quitarBarridoSel(); cerrarFicha(); }
         quitarPreRuta();
@@ -2652,6 +2688,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         if (b.hasAttribute('data-todas')) {
             var todas = b.getAttribute('aria-pressed') === 'true';
             activas = todas ? [] : ordenCuad.slice();
+            if (!todas && ocultasRuta.length) mostrarEnRuta(ocultasRuta);
             return mostrarCuadrillas(!todas);
         }
         if (b.hasAttribute('data-encuadrar-abrir')) {
@@ -2664,6 +2701,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         }
         if (b.dataset.cuad) {
             var c = b.dataset.cuad, i = activas.indexOf(c);
+            if (ocultasRuta.indexOf(c) !== -1) { if (i === -1) activas.push(c); return mostrarEnRuta([c]); }
             if (i === -1) activas.push(c); else activas.splice(i, 1);
             return mostrarCuadrillas(i === -1);
         }
@@ -2687,13 +2725,13 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             var Rd = window.MapaRapido;
             if (!Rd || !Rd.revdesc) return toast('La revisión de descripciones todavía está cargando. Intente de nuevo en un momento.');
             if (movil.matches) plegarBarra(true);
-            return Rd.revdesc.lista(function (mr) { ir([mr], true, mr); });
+            return Rd.revdesc.lista(verAparte);
         }
         if (b.hasAttribute('data-rec-lista')) {
             var R = window.MapaRapido;
             if (!R || !R.recordatorios) return toast('Los recordatorios todavía están cargando. Intente de nuevo en un momento.');
             if (movil.matches) plegarBarra(true);
-            return R.recordatorios.lista(function (r) { ir([r.lote_id], true, r.lote_id); });
+            return R.recordatorios.lista(function (r) { verAparte(r.lote_id); });
         }
         if (b.hasAttribute('data-precision')) {
             verPrecision = !verPrecision;
@@ -2741,9 +2779,37 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // Filtro de la ruta que llega de Subsanaciones (leyenda de arriba): qué estados y qué cuadrillas se ven. Queda en este
     // equipo. Al empezar: solo lo que está por revisar dentro del plazo, de C2 y C4 (si la ruta no trae ninguna de las
     // cuadrillas elegidas, se ven todas sus cuadrillas)
-    var filtroRuta = leer('rapido_filtro_ruta', { est: ['pendiente'], cuad: ['2', '4'] });
+    var FR = window.FiltroRuta;
+    var filtroRuta = FR.valido(leer('rapido_filtro_ruta', null));
     function cuadsDeRuta(claves) { return claves.map(function (k) { return String(k.cuad); }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort(function (a, b) { return (Number(a) || 999) - (Number(b) || 999); }); }
-    function cuadVisible(c, presentes) { var on = filtroRuta.cuad.filter(function (x) { return presentes.indexOf(x) !== -1; }); return !on.length || on.indexOf(String(c)) !== -1; }
+    function cuadVisible(c, presentes) { return FR.visibles(filtroRuta.cuad, presentes).indexOf(String(c)) !== -1; }
+    // Desde el panel de cuadrillas: las que el filtro de la ruta tenía ocultas se vuelven a ver
+    function mostrarEnRuta(cs) {
+        filtroRuta.cuad = filtroRuta.cuad.concat(cs);
+        guardar('rapido_filtro_ruta', filtroRuta);
+        ir(rutaVista, false, null, true);
+    }
+    // La cuadrilla queda dibujada aunque el filtro de la pre-ruta la tuviera oculta
+    function prenderCuad(c) {
+        c = String(c);
+        if (activas.indexOf(c) === -1) activas.push(c);
+        if (ocultasRuta.indexOf(c) !== -1) mostrarEnRuta([c]); else mostrarCuadrillas(false);
+    }
+    // Un lote desde 🔔 recordatorios o 📝 descripciones. Con una pre-ruta puesta se abre encima, sin reemplazarla ni pasar
+    // por su filtro (que podía dejarlo sin mostrar)
+    function verAparte(id) {
+        var v = clave(id), cuad = IDX.lotes[v] || IDX.mrs[v];
+        if (!estadoRuta || !cuad) return ir([id], true, id);
+        prenderCuad(cuad);
+        asegurarCuadrilla(cuad, function () {
+            var capas = (IDX.lotes[v] ? porLote : porMr)[v] || [];
+            if (!capas.length) return;
+            resaltar(capas);
+            if (movil.matches) { plegarBarra(true); verLote(capas[0]); }
+            encuadrar(L.featureGroup(capas).getBounds(), true);
+            if (!movil.matches) verLote(capas[0]);
+        });
+    }
     // abrirId: con varios lotes, el que queda con la ficha abierta (al volver de "Texto a imagen")
     // quieto: solo repinta números y colores (p. ej. al quitar un lote de la pre-ruta), sin mover el mapa ni abrir fichas
     function ir(valores, abrirVentana, abrirId, quieto) {
@@ -2762,12 +2828,17 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         claves = claves.filter(function (k) { return k.cuad; });
         if (!claves.length) return;
         // En 🧹 Aseo no se ven los lotes: buscar uno pasa a 🌿 Césped (lo de aseo queda guardado para cuando vuelva)
-        if (modoMapa === 'aseo') { aplicarModo('cesped'); toast('Pasó a 🌿 Césped para mostrar el lote. Lo de aseo vuelve al tocar 🧹 Aseo o 🔀 Todo.'); }
-        // Activa las cuadrillas que hagan falta, sin quitar las que ya estaban
-        claves.forEach(function (k) { if (!k.esEsp && activas.indexOf(k.cuad) === -1) activas.push(k.cuad); });
+        pasarModo('cesped');
+        // Prende las cuadrillas que hagan falta, sin quitar las que ya estaban. Las que el filtro de la leyenda oculta no se
+        // dibujan (se descargan igual, para poder contarlas)
+        ocultasRuta = estadoRuta ? FR.ocultas(filtroRuta.cuad, cuadsDeRuta(claves)) : [];
+        claves.forEach(function (k) { if (!k.esEsp && ocultasRuta.indexOf(String(k.cuad)) === -1 && activas.indexOf(k.cuad) === -1) activas.push(k.cuad); });
         mostrarCuadrillas(false);
         var pendientes = claves.length;
-        claves.forEach(function (k) { (k.esEsp ? asegurarEspartillos : function (c, fn) { asegurarCuadrilla(c, fn); })(k.cuad, function () { if (--pendientes === 0) listo(); }); });
+        // Sin señal puede faltar una cuadrilla: la ruta se pinta con las demás (se completa en reintentarCargas)
+        var unaMenos = function () { if (--pendientes === 0) listo(); };
+        unaMenos.siFalla = unaMenos;
+        claves.forEach(function (k) { (k.esEsp ? asegurarEspartillos : asegurarCuadrilla)(k.cuad, unaMenos); });
         function listo() {
             if (gen !== rutaGen) return;
             var capas = [], cuenta = { pendiente: 0, vencido: 0, hecho: 0, subsanar: 0, cerrado: 0, curso: 0 }, porCuad = {}, presentes = cuadsDeRuta(claves), nVisible = 0;
@@ -2786,7 +2857,9 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
                 if (rv) est = estadoDeVisita(rv.r.ESTADO);
                 // Pendiente en el enlace pero ya revisado hoy en la app: cuenta como revisado (o por subsanar / cerrado)
                 var vh = (est === 'pendiente' || est === 'vencido') && !k.esEsp && !visitaRuta[k.v] && visitaDeHoy(cs[0]);
-                if (vh) { est = estadoDeVisita(vh.ESTADO); visitaRuta[k.v] = vh.ID; }
+                // Sin anotarla en visitaRuta: si se deshace, el lote vuelve a pendiente y otra visita de hoy se reconoce
+                if (vh) est = estadoDeVisita(vh.ESTADO);
+                var idVisita = vh ? vh.ID : visitaRuta[k.v] || '';
                 // Filtro de la leyenda: cada conteo dice cuántos hay con el otro filtro puesto (así el número es lo que se vería)
                 if (est) {
                     var cOk = cuadVisible(k.cuad, presentes), eOk = filtroRuta.est.indexOf(est) !== -1;
@@ -2794,10 +2867,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
                     if (eOk) porCuad[k.cuad] = (porCuad[k.cuad] || 0) + 1;
                     if (!cOk || !eOk) { capas = capas.filter(function (c) { return cs.indexOf(c) === -1; }); return; }
                 }
-                nVisible++;
+                if (cs.length) nVisible++;   // los de una cuadrilla que no cargó no gastan número
                 if (k.esEsp) cs.forEach(function (c) { espRuta.addLayer(c); });
                 if (est) {
-                    cs.forEach(function (c) { c.rutaEstado = est; c.rutaVisita = visitaRuta[k.v] || ''; c.setStyle(ESTILO_RUTA[est]); enRuta.push(c); });
+                    cs.forEach(function (c) { c.rutaEstado = est; c.rutaVisita = idVisita; c.setStyle(estiloBase(c)); enRuta.push(c); });
                     // Los pendientes encima, para que no los tape un lote vecino ya revisado
                     if (est === 'pendiente' || est === 'vencido') cs.forEach(function (c) { c.bringToFront(); });
                 }
@@ -2834,7 +2907,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     }
     // ✕ Quitar de la pre-ruta (src/mapa/rapido.js, evento «preruta-quitado»): el lote sale también de la ruta que se está
     // viendo y del enlace (al recargar no vuelve); con ↶ Deshacer (detail.volver) regresa a su puesto
-    var puestoQuitado = {}, rutaVista = [], rutaGen = 0;
+    var puestoQuitado = {}, estadoSuelto = null, rutaVista = [], rutaGen = 0;
     window.addEventListener('preruta-quitado', function (e) {
         var d = e.detail || {}, id = clave(d.id), q = new URLSearchParams(location.search), param = q.get('lote') ? 'lote' : q.get('mr') ? 'mr' : '';
         if (!id || !rutaVista.length && !d.volver) return;
@@ -2843,6 +2916,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             if (i !== -1 || !(id in puestoQuitado)) return;
             lista.splice(Math.min(puestoQuitado[id], lista.length), 0, d.id);
             delete puestoQuitado[id];
+            if (!estadoRuta && estadoSuelto) { estadoRuta = estadoSuelto; estadoSuelto = null; }
         } else {
             if (i === -1) return;
             puestoQuitado[id] = i;
@@ -2859,12 +2933,10 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         rutaVista = lista;
         $('buscar').value = lista.join(', ');
         if (lista.length) return ir(lista, false, null, true);
-        // Era el último: la ruta deja de pintarse
-        marcadores.clearLayers(); espRuta.clearLayers();
-        enRuta.forEach(function (c) { delete c.rutaEstado; delete c.rutaVisita; c.setStyle(estiloBase(c)); });
-        enRuta = [];
-        estadoRuta = null;
-        pintarLeyenda(null);
+        // Era el último: la ruta deja de pintarse, pero ↶ Deshacer la trae con sus colores
+        var suelto = estadoRuta;
+        soltarRuta();
+        puestoQuitado[id] = 0; estadoSuelto = suelto;
     });
     // Mismo formato que IDX: mayúsculas y lotes sin ceros a la izquierda
     function clave(v) { v = String(v || '').trim().toUpperCase(); return /^\d+$/.test(v) ? String(+v) : v; }
@@ -2898,7 +2970,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         }).join('');
         if (!fil) { $('leyenda').innerHTML = estados; return; }
         var cuads = fil.presentes.length > 1 ? '<span class="ley-sep"></span>' + fil.presentes.map(function (c) {
-            var on = filtroRuta.cuad.indexOf(c) !== -1 && fil.presentes.some(function (x) { return filtroRuta.cuad.indexOf(x) !== -1; });
+            var on = cuadVisible(c, fil.presentes);   // tachada = de verdad no se ve
             return '<button type="button" class="ley-chip" data-ley-cuad="' + esc(c) + '" aria-pressed="' + on + '" title="Mostrar u ocultar los lotes de esta cuadrilla"><span class="punto" style="background:' + (c === 'esp' ? ESTILOS_CAPA.espartillos.color : colorCuadrilla(c)) + '"></span>' +
                 (c === 'sin' ? 'S/C' : c === 'esp' ? 'Esp' : 'C' + esc(c)) + ' · ' + (fil.porCuad[c] || 0) + '</button>';
         }).join('') : '';
@@ -2912,11 +2984,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             if (i === -1) filtroRuta.est.push(e); else filtroRuta.est.splice(i, 1);
         } else {
             var c = b.dataset.leyCuad, pres = Array.prototype.map.call($('leyenda').querySelectorAll('[data-ley-cuad]'), function (x) { return x.dataset.leyCuad; });
-            // Si se estaban viendo todas porque ninguna elegida venía en la ruta, el primer toque deja solo esa
-            var on = filtroRuta.cuad.filter(function (x) { return pres.indexOf(x) !== -1; });
-            if (!on.length) filtroRuta.cuad = filtroRuta.cuad.concat([c]);
-            else if (on.indexOf(c) === -1) filtroRuta.cuad.push(c);
-            else filtroRuta.cuad = filtroRuta.cuad.filter(function (x) { return x !== c; });
+            filtroRuta.cuad = FR.alternar(filtroRuta.cuad, pres, c);
         }
         guardar('rapido_filtro_ruta', filtroRuta);
         ir(rutaVista, false, null, true);
@@ -3035,8 +3103,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         var ll = L.latLng(c.lat, c.lng), txt = c.lat.toFixed(5) + ', ' + c.lng.toFixed(5);
         // Coordenadas mal escritas que coordenadas.js arregló: se dice qué se cambió
         var aviso = (c.corregida ? ' Se escribió ' + c.escrita + ' (' + c.corregida + '); se buscó ' + txt + '.' : '') + (c.nota || '');
-        estadoRuta = null;
-        marcadores.clearLayers(); espRuta.clearLayers();
+        soltarRuta();
         puntoCapa.clearLayers();
         // Al tocarlo: "Estoy aquí" toma el punto buscado como su ubicación (en el computador la del navegador sale por la
         // red y puede estar a kilómetros)
@@ -3050,7 +3117,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         // Solo se cargan las cuadrillas cuyo recuadro (con margen) incluye el punto
         var cuads = ordenCuad.filter(function (k) { return L.latLngBounds(IDX.cuadrillas[k].b).pad(0.05).contains(ll); });
         if (!cuads.length) { map.setView(ll, 17); return toast('El punto ' + txt + ' queda fuera de la zona de los lotes.' + aviso); }
-        cuads.forEach(function (k) { if (activas.indexOf(k) === -1) activas.push(k); });
+        if (modoMapa !== 'aseo') cuads.forEach(function (k) { if (activas.indexOf(k) === -1) activas.push(k); });   // en 🧹 Aseo no se prenden lotes
         mostrarCuadrillas(false);
         map.setView(ll, 18);
         var faltan = cuads.length;
@@ -3107,7 +3174,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
             if (!ZONA_FOTO.contains(ll)) {
                 throw new Error('La coordenada leída (' + c.texto + ') queda fuera de Medellín. Puede que el lector se haya equivocado en un número: corríjala en el buscador y pulse Buscar.');
             }
-            estadoRuta = null;
+            soltarRuta();
             map.setView(ll, 18);
             ponerPin(ll);
             toast(c.dudosa ? '📌 Pin puesto, pero la lectura de la foto no es segura: compare la coordenada del buscador con la de la foto y corríjala si hace falta.'
@@ -3219,7 +3286,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         }
         quitarBarridoSel();
         puntoCapa.clearLayers();
-        estadoRuta = null; // búsqueda a mano: deja de pintar la pre-ruta
+        soltarRuta(); // búsqueda a mano: deja de pintar la pre-ruta
         ir(partes, true);
         $('buscar').blur();
     }
@@ -3276,7 +3343,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     function abrirBarrio(s) {
         var cuads = (s.cuads || []).filter(function (c) { return IDX.cuadrillas[c]; });
         if (!cuads.length) return toast('No hay lotes de ' + s.etiqueta);
-        if (modoMapa === 'aseo') { aplicarModo('cesped'); toast('Pasó a 🌿 Césped para mostrar el lote. Lo de aseo vuelve al tocar 🧹 Aseo o 🔀 Todo.'); }
+        pasarModo('cesped');
         cuads.forEach(function (c) { if (activas.indexOf(c) === -1) activas.push(c); });
         mostrarCuadrillas(false);
         var pend = cuads.length, q = sinTildes(s.valor);
@@ -3795,7 +3862,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
                 encuadrar(b, false);
                 // Lotes del contrato que lo tocan: se cargan las cuadrillas de esa zona
                 var cuads = ordenCuad.filter(function (k) { return L.latLngBounds(IDX.cuadrillas[k].b).intersects(b); });
-                cuads.forEach(function (k) { if (activas.indexOf(k) === -1) activas.push(k); });
+                if (modoMapa !== 'aseo') cuads.forEach(function (k) { if (activas.indexOf(k) === -1) activas.push(k); });   // en 🧹 Aseo no se prenden lotes
                 mostrarCuadrillas(false);
                 var faltan = cuads.length;
                 var listo = function () {
@@ -3964,7 +4031,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         var af = ev.target.closest('[data-area-filtro]');
         if (af) { var kv = af.dataset.areaFiltro.split(':'); filtroAreas[kv[0]] = kv[0] === 'mias' ? kv[1] === 'true' : kv[1]; return verAreas(); }
         var ai = ev.target.closest('[data-area-ir]');
-        if (ai) { var a = areasVistas[+ai.dataset.areaIr]; if (a) { map.closePopup(); cerrarFicha(); estadoRuta = null; $('buscar').value = a.l || a.m; ir([a.l || a.m], true); } }
+        if (ai) { var a = areasVistas[+ai.dataset.areaIr]; if (a) { map.closePopup(); cerrarFicha(); soltarRuta(); $('buscar').value = a.l || a.m; ir([a.l || a.m], true); } }
     }, true);
     pintarBuscador();
     pintarControlPrivados();
@@ -4036,7 +4103,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
         panel.hidden = !coloresAbierta;
         if (!coloresAbierta) return;
         var filas = [], fila = function (m, txt) { filas.push('<div class="cl-fila">' + m + '<span>' + txt + '</span></div>'); };
-        activas.forEach(function (c) { fila(muestra('relleno', colorCuadrilla(c)), c === 'sin' ? 'Lotes sin cuadrilla' : 'Lotes de la cuadrilla ' + esc(c)); });
+        cuadsVistas().forEach(function (c) { fila(muestra('relleno', colorCuadrilla(c)), c === 'sin' ? 'Lotes sin cuadrilla' : 'Lotes de la cuadrilla ' + esc(c)); });
         if (activas.length && vencidos) fila('⏰', 'Vencidos: los colores están en la barra de arriba');
         var LEY = {
             comunas: ['linea', '#e41a1c', 'Comunas (límite)'], operativos: ['relleno', 'rgb(237,171,21)', 'Operativos'], rutas_sif: ['linea', '#e5f214', 'Rutas SIF'],
@@ -4382,6 +4449,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // ?tramo=<id> (desde tramos.html): prende la capa, trae el tramo y lo muestra o lo ubica
     function abrirTramoUrl(id) {
         trForzado = id;
+        pasarModo('aseo');
         if (!trOn) { trOn = true; guardar('rapido_tramos', true); pintarTramos(); }
         if (!window.TramosRevisar) return window.addEventListener('tramos-lista', function () { abrirTramoUrl(id); }, { once: true });
         sincronizarTramos(id).then(function (r) {
@@ -4416,9 +4484,11 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     $('btn-completo').href = 'mapa_rapido.html' + location.search; // el mapa completo también entiende ?lote= y ?mr=
     // 🔀 Modo con que abre (?modo=, o el que pide el enlace: lotes → césped, tramo/punto/guía → aseo)
     var modoAbre = MM.deEnlace(function (k) { return q.get(k); }, modoMapa);
-    if (modoAbre !== modoMapa) {
+    var cambiaModo = modoAbre !== modoMapa;
+    // También sin cambiar de modo: lo que quedó prendido del otro trabajo se apaga y se guarda aparte
+    if (cambiaModo || modoAbre !== 'todo') {
         aplicarModo(modoAbre, true);
-        if (!q.get('modo')) setTimeout(function () { toast({ todo: 'Abrió en 🔀 Todo', cesped: 'Abrió en 🌿 Césped', aseo: 'Abrió en 🧹 Aseo' }[modoAbre] + ' por el enlace. Cambie el modo arriba del panel de capas.'); }, 400);
+        if (cambiaModo && !q.get('modo')) setTimeout(function () { toast({ todo: 'Abrió en 🔀 Todo', cesped: 'Abrió en 🌿 Césped', aseo: 'Abrió en 🧹 Aseo' }[modoAbre] + ' por el enlace. Cambie el modo arriba del panel de capas.'); }, 400);
     }
     pintarChips();
     if (q.get('c')) activas = q.get('c').split(',').filter(function (c) { return IDX.cuadrillas[c]; });
@@ -4476,7 +4546,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
     // ✏️ Dibujar partes del lote desde 📝 Revisar la descripción (src/mapa/manto_dibujo_ui.js)
     window.MapaDibujo = { map: map, L: L, toast: toast, asegurar: asegurarCuadrilla,
         capas: function (mr) { return porMr[mr] || []; },
-        prender: function (c) { if (activas.indexOf(c) === -1) { activas.push(c); mostrarCuadrillas(false); } } };
+        prender: prenderCuad };
     MantoVerde.iniciar({ map: map, L: L, toast: toast, decodificar: decodificar, asegurar: asegurarCuadrilla,
         capas: function (mr) { return porMr[mr] || []; },
         prender: function (c) { if (activas.indexOf(c) === -1) { activas.push(c); mostrarCuadrillas(false); } } });

@@ -72,3 +72,21 @@ test('modos: el enlace decide con qué modo abre', () => {
     assert.equal(M.deEnlace(enlace({ critico: 'c:1', lote: '5' }), 'aseo'), 'todo', 'si pide de los dos, todo');
     assert.equal(M.deEnlace(enlace({}), 'aseo'), 'aseo', 'sin enlace sigue el que tenía');
 });
+
+test('modos: para mostrar algo del otro trabajo se cambia de modo, sin perder la pre-ruta', () => {
+    assert.equal(M.destino('cesped', 'aseo', false), 'aseo');
+    assert.equal(M.destino('cesped', 'aseo', true), 'todo', 'con pre-ruta no pasa a Aseo, que la quitaría');
+    assert.equal(M.destino('aseo', 'cesped', true), 'cesped');
+    assert.equal(M.destino('cesped', 'ambos', false), 'cesped');
+    assert.equal(M.destino('todo', 'aseo', true), 'todo');
+});
+
+test('modos: una capa de aseo que quedó prendida en Césped se apaga y se suma a lo guardado', () => {
+    const g = { aseo: { capas: ['barrido_tarde'], tramos: true, guia: { on: ['llantas'], hoy: false } } };
+    const r = M.cambiar({ cuadrillas: ['2'], capas: ['barrido_dom', 'comunas'], tramos: false, guia: { on: [], hoy: false } }, g, 'cesped');
+    assert.deepEqual(plano(r.estado.capas), ['comunas']);
+    assert.deepEqual(plano(r.estado.cuadrillas), ['2']);
+    assert.deepEqual(plano(r.guardado.aseo), { capas: ['barrido_tarde', 'barrido_dom'], tramos: true, guia: { on: ['llantas'], hoy: false } });
+    const a = M.cambiar({ cuadrillas: ['3'], capas: [], predios: {}, vencidos: false }, { cesped: { capas: ['espartillos'], cuadrillas: ['2'], predios: { publico: true }, especiales: true, vencidos: false } }, 'aseo');
+    assert.deepEqual(plano(a.guardado.cesped), { capas: ['espartillos'], cuadrillas: ['2', '3'], predios: { publico: true }, especiales: true, vencidos: false });
+});

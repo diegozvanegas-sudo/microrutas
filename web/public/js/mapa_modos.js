@@ -45,7 +45,31 @@
         return actual;
     }
 
+    // Modo al que hay que pasar para mostrar algo de un grupo. Con una pre-ruta puesta no se pasa a 🧹 Aseo (la quitaría): 🔀 Todo
+    function destino(modo, grupo, hayRuta) {
+        modo = valido(modo);
+        if (ve(modo, grupo)) return modo;
+        return valido(grupo === 'aseo' && hayRuta ? 'todo' : grupo);
+    }
+
     function copia(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+    // Junta lo que ya estaba guardado con lo que se acaba de apagar, sin repetir
+    function unir(a, b) {
+        if (!a) return b;
+        var lista = function (x, y) { return (x || []).concat((y || []).filter(function (v) { return (x || []).indexOf(v) === -1; })); };
+        var r = { capas: lista(a.capas, b.capas) };
+        if (b.predios) {
+            r.cuadrillas = lista(a.cuadrillas, b.cuadrillas);
+            r.predios = Object.assign({}, a.predios, b.predios);
+            r.especiales = !!(a.especiales || b.especiales);
+            r.vencidos = !!(a.vencidos || b.vencidos);
+        } else {
+            var ga = a.guia || {}, gb = b.guia || {};
+            r.tramos = !!(a.tramos || b.tramos);
+            r.guia = { on: lista(ga.on, gb.on), hoy: !!(ga.hoy || gb.hoy) };
+        }
+        return r;
+    }
     function hayAlgo(g, e) {
         if (!e) return false;
         var capas = (e.capas || []).length;
@@ -99,10 +123,10 @@
             }
             e.capas = e.capas.filter(function (k) { return grupoCapa(k) !== grupo; });
             // Si no había nada prendido, se deja lo que ya estaba guardado de antes
-            if (hayAlgo(grupo, sale)) g[grupo] = sale;
+            if (hayAlgo(grupo, sale)) g[grupo] = unir(g[grupo], sale);
         });
         return { estado: e, guardado: g };
     }
 
-    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, cambiar: cambiar };
+    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, destino: destino, cambiar: cambiar };
 })(typeof window !== 'undefined' ? window : this);
