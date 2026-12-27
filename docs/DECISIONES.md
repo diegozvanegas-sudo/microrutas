@@ -38,3 +38,8 @@ La visita sin señal se guarda en este equipo (`subsanaciones_visitas_cola`, id 
 - **Qué:** las adiciones (zona verde que falta en un lote, o lote nuevo) se hacen en 📐 Descuentos y adiciones y se guardan en la tabla `descuentos`, con tipo `adicion_…`.
 - **Por qué no una tabla o sección aparte:** reutiliza el dibujo en el mapa, las imágenes, el PDF/Word, las fotos y el historial sin duplicar código; la tabla ya guarda `tipo` como texto libre y `filas` como JSON, así que no hace falta migración.
 - **Cuidado:** todo lo que lea la tabla debe distinguir la clase por el prefijo `adicion_` (hoy: `src/descuentos/tipos.js` → `esAdicion` y `src/mapa/ficha.js` → `esAdicion`). Si no, restaría las adiciones.
+
+## 2026-12-27 · Cierres de seguridad (0054)
+- **Qué:** contraseña nueva cierra sesiones; cuenta desactivada no lee al instante (`es_admin`, `tiene_app`); el dueño de descuentos y reportes de ejecución no cambia; el número de la visita lo pone la base; tope de 30 preguntas a Claude por persona y 100 entre todos al día; avisos al administrador en ☀️ Mi día (`admin_alertas`).
+- **Por qué así:** todo se decide en la base, no en la página. Los avisos salen de lo que la base ya registra, sin servicio externo: los ingresos fallidos y los errores del servidor NO salen ahí, se miran en Supabase › Logs.
+- **Cuidado:** cambiar la contraseña impide renovar la sesión, pero el permiso ya entregado sirve hasta vencer (en Supabase, 1 hora si no se cambió). Ante un celular robado, primero desactivar la cuenta: eso corta al instante.
