@@ -18,7 +18,7 @@ import { examinar, fotosAPdf } from '../subsanaciones/fotospdf.js';
 import { descargar } from '../subsanaciones/zippdf.js';
 import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, conectar, desconectar, subirPdf, nombreCarpeta, ID_CLIENTE, carpetaPrincipal, fijarCarpetaPrincipal, ultimaCarpeta, PRINCIPAL } from '../drive.js';
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
-import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viasMarcadas, marcarVia, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
+import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viaMarcada, marcarVia, marcarVias, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
 import { GUIA, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES, eliminarRevision, tieneDatos } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
@@ -582,13 +582,13 @@ function pintarBase(elegidas) {
     var porZona = viasPorZona(baseInfo), vias = $('r-vias').value;
     var zonas = Object.keys(porZona).filter(Boolean).sort(function (a, b) { return (zonasDia.indexOf(a) === -1) - (zonasDia.indexOf(b) === -1) || ordenZonasBase(a, b); });
     $('rb-vias').innerHTML = zonas.length ? zonas.map(function (z) {
-        var marcadas = viasMarcadas(vias, z).map(function (v) { return v.toLowerCase(); }), lista = porZona[z];
-        var n = lista.filter(function (v) { return marcadas.indexOf(v.toLowerCase()) !== -1; }).length;
+        var lista = porZona[z], puesta = function (v) { return viaMarcada(vias, z, v); }, n = lista.filter(puesta).length;
         return '<details class="rb-zona" data-rb-zona="' + z + '"' + ((z in rbAbierta ? rbAbierta[z] : zonasDia.indexOf(z) !== -1 || n) ? ' open' : '') + '><summary>Zona ' + esc(z) +
             ' <span class="rb-cuenta">' + n + ' de ' + lista.length + '</span>' + (zonasDia.indexOf(z) !== -1 ? '<span class="rb-hoy">revisada hoy</span>' : '') + '</summary>' +
             '<div class="rb-chks">' + lista.map(function (v) {
-                return '<label class="rb-chk"><input type="checkbox" data-rb-via="' + esc(v) + '" data-zona="' + z + '"' + (marcadas.indexOf(v.toLowerCase()) !== -1 ? ' checked' : '') + '>' + esc(v) + '</label>';
-            }).join('') + '<button type="button" class="secundario pequeno rb-todas" data-rb-todas="' + z + '">' + (n === lista.length ? 'Quitar todas' : 'Marcar todas') + '</button></div></details>';
+                return '<label class="rb-chk"><input type="checkbox" data-rb-via="' + esc(v) + '" data-zona="' + z + '"' + (puesta(v) ? ' checked' : '') + '>' + esc(v) + '</label>';
+            }).join('') + '<button type="button" class="secundario pequeno rb-todas" data-rb-todas="' + z + '" data-si="1"' + (n === lista.length ? ' disabled' : '') + '>☑ Marcar todas</button>' +
+            '<button type="button" class="secundario pequeno rb-todas" data-rb-todas="' + z + '"' + (n ? '' : ' disabled') + '>☐ Quitar todas</button></div></details>';
     }).join('') : '<span class="rb-vacio">📚 Las vías de cada zona se cargan en ⋯ Más › Base de información y aquí salen para marcar.</span>';
     var frases = function (clases, campo) {
         var texto = $('r-' + campo).value;
@@ -816,10 +816,8 @@ function arrancarEventos() {
         var f = ev.target.closest('[data-rb-frase]'), todas = ev.target.closest('[data-rb-todas]');
         if (f) ponerEnCampo(f.dataset.campo, alternarRenglon($('r-' + f.dataset.campo).value, f.dataset.rbFrase));
         if (todas) {
-            var z = todas.dataset.rbTodas, lista = viasPorZona(baseInfo)[z] || [], t = $('r-vias').value;
-            var marcadas = viasMarcadas(t, z).map(function (v) { return v.toLowerCase(); }), todasYa = lista.every(function (v) { return marcadas.indexOf(v.toLowerCase()) !== -1; });
-            lista.forEach(function (v) { t = marcarVia(t, z, v, !todasYa); });
-            ponerEnCampo('vias', t);
+            var z = todas.dataset.rbTodas;
+            ponerEnCampo('vias', marcarVias($('r-vias').value, z, viasPorZona(baseInfo)[z] || [], !!todas.dataset.si));
         }
     });
     $('r-extras').addEventListener('toggle', function (ev) {

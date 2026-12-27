@@ -1,5 +1,6 @@
 // Revisión de LV, RyT y plan de choque, y reporte de Despacho: checklists y textos para WhatsApp.
 // Sin nada de la página, para probarlo con npm test.
+import { listaVias, viasSinRepetir } from '../base_info.js';
 
 export var TIPOS = { lv: 'Limpieza vial', ryt: 'Recolección y transporte', plan: 'Plan de choque' };
 export var TURNOS = ['Mañana', 'Diurno', 'Intermedio', 'Tarde', 'Noche'];
@@ -247,7 +248,7 @@ export function textoActividades(revisiones, op) {
         var rutas = unicos(lv.filter(function (r) { return limpio(r.zona) === z; }).map(function (r) { return r.ruta; }));
         items.push('Verificación de rutas de barrido' + (z ? ' – Zona ' + z : '') + ': Se realizó la inspección de ' + cantidad(rutas.length) + (rutas.length === 1 ? ' ruta' : ' rutas') + ' de barrido: ' + rutas.join(', ') + '.');
     });
-    if (limpio(op.vias)) items.push('Verificación de vías principales: ' + limpio(op.vias));
+    if (limpio(op.vias)) items.push('Verificación de vías principales: ' + viasSinRepetir(limpio(op.vias)));
     if (limpio(op.rcd)) items.push('Reporte de novedades RCD y voluminosos: ' + limpio(op.rcd));
     if (plan.length) {
         var sectores = unicos(plan.map(function (r) { return r.ruta; }));
@@ -279,7 +280,6 @@ export function textoActividades(revisiones, op) {
 // Reporte de domingos y festivos, parcial o final: por zona, con las rutas en lista, y las vías principales recorridas.
 // En "otras", un renglón que empieza por "Zona 5:" va dentro de esa zona; los demás, al final
 var MESES_REPORTE = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-function renglones(t) { return String(t || '').split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
 export function textoDomingo(revisiones, op) {
     op = op || {};
     var enZona = {}, sueltas = [];
@@ -297,7 +297,7 @@ export function textoDomingo(revisiones, op) {
         return [z ? '*Zona ' + z + '*' : '*Sin zona*'].concat(enZona[z] || [], lista(z, 'lv', 'ruta de LV', 'rutas de LV', ruta), lista(z, 'ryt', 'ruta de RyT', 'rutas de RyT', nombreRevision),
             lista(z, 'plan', 'plan de choque', 'planes de choque', ruta)).filter(Boolean).join('\n\n');
     });
-    var vias = renglones(op.vias);
+    var vias = listaVias(op.vias);
     if (vias.length) partes.push('Se realizó recorrido por vías principales tales como:\n' + vias.map(function (v) { return '- ' + v; }).join('\n'));
     if (String(op.rcd || '').trim()) partes.push('RCD y voluminosos: ' + op.rcd.trim());
     if (sueltas.length) partes.push(sueltas.join('\n'));
@@ -350,7 +350,7 @@ export function textoDetalle(todas, op) {
     });
     if (String(op.rcd || '').trim()) partes.push('*RCD y voluminosos:*\n' + lineas(op.rcd).map(punto).join('\n'));
     if (adicional.length) partes.push('*Adicional*\n' + adicional.map(punto).join('\n'));
-    var vias = renglones(op.vias);
+    var vias = listaVias(op.vias);
     if (vias.length) partes.push('*Vías principales*:\n' + vias.join(', '));
     if (!partes.length) return '';
     var nov = [];
@@ -402,12 +402,12 @@ export function textoZonasDespacho(todas, op) {
         if (lv.length) sec.push((lv.length === 1 ? 'Se realiza la verificación de la siguiente ruta de limpieza vial:' : 'Se realiza la verificación de las siguientes rutas de limpieza vial:') + '\n\n' + lv.map(guion).join('\n'));
         if (ryt.length) sec.push('Se realiza verificación de ' + (ryt.length === 1 ? 'la ruta ' : 'las rutas ') + ultimoY(ryt) + ' de recolección y transporte.');
         if (plan.length) sec.push((plan.length === 1 ? 'Se realiza verificación del plan de choque:' : 'Se realiza verificación de los siguientes planes de choque:') + '\n\n' + plan.map(guion).join('\n'));
-        var v = renglones((vias.enZona[z] || []).join(','));
+        var v = listaVias((vias.enZona[z] || []).join(','));
         if (v.length) sec.push('Se realiza recorrido por vías principales del sector, tales como, ' + conPunto(v.join(', ')));
         (otras.enZona[z] || []).forEach(function (l) { sec.push(conPunto(l)); });
         partes.push(sec.join('\n\n'));
     });
-    var vSueltas = renglones(vias.sueltas.join(','));
+    var vSueltas = listaVias(vias.sueltas.join(','));
     if (vSueltas.length) partes.push('Se realiza recorrido por vías principales, tales como, ' + conPunto(vSueltas.join(', ')));
     if (otras.sueltas.length) partes.push('*Otras actividades*\n\n' + otras.sueltas.map(guion).join('\n'));
     if (!partes.length) return '';

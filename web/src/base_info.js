@@ -7,7 +7,11 @@
 //   viasPorZona(filas)              -> { '2': ['Carrera 65', …], … } en su orden
 //   mensajesDe(filas, clase, zonas) -> textos de esa clase, primero los de esas zonas y luego los de cualquier zona
 //   viasMarcadas(texto, zona)       -> vías que ya están en el renglón «Zona N: …» del texto
+//   viaMarcada(texto, zona, via)    -> si esa vía ya está en su renglón
 //   marcarVia(texto, zona, via, si) -> el texto con la vía puesta o quitada de su renglón «Zona N: …»
+//   marcarVias(texto, zona, vias, si) -> lo mismo con varias a la vez («Marcar todas» y «Quitar todas»)
+//   listaVias(texto)                -> las vías de todo el texto, una vez cada una y sin el «Zona N:»
+//   viasSinRepetir(texto)           -> el texto sin vías repetidas en cada renglón «Zona N: …» (lo demás no se toca)
 //   agregarRenglon(texto, frase)    -> el texto con la frase en un renglón aparte (si no estaba)
 
 export var CLASES = [
@@ -64,7 +68,25 @@ export function mensajesDe(filas, clase, zonas) {
 
 // ---------- Renglones «Zona N: vía, vía» (así los lee el reporte por zonas) ----------
 var RENGLON_ZONA = /^\s*zona\s*(\d+)\s*[:-]\s*(.*)$/i;
-function partesVia(resto) { return String(resto || '').split(/\s*,\s*/).map(limpio).filter(Boolean); }
+// La coma dentro de un paréntesis es parte de la vía: «Carabobo (Carrera 52, costados oriental y occidental)».
+// Un paréntesis sin cerrar cuenta como una letra más, para que no se trague las vías que siguen
+function sinRepetir(vias) {
+    var vistas = {};
+    return vias.map(limpio).filter(function (v) { var k = sinTildes(v); if (!k || vistas[k]) return false; vistas[k] = 1; return true; });
+}
+function partesVia(resto) { return sinRepetir(String(resto || '').match(/(?:\([^()\n]*\)|[^,])+?(?=,|$)/g) || []); }
+export function listaVias(texto) {
+    return sinRepetir([].concat.apply([], String(texto || '').split('\n').map(function (l) {
+        var m = RENGLON_ZONA.exec(l);
+        return (m ? m[2] : l).match(/(?:\([^()]*\)|[^,;])+?(?=[,;]|$)/g) || [];
+    })));
+}
+export function viasSinRepetir(texto) {
+    return String(texto || '').split('\n').map(function (l) {
+        var m = RENGLON_ZONA.exec(l);
+        return m ? 'Zona ' + m[1] + ': ' + partesVia(m[2]).join(', ') : l;
+    }).join('\n');
+}
 export function viasMarcadas(texto, zona) {
     var out = [];
     String(texto || '').split('\n').forEach(function (l) {
@@ -73,16 +95,25 @@ export function viasMarcadas(texto, zona) {
     });
     return out;
 }
+// Una vía escrita con coma suelta («Calle 10, costado norte») queda en dos partes: está marcada si están todas
+export function viaMarcada(texto, zona, via) {
+    var ya = viasMarcadas(texto, zona).map(sinTildes), partes = partesVia(via);
+    return !!partes.length && partes.every(function (p) { return ya.indexOf(sinTildes(p)) !== -1; });
+}
+export function marcarVias(texto, zona, vias, si) {
+    return (vias || []).reduce(function (t, v) { return marcarVia(t, zona, v, si); }, texto || '');
+}
 export function marcarVia(texto, zona, via, si) {
     zona = String(zona); via = limpio(via);
+    var suyas = partesVia(via).map(sinTildes);
     var lineas = String(texto || '').split('\n'), hecho = false;
     lineas = lineas.map(function (l) {
         var m = RENGLON_ZONA.exec(l);
         if (!m || m[1] !== zona || hecho) return l;
         hecho = true;
-        var vias = partesVia(m[2]), ya = vias.some(function (v) { return sinTildes(v) === sinTildes(via); });
-        if (si && !ya) vias.push(via);
-        if (!si) vias = vias.filter(function (v) { return sinTildes(v) !== sinTildes(via); });
+        var vias = partesVia(m[2]);
+        if (si) vias = partesVia(vias.concat(via).join(', '));
+        else vias = vias.filter(function (v) { return suyas.indexOf(sinTildes(v)) === -1; });
         return vias.length ? 'Zona ' + zona + ': ' + vias.join(', ') : null;
     }).filter(function (l) { return l !== null; });
     if (!hecho && si) {
