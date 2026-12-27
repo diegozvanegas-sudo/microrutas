@@ -1100,10 +1100,13 @@ def _ejecutar_claude_plan(claude_exe, modelo, prompt, esquema, archivo_sistema, 
     """Corre Claude Code (plan Pro/Max) en 'carpeta' con permiso solo de leer imágenes y devuelve
     el JSON que cumple 'esquema'. Lanza LimiteAlcanzado si se acabó el uso o no hay sesión.
     También lo usa revision_carpetas.py."""
+    # Solo Read, y solo dentro de 'carpeta'. NO usar --allowedTools: aprueba leer cualquier archivo del PC, y una foto
+    # puede traer órdenes escritas. Mismas opciones de scripts/asistente/datos.mjs
     cmd = [claude_exe, "-p", "--output-format", "json",
            "--json-schema", json.dumps(esquema, separators=(",", ":")),
            "--append-system-prompt-file", archivo_sistema,
-           "--allowedTools", "Read", "--permission-mode", "dontAsk", "--model", modelo]
+           "--tools", "Read", "--strict-mcp-config", "--restricted", "--safe-mode", "--no-session-persistence",
+           "--disable-slash-commands", "--permission-mode", "dontAsk", "--model", modelo]
     entorno = {k: v for k, v in os.environ.items()
                if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
     try:

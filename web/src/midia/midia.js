@@ -63,6 +63,14 @@ export function dePreruta(paradas, visitas) {
     return bloque('🗺️ Pre-ruta', 'subsanaciones.html', filas, filas.length ? Object.keys(por).reduce(function (t, c) { return t + por[c].faltan.length; }, 0) : 0,
         (paradas || []).length ? 'Todos los lotes de la pre-ruta están revisados.' : 'No hay pre-ruta cargada.');
 }
+// 🛡 Solo el administrador (función admin_alertas, 0054). filas: { clase, texto, cuando }
+export function deAlertas(filas) {
+    var b = bloque('🛡 Avisos de seguridad', 'usuarios.html', (filas || []).map(function (a) {
+        return { texto: a.texto, detalle: diaBogota(a.cuando).split('-').reverse().join('/'), urgente: a.clase !== 'tope', href: a.clase === 'tope' ? 'preguntar.html' : a.clase === 'borrados' ? 'subsanaciones.html' : 'usuarios.html' };
+    }), null, 'Nada raro en los últimos 3 días.');
+    if (b.total > TOPE) b.nota = 'Hay ' + (b.total - TOPE) + ' más.';
+    return b;
+}
 // Los más viejos primero: son los que vencen antes
 export function dePqr(filas, hoy) {
     return bloque('📝 PQR abiertos', 'pqr.html', (filas || []).slice().sort(function (a, b) { return String(a.fecha_pqr || '9').localeCompare(String(b.fecha_pqr || '9')); }).map(function (p) {

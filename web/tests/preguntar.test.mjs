@@ -130,3 +130,9 @@ test('lista: escapa la pregunta, ofrece volver a preguntar si falló y pliega la
     assert.equal(textoCuenta(ps), '2 conversaciones');
     assert.ok(htmlLista([]).includes('Todavía no ha preguntado'));
 });
+
+test('asistente: la consola del PC no muestra lo que escribió la persona', () => {
+    const registros = fs.readFileSync(new URL('../../scripts/asistente/trabajador.mjs', import.meta.url), 'utf8').split('\n').filter((l) => /\blog\(/.test(l));
+    assert.ok(registros.length > 3);
+    for (const l of registros) assert.doesNotMatch(l, /q\.texto(?!\.length)/);
+});

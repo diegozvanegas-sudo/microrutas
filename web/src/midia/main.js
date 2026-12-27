@@ -10,10 +10,10 @@ import { textoError } from '../errores.js';
 import { LLAVE_PUBLICA, estadoAvisos, activarAvisos, quitarAvisos } from '../avisos.js';
 import { aRegistro } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
-import { deVisitas, deRecordatorios, dePendientes, dePreruta, dePqr } from './midia.js';
+import { deVisitas, deRecordatorios, dePendientes, dePreruta, dePqr, deAlertas } from './midia.js';
 
 var $ = function (id) { return document.getElementById(id); };
-var usuario = null, pedido = 0;
+var usuario = null, pedido = 0, admin = false;
 
 function datos(r) { if (r.error) throw r.error; return r.data || []; }
 async function visitas() {
@@ -37,6 +37,12 @@ var BLOQUES = [
     ['mapa', '🔔 Recordatorios de lote', async function () { return deRecordatorios(datos(await supabase.from('lotes_recordatorios').select('lote_id, mr, lote, motivo, texto, fecha_limite, estado, creado').eq('estado', 'pendiente').limit(500)), hoy()); }],
     ['pqr', '📝 PQR abiertos', async function () { return dePqr(datos(await supabase.from('pqrs').select('radicado, nombre, direccion, fecha_pqr').eq('usuario', usuario.id).eq('estado', 'abierto').limit(500)), hoy()); }]
 ];
+// Sin la función en la base (0054) no sale nada
+async function alertas() {
+    var r = await supabase.rpc('admin_alertas');
+    if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) return '';
+    return html(deAlertas(datos(r)));
+}
 function html(b) {
     return '<section class="tarjeta md-bloque"><h2>' + b.titulo + ' <span class="sub">' + (b.total || '') + '</span></h2>' +
         (b.filas.length ? b.filas.map(function (f) {
@@ -54,11 +60,13 @@ async function pintar() {
     // Cada bloque por aparte: si uno falla, los otros igual salen
     var fallas = [];
     var partes = await Promise.all(BLOQUES.filter(function (b) { return permitida(b[0]); }).map(function (b) { return b[2]().then(html, function (e) { fallas.push(e); return fallo(b[1], e); }); }));
+    // Aparte de los bloques: no cuenta para el aviso de «no se pudo leer nada»
+    var seguridad = admin ? await alertas().catch(function (e) { return fallo('🛡 Avisos de seguridad', e); }) : '';
     if (este !== pedido) return;
     $('estado').hidden = true;
     // Si no se pudo leer nada, un solo aviso en vez del mismo error en cada tarjeta
     if (partes.length > 1 && fallas.length === partes.length) partes = [fallo('⚠ No se pudo leer su día', fallas[0])];
-    $('md-bloques').innerHTML = partes.join('') || '<div class="sub">No tiene secciones con tareas.</div>';
+    $('md-bloques').innerHTML = seguridad + partes.join('') || '<div class="sub">No tiene secciones con tareas.</div>';
 }
 // 🔔 Avisos de cada mañana en este equipo. Sin la llave o sin la tabla (0051) no sale nada
 async function iniciarAvisos() {
@@ -89,7 +97,7 @@ async function arrancar() {
     salir.onclick = function () { cerrarSesion(supabase); };
     $('btn-recargar').onclick = pintar;
     $('md-bloques').addEventListener('click', function (ev) { if (ev.target.closest('[data-reintentar]')) pintar(); });
-    await aplicarPermisos(supabase, usuario);
+    admin = !!(await aplicarPermisos(supabase, usuario)).admin;
     await pintar();
     iniciarAvisos();
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pintar(); });

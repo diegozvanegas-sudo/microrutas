@@ -160,7 +160,7 @@ async function main() {
             var q = r.rows[0];
             if (!q) { await new Promise(function (ok) { setTimeout(ok, ESPERA); }); continue; }
             ocupado = q.id; await latir(db, { equipo: hostname(), ocupado: ocupado }); ultimoLatido = Date.now();
-            log('Pregunta', q.id.slice(0, 8), '(' + q.modelo + '):', q.texto.slice(0, 80).replace(/\s+/g, ' '));
+            log('Pregunta', q.id.slice(0, 8), '(' + q.modelo + '), ' + q.texto.length + ' letras');   // sin el texto: puede traer datos personales
             var res = await responder(db, mapa, q);
             await db.query(res.ok ? "update public.preguntas set estado = 'lista', respuesta = $2, error = '', respondido = now() where id = $1"
                 : "update public.preguntas set estado = 'error', error = $2, respondido = now() where id = $1", [q.id, res.texto]);

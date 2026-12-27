@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deVisitas, deRecordatorios, dePendientes, dePreruta, dePqr, paradaRevisada, TOPE } from '../src/midia/midia.js';
+import { deVisitas, deRecordatorios, dePendientes, dePreruta, dePqr, deAlertas, paradaRevisada, TOPE } from '../src/midia/midia.js';
 import { fijarItems } from '../src/subsanaciones/estado.js';
 
 const HOY = '2026-12-24';
@@ -55,4 +55,12 @@ test('PQR: el más viejo primero y con tope de filas', () => {
     assert.equal(b.filas.length, TOPE);
     assert.equal(b.filas[0].detalle, 'Lleva 14 días · vence el 04/01');
     assert.equal(dePqr([{ nombre: 'Ana', fecha_pqr: HOY }], HOY).filas[0].detalle.split(' · ')[0], 'Llegó hoy');
+});
+
+test('avisos de seguridad: fecha de Colombia, a dónde llevan y cuántos no caben', () => {
+    const b = deAlertas([{ clase: 'cuenta', texto: 'x', cuando: '2026-12-24T02:00:00Z' }, { clase: 'tope', texto: 'y', cuando: '2026-12-24T12:00:00Z' }]);
+    assert.deepEqual(b.filas.map((f) => [f.detalle, f.urgente, f.href]), [['23/12/2026', true, 'usuarios.html'], ['24/12/2026', false, 'preguntar.html']]);
+    assert.equal(b.nota, undefined);
+    assert.match(deAlertas(Array(TOPE + 2).fill({ clase: 'permiso', texto: 'x', cuando: '2026-12-24' })).nota, /2 más/);
+    for (const v of [[], null]) assert.ok(deAlertas(v).nada && !deAlertas(v).total);
 });

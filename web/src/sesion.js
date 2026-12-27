@@ -1,6 +1,6 @@
 // Inicio de sesión con correo y contraseña (usuarios creados por el administrador en Supabase).
 // Componente propio: arma su ventana, no necesita nada en el HTML.
-import { almacenSesion, cierrePedido } from './almacen.js';
+import { almacenSesion, cierrePedido, borrarCopiasPersonales } from './almacen.js';
 import { puede, entra, seccion, claveDeEnlace, clavePagina, primeraPermitida, apagadaEnInstalacion, cssApagadas } from './secciones.js';
 
 var ventana = null, cliente = null;
@@ -238,6 +238,9 @@ function bloquearPagina(p) {
 export async function cerrarSesion(supabase) {
     cierrePedido();
     // Solo en este equipo: si no, Salir en el computador también cierra la sesión del celular
-    await supabase.auth.signOut({ scope: 'local' });
+    try { await supabase.auth.signOut({ scope: 'local' }); } catch (e) { /* se borra abajo */ }
+    // Sin señal y con el permiso vencido, signOut falla y deja la sesión guardada: volvería a entrar sola
+    try { await almacenSesion.removeItem(supabase.auth.storageKey); } catch (e) { /* sin almacenamiento */ }
+    await borrarCopiasPersonales();
     location.reload();
 }

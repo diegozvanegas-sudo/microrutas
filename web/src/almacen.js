@@ -68,6 +68,23 @@ export function liberarEspacio() {
     }
 }
 
+// Lo que se borra al Salir, desde cualquier página: copias de la base con datos de personas o del contrato (se vuelven a bajar)
+// y el permiso de Google Drive. Lo que falta por subir (colas, borradores, pre-ruta) NO va aquí: se perdería
+export var PERSONALES = ['pqr_cache', 'pqr_cache_marca', 'pqr_nombres', 'subsanaciones_cache', 'subsanaciones_visitas_marca', 'subsanaciones_rutas_marca',
+    'revisiones_cache', 'revisiones_marca', 'pendientes_cache', 'contrato_cache', 'convenios_cache', 'crono_cache', 'crono_guia', 'req_plantillas_cache',
+    'lotes_recordatorios_cache', 'desc_correo', 'drive_token', 'drive_token_lectura'];
+export async function borrarCopiasPersonales(almacen, borrarRespaldo) {
+    almacen = almacen || localStorage; borrarRespaldo = borrarRespaldo || respaldoBorrar;
+    PERSONALES.forEach(function (k) { try { almacen.removeItem(k); } catch (e) { /* sin almacenamiento */ } });
+    // El informe escrito sin señal vive en la misma copia: con algo por subir, se queda
+    try { if (!Object.keys(JSON.parse(almacen.getItem('informes_sin_subir')) || {}).length) almacen.removeItem('informes_cache'); } catch (e) { /* no se sabe: se queda */ }
+    // Igual los requerimientos: solo si todos están ya en la base
+    try { if (JSON.parse(almacen.getItem('req_historial')).every(function (x) { return x.visto && !x.pendiente; })) almacen.removeItem('req_historial'); } catch (e) { /* no hay, o no se sabe: se queda */ }
+    // Revisión guarda además un respaldo en IndexedDB. Si no responde, no frena la salida
+    await Promise.race([Promise.all(['revisiones_cache', 'revisiones_marca'].map(function (k) { return borrarRespaldo('revision:' + k).catch(function () {}); })),
+        new Promise(function (ok) { setTimeout(ok, 1500); })]);
+}
+
 // Tercer sitio para la sesión: cookies, solo de esta aplicación, en trozos (cada cookie admite unos 4 KB).
 // Es el último recurso de los celulares donde localStorage e IndexedDB no conservan nada entre recargas.
 var TROZO = 3000, MAX_TROZOS = 8, DIAS = 30;
