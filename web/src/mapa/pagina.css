@@ -31,6 +31,10 @@ button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); paddi
 .modo-mapa { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: #f4f7f8; padding: 2px; gap: 2px; margin-right: 4px; }
 .modo-mapa .chip.modo-m { border: 0; background: none; padding: 5px 11px; }
 .modo-mapa .chip.modo-m[aria-pressed="true"] { background: var(--brand); color: #fff; box-shadow: none; }
+/* Con la burbuja puesta (src/lente.js) el botón elegido no lleva fondo propio */
+.modo-mapa.con-lente .chip.modo-m { position: relative; }
+.modo-mapa.con-lente .chip.modo-m[aria-pressed="true"], #hoja-capas .modo-mapa.con-lente .chip.modo-m[aria-pressed="true"] { background: none; border-color: transparent; box-shadow: none; color: var(--brand); }
+.modo-mapa.con-lente .chip.modo-m[aria-pressed="true"]:not(:focus-visible) { outline: none; }
 .chip.quitar-todo { color: var(--peligro); border-color: #fca5a5; }
 .chip.quitar-todo:disabled { color: var(--muted); border-color: var(--line); opacity: .55; cursor: default; }
 .sec { display: none; }
@@ -296,8 +300,8 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
     #hoja-capas .grupo:first-child, #hoja-capas .fila-quitar + .grupo { border-top: 0; }
     /* En el celular «Quitar todo» va en la cabecera, junto a Listo (el de la barra del computador se esconde) */
     #hoja-capas .fila-quitar { display: none; }
-    #hoja-capas .modo-mapa { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; margin: 0 0 12px; padding: 3px; }
-    #hoja-capas .modo-mapa .chip.modo-m { justify-content: center; min-height: 44px; padding: 8px 4px; font-size: 15px; border-radius: 10px; }
+    #hoja-capas .modo-mapa { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 999px; margin: 0 0 12px; padding: 3px; }
+    #hoja-capas .modo-mapa .chip.modo-m { justify-content: center; min-height: 44px; padding: 8px 4px; font-size: 15px; border-radius: 999px; }
     .hoja-acc { display: flex; align-items: center; gap: 8px; }
     #hoja-quitar { padding: 10px 14px; font-size: 14px; min-height: 40px; border-radius: 10px; }
     #hoja-capas .sec { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 2px; background: none; color: var(--ink); border-radius: 0; font-size: 16px; text-align: left; }

@@ -1,0 +1,13 @@
+/* 🫧 Vidrio de los menús (estilo iPhone). --vidrio y --desenfoque: lo que flota sobre la página (listas del encabezado y barras
+   de abajo). Sobre el mapa no se desenfoca nada: cada movimiento lo volvería a calcular. .lente: la burbuja (lente.js) */
+:root {
+    --vidrio: rgba(255, 255, 255, .84); --desenfoque: blur(20px) saturate(1.8); --vidrio-borde: rgba(15, 45, 35, .14);
+    --vidrio-sombra: inset 0 1px 0 #fff, 0 10px 30px rgba(15, 45, 35, .2); --lente: #e4f5ec;
+}
+/* Si el equipo pide menos transparencia o el navegador no sabe desenfocar: fondo sólido */
+@media (prefers-reduced-transparency: reduce) { :root { --vidrio: #fff; --desenfoque: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --vidrio: #fff; } }
+.con-lente { position: relative; }
+.lente { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; border-radius: 999px; background: var(--lente);
+    box-shadow: inset 0 0 0 1px rgba(22, 122, 85, .34), inset 0 2px 1px #fff, 0 2px 8px rgba(15, 45, 35, .14); }
+@media print { .lente { display: none; } }

@@ -38,4 +38,5 @@
 - **PQR**: plazo de 15 días hábiles (`src/pqr/plazo.js`); lo guardado sin señal sube solo (`cola.js`). El tipo de descuento `no_subsanado` no achica el lote.
 - ⚠ **Subir `main` aplica solas en la base real las migraciones nuevas** (Supabase está conectado a GitHub): pedir confirmación antes de cada push que lleve una. 0045-0053 aplicadas el 24/12/2026. Los 🔔 avisos siguen apagados (`docs/AVISOS_CELULAR.md`).
 - Lo común de las ventanas (margen, título, fondo quieto, `.nota-privada`) está en `src/ventanas.css`; la barra de abajo con «⋯ Más», en `src/barra_mas.js`.
+- 🫧 Menús de vidrio: `src/lente.css` (`--vidrio`) y la burbuja de la opción elegida en `src/lente.js` (encabezado y Todo · Césped · Aseo). `.nav-app` nunca lleva `backdrop-filter`: encerraría sus listas, que son fijas. Sobre el mapa no se desenfoca nada.
 - Probar con `npm test` y `npx eslint src` en `web/`, y compilar con `vite build` antes de subir.

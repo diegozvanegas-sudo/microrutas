@@ -23,8 +23,10 @@ import { crearDefecto } from './defecto.js';
 import { pideCompleto, marcaDe, mezclar as mezclarAud, TOPE as TOPE_AUD } from './base_local.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import './rapido.css';
+import { lenteModos } from '../lente.js';
 
 iniciarToastEncima();
+lenteModos(document.getElementById('chips'));
 
 function leer(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }

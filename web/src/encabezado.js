@@ -3,6 +3,7 @@ import { iniciarToastEncima } from './toast_encima.js';
 import './encabezado.css';
 import { htmlServicios } from './encabezado_menu.js';
 import { iniciarSinSubir } from './sin_subir.js';
+import { lenteEncabezado } from './lente.js';
 
 // La lista de un desplegable de servicio va en posición fija, debajo de su botón (la fila de pestañas la recortaría)
 function ubicar(menu) {
@@ -156,4 +157,5 @@ export function iniciarEncabezado() {
     window.addEventListener('scroll', cerrarServicios, { passive: true });
     var nav = document.querySelector('.nav-app');
     if (nav) nav.addEventListener('scroll', cerrarServicios, { passive: true });
+    lenteEncabezado(nav);
 }
