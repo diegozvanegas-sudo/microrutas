@@ -13,9 +13,9 @@ export function mantoHtml(html) {
   pon('<link rel="stylesheet" href="/src/mapa/pagina.css">', '<link rel="stylesheet" href="/src/mapa/pagina.css">\n    <link rel="stylesheet" href="/src/mapa/manto.css">');
   pon('    <div id="estado" role="status"></div>', '    <div id="manto-barra" role="group" aria-label="Manto Verde: lotes revisados"></div>\n    <div id="estado" role="status"></div>');
   // El botón 🌱 Manto Verde del Mapa rápido sobra aquí: ya se está en esa página
-  pon('        <a class="boton secundario" id="btn-manto" href="manto_verde.html" data-seccion="manto" title="Abrir Manto Verde: solo las zonas verdes, dibujadas según la descripción de cada lote (por ahora, cuadrilla 4)" aria-label="Manto Verde, mapa de zonas verdes"><span data-icono="manto" aria-hidden="true"></span></a>\n', '');
-  pon('href="index.html" title="Abrir el mapa completo con todas las capas" aria-label="Mapa completo"',
-    'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre" aria-label="Mapa rápido"');
+  pon('        <a class="hm-boton" id="btn-manto" href="manto_verde.html" data-seccion="manto" title="Abrir Manto Verde: solo las zonas verdes, dibujadas según la descripción de cada lote (por ahora, cuadrilla 4)"><span data-icono="manto" aria-hidden="true"></span>Manto Verde</a>\n', '');
+  pon('href="index.html" title="Abrir el mapa completo con todas las capas"', 'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre"');
+  pon('</span>Mapa completo</a>', '</span>Mapa rápido</a>');
   pon("$('btn-completo').href = 'index.html' + location.search", "$('btn-completo').href = 'mapa_rapido.html' + location.search", 2);
   pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js"></script>\n<script src="js/manto_verde.js"></script>');
   pon('<script type="module" src="/src/mapa/main.js"></script>', '<script type="module" src="/src/mapa/main.js"></script>\n<script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>');

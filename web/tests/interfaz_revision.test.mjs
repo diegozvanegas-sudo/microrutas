@@ -84,10 +84,10 @@ test('api.js no pierde la falla del servidor al volver a armar el error', () => 
     assert.equal(esFallaServidor({ code: '23505', message: 'duplicate key' }), false);
     assert.equal(esFallaServidor({ status: 503 }), true);
 });
-test('«Acciones» abierto no se despega de su botón (un segundo toque caía en otra acción)', () => {
-    const reglas = leer('src/mapa/pagina.css').match(/\.con-nombre\.abierta \{[^}]*\}/g);
-    assert.ok(reglas.length >= 3);
-    reglas.forEach((r) => assert.doesNotMatch(r, /position: (fixed|absolute)/, r));
+test('la barra del mapa y sus hojas no se mueven al abrirse (un segundo toque caía en otra acción)', () => {
+    const css = leer('src/mapa/barra_mapa.css');
+    assert.match(css, /#nav-mapa \{[^}]*position: fixed/);
+    (css.match(/\.nav-b\[aria-expanded="true"\] \{[^}]*\}/g) || []).forEach((r) => assert.doesNotMatch(r, /position|transform|margin|padding|height/, r));
 });
 test('nadie anima el desplazamiento sin mirar «reducir movimiento»', () => {
     for (const f of archivos('src/', '.js').filter((x) => !x.endsWith('/movimiento.js'))) assert.doesNotMatch(leer(f), /behavior: ?'smooth'/, f);

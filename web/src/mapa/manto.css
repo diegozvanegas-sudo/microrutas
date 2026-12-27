@@ -1,11 +1,11 @@
 /* 🌱 Manto Verde (manto_verde.html): solo lo propio; lo demás es pagina.css */
-#manto-barra { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; color: var(--tinta); }
+#manto-barra { flex: 0 1 auto; max-width: 100%; box-sizing: border-box; padding: 4px 10px; border-radius: var(--radio); background: var(--superficie); box-shadow: var(--sombra); display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 13px; color: var(--tinta); }
 #manto-barra::-webkit-scrollbar { display: none; }
 #manto-barra > * { flex: none; white-space: nowrap; }
 .mv-titulo { padding-right: 6px; }
 .mv-titulo b { color: #14532d; }
 .mv-titulo span { color: #4b5563; margin-left: 4px; }
-#chips .modo-mapa { display: none; }   /* siempre en zonas verdes: sin 🔀 Todo / 🌿 Césped / 🧹 Aseo */
+#hoja-capas #chips .modo-mapa { display: none; }   /* siempre en zonas verdes: sin 🔀 Todo / 🌿 Césped / 🧹 Aseo */
 .mv-corto { display: none; }
 .mv-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); padding: 0 var(--espacio-3); border: 1px solid #cbd5e1; border-radius: var(--radio-pill); background: var(--superficie); color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
 @media (hover: hover) { .mv-chip:hover { border-color: var(--marca); } }

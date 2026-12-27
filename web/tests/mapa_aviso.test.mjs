@@ -90,8 +90,8 @@ test('el mapa quita el tope de zoom y trata como celular una pantalla táctil ba
     assert.equal(html.includes('maximum-scale'), false);
     assert.ok(html.includes(corte));
     assert.ok(css.includes(corte));
-    assert.ok(css.includes('(min-width: 761px) and (pointer: fine)'));
     assert.ok(css.includes('@media (pointer: coarse)'));
     assert.ok(css.includes('min-height: 44px'));
-    assert.ok(css.includes('flex-flow: row wrap'), 'en una pantalla táctil baja los controles de arriba caben en dos columnas');
+    // Táctil y bajo (celular acostado): la barra va al lado, porque abajo dejaría muy poco mapa
+    assert.ok(readFileSync(new URL('../src/mapa/barra_mapa.css', import.meta.url), 'utf8').includes('(max-width: 760px) and (min-height: 501px), (max-width: 760px) and (pointer: fine)'));
 });

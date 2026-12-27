@@ -5,7 +5,6 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background: var(--bg); font-size: var(--letra); }
-#barra { flex: none; background: var(--surface); border-bottom: 1px solid var(--line); padding: var(--espacio-2) var(--espacio-3) 6px; display: grid; gap: 6px; box-shadow: var(--sombra); z-index: 1001; }
 .fila { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .fila input { flex: 1; min-width: 0; min-height: var(--control); border: 1px solid #b8c6cd; border-radius: var(--radio-sm); padding: 6px var(--espacio-2); font: inherit; color: var(--ink); background: #fff; }
 button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); padding: var(--espacio-2) var(--espacio-3); cursor: pointer; font-weight: 650; text-decoration: none; white-space: nowrap; display: inline-block; }
@@ -23,10 +22,7 @@ button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); paddi
 .chip.filtro { font-weight: 500; }
 .chip.filtro[aria-pressed="true"] { border-color: #0369a1; background: #e0f2fe; outline: 1px solid #0369a1; outline-offset: -2px; }
 .separador { flex: none; width: 1px; background: var(--line); margin: 4px 2px; }
-/* Computador: los botones bajan a otra fila en vez de salirse de la pantalla; el filtro de rutas va en su propia fila */
-@media (min-width: 761px) { .chips { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; } }
 .salto { flex-basis: 100%; height: 0; }
-.grupo, .grupo-cuerpo, .fila-quitar { display: contents; }
 /* 🔀 Modo del mapa (Todo, 🌿 Césped, 🧹 Aseo): botones unidos al inicio de la barra */
 .modo-mapa { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: #f4f7f8; padding: 2px; gap: 2px; margin-right: 4px; }
 .modo-mapa .chip.modo-m { border: 0; background: none; padding: 5px 11px; }
@@ -35,34 +31,12 @@ button, .boton { font: inherit; border: 0; border-radius: var(--radio-sm); paddi
 .modo-mapa.con-lente .chip.modo-m { position: relative; }
 .modo-mapa.con-lente .chip.modo-m[aria-pressed="true"], #hoja-capas .modo-mapa.con-lente .chip.modo-m[aria-pressed="true"] { background: none; border-color: transparent; box-shadow: none; color: var(--brand); }
 .modo-mapa.con-lente .chip.modo-m[aria-pressed="true"]:not(:focus-visible) { outline: none; }
-.chip.quitar-todo { color: var(--peligro); border-color: #fca5a5; }
-.chip.quitar-todo:disabled { color: var(--muted); border-color: var(--line); opacity: .55; cursor: default; }
-.sec { display: none; }
 .et-grupo { flex: none; align-self: center; font-size: 12px; font-weight: 650; color: var(--muted); margin-right: 2px; }
-#estado { font-size: 12px; color: var(--muted); min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #map { flex: 1; min-height: 0; }
-/* Solo el mapa (botón ⛶ de la esquina): sin barra ni el botón de capas del celular */
-body.solo-mapa #barra, body.solo-mapa #btn-capas, body.solo-mapa #hoja-capas { display: none !important; }
-.solo-mapa-ctl a { font-size: 18px; line-height: var(--control); text-align: center; font-weight: 700; }
-body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .solo-mapa-ctl a { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 21px; } }
 .leaflet-bar a { color: var(--ink); }
-.leaflet-bar, .leaflet-control.donde-estoy { box-shadow: var(--sombra); }
+.leaflet-bar { box-shadow: var(--sombra); }
 .leaflet-bar a, .leaflet-touch .leaflet-bar a { width: var(--control); height: var(--control); line-height: var(--control); }
-.ubicar a, .herramientas a { font-size: 17px; line-height: var(--control); text-align: center; }
-.girar a { font-size: 17px; line-height: var(--control); text-align: center; }
-.girar a.activo { background: var(--ok-suave); outline: 2px solid var(--ok); outline-offset: -2px; }   /* 🧭 con el mapa girado */
-/* ✕ Quitar todo, debajo de la brújula: mismo tamaño que Foto/Marca, con el nombre a la vista (en el celular no hay cursor) */
-.leaflet-bar.quitar-mapa a { width: 58px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; color: var(--peligro); }
-.quitar-mapa .h-ico { font-size: 16px; line-height: 1; font-weight: 700; }
-.quitar-mapa .h-txt { font-size: 11px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-@media (hover: hover) { .quitar-mapa a:hover { background: var(--peligro-suave); } }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .leaflet-bar.quitar-mapa a { width: 52px; height: 46px; } .quitar-mapa .h-txt { font-size: 11px; } }
-/* «🔵 Dónde estoy»: grande y con texto para tocarlo fácil con el dedo */
-.leaflet-control.donde-estoy { min-height: var(--control); padding: 0 var(--espacio-4); border: 0; border-radius: var(--radio-pill); background: var(--superficie); color: var(--info); font: 700 15px/1 system-ui, sans-serif;
-    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.leaflet-control.donde-estoy:active { background: var(--info-suave); }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { body.con-ficha .leaflet-control.donde-estoy { display: none; } }   /* en el celular la ficha lo tapa */
+.herramientas a { font-size: 17px; line-height: var(--control); text-align: center; }
 .leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.35; }
 .leaflet-popup-content table { border-collapse: collapse; }
 .leaflet-popup-content td { padding: 3px 0; vertical-align: top; }
@@ -93,10 +67,7 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 #leyenda span { display: inline-flex; align-items: center; gap: 5px; }
 #leyenda i { width: 12px; height: 12px; border-radius: 3px; border: 2px solid; }
 #leyenda .ley-chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 9px; min-height: 30px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; cursor: pointer; }
-#leyenda .ley-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-#leyenda .ley-chip[aria-pressed="true"] { border-color: var(--marca); background: var(--marca-suave); }
 #leyenda .ley-chip .punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-#leyenda .ley-sep { width: 1px; align-self: stretch; background: #cbd5e1; margin: 0 2px; }
 #leyenda .ley-nada { color: #92400e; font-weight: 600; }
 .ficha-lote .ruta-estado { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .ruta-estado.pendiente { color: var(--peligro); background: var(--peligro-suave); }
@@ -127,17 +98,17 @@ body.solo-mapa .solo-mapa-ctl a { background: var(--brand); color: #fff; }
 .s2-panel button { min-height: var(--control); padding: 6px var(--espacio-3); border-radius: var(--radio-sm); border: 1px solid var(--line); background: var(--surface); font: inherit; cursor: pointer; }
 .s2-panel button.s2-ok { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 .s2-panel button:disabled { opacity: .6; cursor: wait; }
-.toast { position: fixed; left: 50%; bottom: calc(20px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: var(--espacio-2) var(--espacio-4); border-radius: var(--radio); z-index: 2000; display: none; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(20px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: var(--espacio-2) var(--espacio-4); border-radius: var(--radio); z-index: 2000; display: none; height: max-content; max-width: calc(100% - 32px); }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-    /* En el celular «Capas» y «Dónde estoy» viven abajo: el aviso va encima de ellos */
-    .toast { left: 12px; right: 12px; bottom: calc(76px + var(--aviso-alto, 0px) + env(safe-area-inset-bottom)); transform: none; max-width: none; }
+    /* En el celular la barra de herramientas va abajo: el aviso queda encima, sin tapar los botones de la derecha */
+    .toast { left: calc(var(--riel, 0px) + 12px); bottom: calc(12px + var(--pie, 0px) + var(--aviso-alto, 0px)); right: 74px; transform: none; max-width: none; }
 }
 /* Con la ficha o la hoja de capas abierta, el aviso va debajo del buscador: abajo tapaba «Llegar», «Subsanar» y las cuadrillas */
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-    body.con-ficha:not(:has(#ficha.grande)) .toast, body:not(.barra-plegada) .toast { top: calc(84px + env(safe-area-inset-top)); bottom: auto; }
+    body.con-ficha:not(:has(#ficha.grande)) .toast, body:not(.barra-plegada) .toast, body:has(.hoja.abierta) .toast { top: calc(var(--barra-alto, 80px) + 6px); right: 12px; bottom: auto; }
 }
 /* Armando la pre-ruta, la barra de abajo tiene «Cancelar» y «Crear»: el aviso va encima y no los tapa */
-body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
+body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + var(--pie, 0px)); }
 /* Ficha del lote: ventana en computador, panel desde abajo en el celular */
 .ficha-lote { font-size: var(--letra); line-height: 1.35; color: var(--ink); }
 .ficha-lote .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-right: 26px; }
@@ -273,47 +244,6 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 #ficha:focus { outline: none; }
 #ficha .asa { width: 40px; height: 5px; border-radius: 3px; background: #cbd5db; margin: 2px auto 10px; }
 #ficha .cerrar { position: absolute; top: 12px; right: 10px; background: var(--bg); color: var(--muted); width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 32px; }
-#btn-plegar, #btn-capas, #hoja-capas { display: none; }
-.hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.hoja-cab b { font-size: 17px; }
-#hoja-capas .asa { width: 40px; height: 5px; border-radius: 3px; background: #cbd5db; margin: 2px auto 10px; }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-    #barra { padding: 6px 8px 5px; gap: 5px; }
-    .fila input { font-size: var(--letra-lg); min-height: var(--control); }
-    .fila .boton, .fila button { padding: 8px 10px; }
-    /* Celular: la barra se pliega a solo el buscador para dejarle el espacio al mapa */
-    /* Celular: las cuadrillas y capas van en una hoja que sube desde abajo (a mano del pulgar); arriba solo el buscador */
-    #btn-capas { display: inline-flex; align-items: center; gap: 6px; position: fixed; left: 12px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 1001;
-                 padding: 13px 18px; border-radius: 999px; font-size: 15px; box-shadow: var(--sombra); max-width: calc(100% - 24px); }
-    body.con-ficha #btn-capas, body.con-sel #btn-capas, body:not(.barra-plegada) #btn-capas { display: none; }
-    #hoja-capas { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1002; background: var(--surface); border-radius: 16px 16px 0 0;
-                  box-shadow: var(--sombra-alta); padding: 6px 14px calc(16px + env(safe-area-inset-bottom)); max-height: 72vh; overflow-y: auto;
-                  transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
-    body:not(.barra-plegada) #hoja-capas { transform: none; visibility: visible; transition: transform .22s ease; }
-    /* Se desliza por la barrita o el título: arriba (72vh), abajo (deja ver el mapa) o, más abajo, se cierra */
-    #hoja-capas.baja { max-height: 34vh; }
-    body:not(.barra-plegada) #hoja-capas.arrastrando { transition: none; }
-    #hoja-capas .asa { width: 48px; height: 6px; margin: 4px auto 12px; box-shadow: 0 0 0 14px transparent; }
-    #hoja-capas .asa, #hoja-capas .hoja-cab { touch-action: none; cursor: grab; }
-    #hoja-capas .chips { display: block; overflow: visible; padding: 0; }
-    #hoja-capas .grupo { display: block; border-top: 1px solid var(--line); }
-    #hoja-capas .grupo:first-child, #hoja-capas .fila-quitar + .grupo { border-top: 0; }
-    /* En el celular «Quitar todo» va en la cabecera, junto a Listo (el de la barra del computador se esconde) */
-    #hoja-capas .fila-quitar { display: none; }
-    #hoja-capas .modo-mapa { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 999px; margin: 0 0 12px; padding: 3px; }
-    #hoja-capas .modo-mapa .chip.modo-m { justify-content: center; min-height: 44px; padding: 8px 4px; font-size: 15px; border-radius: 999px; }
-    .hoja-acc { display: flex; align-items: center; gap: 8px; }
-    #hoja-quitar { padding: 10px 14px; font-size: 14px; min-height: 40px; border-radius: 10px; }
-    #hoja-capas .sec { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 2px; background: none; color: var(--ink); border-radius: 0; font-size: 16px; text-align: left; }
-    #hoja-capas .sec .res { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; font-weight: 500; text-align: right; }
-    #hoja-capas .sec .flecha { flex: none; width: 18px; color: var(--muted); }
-    #hoja-capas .grupo-cuerpo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 12px; }
-    #hoja-capas .grupo.plegado .grupo-cuerpo { display: none; }
-    #hoja-capas .chip { justify-content: center; padding: 13px 4px; font-size: 15px; border-radius: 12px; }
-    #hoja-capas .chip .punto { width: 12px; height: 12px; }
-    #hoja-capas .separador, #hoja-capas .salto, #hoja-capas .et-grupo { display: none; }
-    #hoja-capas [data-todas], #hoja-capas [data-cuad="sin"], #hoja-capas .chip.modo, #hoja-capas .chip.capa, #hoja-capas [data-fjor] { grid-column: span 2; }
-}
 .barrido-punta { font-size: 20px; line-height: 24px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .pin-fijada { font-size: 26px; line-height: 28px; text-align: center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 /* Pin libre (mantener presionado o 📌): se arrastra para ajustarlo */
@@ -360,7 +290,7 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 .etiqueta-zona { background: rgba(255,255,255,.85); border: 0; box-shadow: none; font-weight: 700; padding: 1px 6px; }
 .etiqueta-zona::before { display: none; }
 /* Armar pre-ruta tocando lotes: barra abajo con los elegidos */
-#sel-barra { position: fixed; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 1001; background: var(--surface); border-radius: 14px;
+#sel-barra { position: fixed; left: calc(var(--riel, 0px) + 10px); right: 10px; bottom: calc(var(--pie, 0px) + 10px); z-index: 1001; background: var(--surface); border-radius: 14px;
              box-shadow: var(--sombra-alta); padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #sel-barra .txt { flex: 1 1 160px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 #sel-barra .txt b { font-size: 15px; }
@@ -394,33 +324,7 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 .ficha-lote .pred-filtros button[aria-pressed="true"] { border-color: var(--aviso); background: var(--aviso-suave); }
 .ficha-lote .acciones button:disabled { opacity: .6; cursor: default; }
 .herramientas a.pred-revisar { font-size: 16px; }
-/* Columna de la izquierda (📸 ⚙️ ⚠️ ✅ 📋 📝): ícono con su nombre corto debajo.
-   En el celular esa columna y ✕ Quitar se guardan en el botón 🧰 Acciones. */
-.leaflet-bar.herramientas.con-nombre a { width: 58px; height: 42px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; }
-.leaflet-bar.herramientas.con-nombre a.acc-abrir,
-.leaflet-bar.herramientas.con-nombre a.acc-quitar { display: none; }
-.herramientas.con-nombre .h-ico { font-size: 17px; line-height: 1; }
-.herramientas.con-nombre .h-txt { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
-.fila .etiq-movil { display: none; }
-#hoja-ubicar { display: none; }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-    .leaflet-bar.quitar-mapa { display: none; }
-    .leaflet-bar.herramientas.con-nombre a:not(.acc-abrir) { display: none; }
-    .leaflet-bar.herramientas.con-nombre a.acc-abrir { display: flex; width: 58px; height: 46px; }
-    /* Abierto: solo los íconos, en una columna (los nombres se salían de los botones). El nombre sigue en title y aria-label */
-    .leaflet-bar.herramientas.con-nombre.abierta a { display: flex; }
-    .herramientas.con-nombre.abierta .h-txt { display: none; }
-    .herramientas.con-nombre.abierta .h-ico { font-size: 20px; }
-    #hoja-ubicar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
-    #hoja-ubicar button { min-height: 44px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    #hoja-ubicar .etiq-movil { display: inline; }
-}
-/* 🎨 Colores del mapa (arriba a la derecha): qué significa cada color de lo prendido */
-.colores-ctl .colores-btn { font-size: 17px; line-height: var(--control); text-align: center; }
-.colores-panel { position: absolute; right: 0; top: calc(100% + 6px); width: 250px; max-height: 50vh; overflow-y: auto; background: #fff; border-radius: 10px;
-    box-shadow: var(--sombra-alta); padding: 10px 12px; font-size: 12.5px; line-height: 1.3; }
-.colores-ctl { position: relative; }
-.colores-panel .cl-tit { display: block; font-size: 13px; margin-bottom: 6px; }
+/* 🎨 Qué significa cada color de lo prendido (hoja «Vista») */
 .colores-panel .cl-fila { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .colores-panel .cl-nada { color: var(--muted); padding: 2px 0 6px; }
 .cl-m { flex: none; display: inline-block; }
@@ -428,39 +332,13 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 .cl-linea { width: 20px; height: 4px; border-radius: 2px; }
 .cl-punteada { background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px) !important; }
 .cl-relleno { width: 14px; height: 12px; border-radius: 3px; opacity: .85; }
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .colores-ctl .colores-btn { width: 44px !important; height: 44px !important; line-height: 44px !important; font-size: 20px; } .colores-panel { width: min(270px, calc(100vw - 80px)); } }
-/* 🗂 Capas y herramientas (computador): en la barra quedan el modo y las cuadrillas; lo demás en un panel que se abre */
-#barra { position: relative; }
-.chip.mas-capas-btn { font-weight: 700; color: var(--brand); border-color: #9fd3bd; background: #edf8f3; }
-.chip.mas-capas-btn[aria-expanded="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
-.mas-capas-btn .mas-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; text-align: center; }
-.mas-capas-btn[aria-expanded="true"] .mas-n { background: #fff; color: var(--brand); }
-.mas-capas { display: none; }
-@media (min-width: 761px) and (pointer: fine),
-       (min-width: 761px) and (min-height: 501px) {
-    #chips.mas-abierto .mas-capas { display: grid; position: absolute; top: 100%; left: 12px; right: 12px; margin-top: 4px; z-index: 1100;
-        max-height: min(70vh, 640px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px;
-        box-shadow: var(--sombra-alta); padding: 14px 16px 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px 20px; align-items: start; }
-    .mas-capas .grupo { display: block; }
-    .mas-capas .sec { display: block; width: 100%; padding: 0 0 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); border-radius: 0; background: none;
-        color: var(--ink); font-size: 13px; text-align: left; pointer-events: none; }
-    .mas-capas .sec .res, .mas-capas .sec .flecha { display: none; }
-    .mas-capas .grupo-cuerpo, .mas-capas .grupo.plegado .grupo-cuerpo { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mas-capas .separador, .mas-capas .salto, .mas-capas .et-grupo { display: none; }
-}
-/* Celular: el panel no existe; las secciones siguen en la hoja de capas como siempre */
-@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .chip.mas-capas-btn { display: none; } .mas-capas { display: contents; } }
 /* Pantalla táctil: el dedo necesita 44 px. Con mouse se quedan los tamaños de siempre. */
 @media (pointer: coarse) {
     .leaflet-bar a,
     .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-    .leaflet-bar.herramientas.con-nombre a,
-    .leaflet-touch .leaflet-bar.herramientas.con-nombre a,
-    .leaflet-bar.quitar-mapa a,
-    .leaflet-touch .leaflet-bar.quitar-mapa a { width: 52px; height: 48px; min-height: 44px; line-height: 1; }
-    .fila > .boton, .fila > button, .fila > a.boton, #btn-capas { min-height: 44px; }
+    .fila > .boton, .fila > button { min-height: 44px; }
 }
-/* Avisos que se quedan: sin señal, cuadrilla que no cargó, visitas que la base no aceptó. Encima de Capas y Dónde estoy. */
+/* Avisos que se quedan: sin señal, cuadrilla que no cargó, visitas que la base no aceptó. Encima de la barra de herramientas. */
 #aviso-fijo { position: fixed; z-index: 1900; left: 12px; right: 12px; bottom: calc(20px + env(safe-area-inset-bottom));
     margin: 0 auto; max-width: 420px; background: var(--tinta); color: #fff; border-radius: var(--radio); padding: var(--espacio-2) var(--espacio-3);
     box-shadow: var(--sombra-alta); }
@@ -470,26 +348,7 @@ body:has(#sel-barra:not([hidden])) .toast { bottom: calc(136px + env(safe-area-i
 #aviso-fijo button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px;
     padding: 8px 14px; border: 0; border-radius: var(--radio-sm); background: var(--superficie); color: var(--tinta); font: inherit; font-weight: 700; cursor: pointer; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-    #aviso-fijo { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: none; }
-}
-/* Táctil bajo (el celular acostado): la columna no cabe encima de Capas. Los controles de arriba
-   pasan a dos columnas. */
-@media (max-height: 500px) and (pointer: coarse) {
-    .leaflet-top.leaflet-left { display: flex; flex-flow: row wrap; align-content: flex-start; width: 126px; padding: 10px 0 0 10px; box-sizing: border-box; }
-    .leaflet-top.leaflet-left .leaflet-control { float: none; clear: none; margin: 0 6px 6px 0; }
-}
-/* «Acciones» abierto se acomoda en columnas si no cabe en una: en un iPhone, con las barras de Safari, quedan ~660 px y
-   PQR y Subsanaciones caían detrás de «Capas». Acostado van en una fila que nace en el mismo botón: si el botón se corre,
-   el segundo toque para cerrar cae en otra acción */
-@media (max-width: 760px) and (max-height: 800px) {
-    .leaflet-bar.herramientas.con-nombre.abierta { display: grid; grid-template-columns: repeat(2, 58px); }
-}
-@media (max-height: 500px) {
-    .leaflet-bar.herramientas.con-nombre.abierta { grid-template-columns: repeat(4, 58px); }
-}
-@media (max-height: 500px) and (pointer: coarse) {
-    .leaflet-bar.herramientas.con-nombre.abierta { display: grid; grid-template-columns: repeat(8, 52px); width: 52px; overflow: visible; }
-    .leaflet-bar.herramientas.con-nombre.abierta a { border-bottom: 0; }
+    #aviso-fijo { bottom: calc(12px + var(--pie, 0px)); left: calc(var(--riel, 0px) + 12px); max-width: none; }
 }
 /* Llegar, Subsanar y Sin novedad: arriba de la ficha, tres columnas que caben a 390 px sin deslizar */
 .ficha-lote .acc-arriba { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
@@ -532,6 +391,5 @@ button:focus-visible, .boton:focus-visible, .chip:focus-visible, .fila input:foc
 /* Con el dedo: 16 px en los campos (menos hace que el iPhone y el iPad acerquen la pantalla) y botones con alto cómodo */
 @media (pointer: coarse) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: 16px !important; }
-    .chips .chip, .mas-capas .chip { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
