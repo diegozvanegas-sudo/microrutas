@@ -43,3 +43,8 @@ La visita sin señal se guarda en este equipo (`subsanaciones_visitas_cola`, id 
 - **Qué:** contraseña nueva cierra sesiones; cuenta desactivada no lee al instante (`es_admin`, `tiene_app`); el dueño de descuentos y reportes de ejecución no cambia; el número de la visita lo pone la base; tope de 30 preguntas a Claude por persona y 100 entre todos al día; avisos al administrador en ☀️ Mi día (`admin_alertas`).
 - **Por qué así:** todo se decide en la base, no en la página. Los avisos salen de lo que la base ya registra, sin servicio externo: los ingresos fallidos y los errores del servidor NO salen ahí, se miran en Supabase › Logs.
 - **Cuidado:** cambiar la contraseña impide renovar la sesión, pero el permiso ya entregado sirve hasta vencer (en Supabase, 1 hora si no se cambió). Ante un celular robado, primero desactivar la cuenta: eso corta al instante.
+
+## 2026-12-27 · Firmas de las visitas y fotos de los descuentos (0055)
+- **Qué:** el id y la fecha de creación de un descuento los fija la base, y quien lo creó solo borra fotos ajenas subidas después de crearlo; una visita nueva no trae firmas ni fecha de registro ajenas; al eliminar una cuenta, su trabajo queda sin dueño y no a nombre del administrador; las reglas de «ver» de las tablas que crecen usan `(select …)`.
+- **Por qué así:** «↶ Deshacer» repone la visita desde el historial (`cambios`), no con lo que mande el navegador.
+- **Cuidado:** un disparador que firme `usuario := auth.uid()` debe respetar el vacío que deja la base al eliminar una cuenta (`pg_trigger_depth() > 1 and new.usuario is null`). Una columna nueva de `visitas` que deba firmar la base se vacía en `visitas_asignar_id`.

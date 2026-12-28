@@ -1,4 +1,4 @@
-// Prueba los cierres de seguridad (0054) en una transacción que se deshace. SOLO contra una base local desechable:
+// Prueba los cierres de seguridad (0054 y 0055) en una transacción que se deshace. SOLO contra una base local desechable:
 //   PRUEBA_DB_URL=postgresql://postgres:postgres@127.0.0.1:<puerto>/postgres node scripts/probar_seguridad.mjs
 import assert from 'node:assert/strict';
 import pg from 'pg';
@@ -111,5 +111,102 @@ try {
     assert.deepEqual(await alertas(adm), antes);
   });
   await caso('un interventor no ve los avisos', async () => { await falla(() => alertas(ana), /Solo un administrador/); });
+  // ---------- 0055 ----------
+  console.log('Fotos de los descuentos');
+  const D1 = '22222222-2222-2222-2222-222222222222', D2 = '33333333-3333-3333-3333-333333333333';
+  const foto = (carpeta, u, hace = '0') => q("insert into storage.objects (bucket_id, name, owner, owner_id, created_at) values ('fotos-descuentos', $1, $2, $3, now() - $4::interval)", [carpeta + '/a/f.jpg', u, String(u), hace]);
+  const borrarFotos = async () => (await db.query("delete from storage.objects where bucket_id = 'fotos-descuentos'")).rowCount;
+  // La base de Storage no deja borrar por SQL sin esto; las reglas de permisos se aplican igual
+  const conFoto = async () => { await DUENO(); await q("select set_config('storage.allow_delete_query', 'true', true)"); await como(beto); await q("insert into descuentos (id, sector) values ($1, 'b')", [D1]); await foto(D1, beto); };
+  await caso('otro no borra las fotos cambiando el id del descuento', async () => {
+    await conFoto(); await como(ana); assert.equal(await borrarFotos(), 0);
+    await q('update descuentos set id = $1 where id = $2', [D2, D1]); assert.equal((await q('select 1 from descuentos where id = $1', [D1])).length, 1);
+    await falla(() => q("insert into descuentos (id, sector) values ($1, 'a')", [D1]), /duplicate key/); assert.equal(await borrarFotos(), 0);
+  });
+  await caso('ni creando uno con el id de una carpeta que ya tenía fotos (borrado, o subidas antes de guardar)', async () => {
+    await conFoto(); await borrarFotos(); await q('delete from descuentos where id = $1', [D1]); await foto(D1, beto, '1 minute');
+    await como(ana); await q("insert into descuentos (id, sector, creado) values ($1, 'a', '2020-01-01')", [D1]); await q("update descuentos set creado = '2020-01-01' where id = $1", [D1]);
+    assert.equal(await borrarFotos(), 0); await como(beto); assert.equal(await borrarFotos(), 1);
+  });
+  await caso('quien creó el descuento borra las fotos que subió otro; el administrador, todas', async () => {
+    await conFoto(); await como(ana); await foto(D1 + '/x', ana); await como(beto); assert.equal(await borrarFotos(), 2);
+    await foto(D1, beto); await como(adm); assert.equal(await borrarFotos(), 1);
+  });
+  await caso('otro sigue corrigiendo el descuento como lo hace la página (upsert)', async () => {
+    await conFoto(); await como(ana);
+    const r = await q("insert into descuentos (id, sector) values ($1, 'corregido') on conflict (id) do update set id = excluded.id, sector = excluded.sector returning id, sector, usuario", [D1]);
+    assert.deepEqual(r, [{ id: D1, sector: 'corregido', usuario: beto }]);
+  });
+
+  console.log('Firmas de la visita');
+  const FALSA = "insert into visitas (tipo, lote, observaciones, items_subsanados, subsanado_por, subsanado_por_id, modificado_por, creado) values ('EJECUCION', '1', $1, $2, 'Beto', $3, 'Beto', '2020-01-01') returning *";
+  await caso('una visita nueva no dice que la subsanó o cambió otro, ni trae otra fecha de registro', async () => {
+    await como(ana); const v = (await q(FALSA, ['LOTE CERRADO', [], beto]))[0];
+    assert.deepEqual([v.estado, v.subsanado_por, v.subsanado_por_id, v.modificado_por, v.creado_por], ['CERRADO', null, null, null, ana]); assert.ok(Date.now() - v.creado < 864e5);
+  });
+  await caso('si nace subsanada, la firma quien la registra', async () => {
+    await como(ana); const v = (await q(FALSA, [null, ['x'], beto]))[0]; assert.deepEqual([v.estado, v.subsanado_por_id], ['SUBSANADO', ana]);
+  });
+  await caso('el número de una visita guardada no se cambia', async () => {
+    await como(ana); const v = await visita(); await q("update visitas set id = 'SUB-99999' where id = $1", [v.id]); assert.equal((await q('select 1 from visitas where id = $1', [v.id])).length, 1);
+  });
+  // Como la página: borra con «returning *» y manda la misma fila
+  const reponer = (f) => q('insert into visitas select * from jsonb_populate_record(null::visitas, $1) returning *', [JSON.stringify(f)]);
+  await caso('«Deshacer» la deja igual, también con quién la subsanó', async () => {
+    await como(ana); const item = (await q("select nombre from items where tipo = 'EJECUCION' and activo order by orden limit 1"))[0].nombre;
+    const id = (await q("insert into visitas (tipo, lote, respuestas) values ('EJECUCION', '7', $1) returning id", [{ [item]: 'NO' }]))[0].id;
+    await como(adm); await q('update visitas set respuestas = $1 where id = $2', [{ [item]: 'SI' }, id]);
+    await como(ana); const f = (await q('delete from visitas where id = $1 returning to_jsonb(visitas) j', [id]))[0].j;
+    assert.equal(f.subsanado_por_id, adm); await reponer(f);
+    const g = (await q('select to_jsonb(v) j from visitas v where id = $1', [id]))[0].j; delete f.actualizado; delete g.actualizado; assert.deepEqual(g, f);
+  });
+  await caso('«Deshacer» no sirve para cambiar la visita: vale lo del historial', async () => {
+    await como(ana); const v = await visita(); const f = (await q('delete from visitas where id = $1 returning to_jsonb(visitas) j', [v.id]))[0].j;
+    const g = (await reponer({ ...f, lote: '999', creado: '2020-01-01T00:00:00Z', subsanado_por: 'Beto', subsanado_por_id: beto }))[0];
+    assert.deepEqual([g.id, g.lote, g.subsanado_por, g.subsanado_por_id], [v.id, '1', null, null]); assert.ok(Date.now() - g.creado < 864e5);
+  });
+  await caso('«Deshacer» funciona aunque ya no exista la cuenta que la subsanó', async () => {
+    await como(ana); const v = (await q(FALSA, [null, ['x'], beto]))[0]; await DUENO(); await db.query('alter table visitas disable trigger user'); await q("update visitas set subsanado_por_id = $1, subsanado_por = 'Beto' where id = $2", [beto, v.id]); await db.query('alter table visitas enable trigger user');
+    await como(ana); const f = (await q('delete from visitas where id = $1 returning to_jsonb(visitas) j', [v.id]))[0].j; await como(adm); await q('select admin_eliminar_usuario($1)', [beto]);
+    await como(ana); const g = (await reponer(f))[0]; assert.deepEqual([g.id, g.subsanado_por, g.subsanado_por_id], [v.id, 'Beto', null]);
+  });
+
+  console.log('Autoría al eliminar una cuenta');
+  await caso('sus revisiones de descripciones y filas de la Base no quedan a nombre del administrador', async () => {
+    await q('update perfiles set ver_contrato = true where id = $1', [beto]); await como(beto);
+    const quien = (await q("insert into lotes_desc_revision (mr) values ('PRUEBA-1') returning quien"))[0].quien;
+    const b = (await q("insert into base_info (clase, texto) select clase, 'prueba seguridad' from base_info limit 1 returning id"))[0]; assert.ok(b, 'base_info sin filas de muestra');
+    await como(adm); await q('select admin_eliminar_usuario($1)', [beto]); await DUENO();
+    assert.deepEqual(await q("select usuario, quien from lotes_desc_revision where mr = 'PRUEBA-1'"), [{ usuario: null, quien }]);
+    assert.deepEqual(await q('select usuario from base_info where id = $1', [b.id]), [{ usuario: null }]);
+  });
+  await caso('sus visitas no quedan como modificadas por el administrador, y se conserva quién registró y subsanó', async () => {
+    await como(beto); const v = (await q(FALSA, [null, ['x'], ana]))[0]; await como(adm); await q('select admin_eliminar_usuario($1)', [beto]); await DUENO();
+    assert.deepEqual(await q('select creado_por, subsanado_por_id, modificado_por, registrado_por, subsanado_por from visitas where id = $1', [v.id]),
+      [{ creado_por: null, subsanado_por_id: null, modificado_por: null, registrado_por: v.registrado_por, subsanado_por: v.subsanado_por }]); assert.ok(v.subsanado_por);
+  });
+  await caso('una corrección de verdad del administrador sí queda firmada', async () => {
+    await como(beto); const v = await visita(); await como(adm); assert.ok((await q("update visitas set observaciones = 'x' where id = $1 returning modificado_por", [v.id]))[0].modificado_por);
+  });
+  await caso('corregirlas sigue firmando a quien corrige, y solo el administrador oculta', async () => {
+    await q('update perfiles set ver_contrato = true where id = any($1)', [[ana, beto]]); await como(beto); await q("insert into lotes_desc_revision (mr) values ('PRUEBA-1')");
+    await como(ana); assert.equal((await q("update lotes_desc_revision set obs = 'x' where mr = 'PRUEBA-1' returning usuario"))[0].usuario, ana);
+    assert.equal((await q("update base_info set texto = texto where id = (select id from base_info where activo limit 1) returning usuario"))[0].usuario, ana);
+    await falla(() => q('update base_info set activo = false where id = (select id from base_info where activo limit 1)'), /Solo el administrador/);
+  });
+
+  console.log('Quién ve qué');
+  await caso('cada uno ve lo suyo, el administrador todo y sin acceso nada', async () => {
+    const TABLAS = { visitas: "(tipo, lote) values ('EJECUCION', '1')", pqrs: 'default values', revisiones: null, informes: "(fecha) values ('2001-01-01')", pendientes: "(texto) values ('x')" };
+    const sin = await nueva('sinacceso@seg.test');
+    for (const [t, v] of Object.entries(TABLAS)) {
+      if (!v) continue;
+      for (const u of [ana, beto]) { await como(u); await q(`insert into ${t} ${v}`); }
+      const ve = async (u) => { await como(u); return (await q(`select 1 from ${t} where ${t === 'visitas' ? 'creado_por' : 'usuario'} = any($1)`, [[ana, beto]])).length; };
+      assert.deepEqual([await ve(ana), await ve(beto), await ve(adm), await ve(sin)], [1, 1, 2, 0], t);
+    }
+    await DUENO(); await q("insert into lotes_desc_oficial (mr) values ('PRUEBA-1')"); await q('update perfiles set ver_contrato = (id = $1) where id = any($2)', [ana, [ana, beto]]);
+    for (const [u, n] of [[ana, 1], [beto, 0], [adm, 1], [sin, 0]]) { await como(u); assert.equal((await q("select 1 from lotes_desc_oficial where mr = 'PRUEBA-1'")).length, n); }
+  });
   console.log(ok + ' casos bien' + (process.exitCode ? ', con fallas' : ''));
 } finally { await db.query('rollback'); await db.end(); }
