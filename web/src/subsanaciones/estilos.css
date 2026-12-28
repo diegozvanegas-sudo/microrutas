@@ -31,7 +31,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .tag-descuento, .tag-a-tiempo { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tag-descuento { color: #fff; background: #7e22ce; }
 .tag-a-tiempo { color: #9a3412; background: #ffedd5; }
-.visita .linea .tag-descuento, .visita .linea .tag-a-tiempo { margin-top: 0; }
+/* En el celular la etiqueta va en su propio renglón, a todo el ancho: al lado se montaba sobre «Ver detalles» */
+.visita .plazo-fila { grid-column: 1 / -1; min-width: 0; }
+.visita .plazo-fila > span { margin-top: 0; max-width: 100%; white-space: normal; border-radius: 12px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .filtros input, .filtros select { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; background: #fff; color: var(--ink); }
 .filtros input { flex: 1; min-width: 200px; }

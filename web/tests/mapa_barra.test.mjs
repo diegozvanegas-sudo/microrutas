@@ -83,8 +83,9 @@ test('la barra: todo con nombre, lo de campo a la mano y sin perder ninguna herr
         const t = leer(pagina), nav = t.match(/<nav id="nav-mapa"[\s\S]*?<\/nav>/)[0];
         const mas = t.match(/id="hm-mas"[\s\S]*?id="btn-quitar"[^>]*>[\s\S]*?<\/button>/)[0];
         assert.equal(nav.match(/class="nav-b/g).length, 5, pagina);
-        for (const x of ['Capas', 'Ruta', 'Foto', 'Hallazgo', 'Más']) assert.ok(nav.includes('>' + x + '</span>'), pagina + ' ' + x);
-        for (const x of ['data-registrar="buenas"', 'href="subsanaciones.html"', 'href="pqr.html"', 'id="btn-foto"', 'id="btn-pin"', 'data-h="ajustes"', 'id="btn-completo"', 'Quitar todo']) assert.ok(mas.includes(x), pagina + ' ' + x);
+        for (const x of ['Capas', 'Ruta', 'Subsanar', 'Hallazgo', 'Más']) assert.ok(nav.includes('>' + x + '</span>'), pagina + ' ' + x);
+        assert.match(nav, /href="subsanaciones\.html"[^>]*>[\s\S]*?>Subsanar</, pagina);
+        for (const x of ['data-registrar="buenas"', 'data-h="foto"', 'href="pqr.html"', 'id="btn-foto"', 'id="btn-pin"', 'data-h="ajustes"', 'id="btn-completo"', 'Quitar todo']) assert.ok(mas.includes(x), pagina + ' ' + x);
         assert.match(t, /↶ Deshacer/, 'Quitar todo se puede deshacer');
         const flota = t.slice(t.indexOf('<div id="flota"'), t.indexOf('<nav id="nav-mapa"')).match(/<button[^>]*>/g);
         assert.ok(flota.length >= 4);

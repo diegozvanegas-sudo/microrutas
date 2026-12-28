@@ -43,9 +43,9 @@ body.solo-mapa { --riel: 0px; --pie: 0px; }
 #nav-mapa > .nav-b { flex: none; }
 .nav-b .icono { width: 21px; height: 21px; }
 .nav-b[aria-expanded="true"] { background: var(--marca-suave); color: var(--marca-oscura); }
-.nav-b.nav-foto { background: var(--marca); color: #fff; }
+.nav-b.nav-principal { background: var(--marca); color: #fff; }
 .nav-b:focus-visible, .hm-fila:focus-visible, .hm-boton:focus-visible, #flota button:focus-visible { outline: 3px solid var(--foco); outline-offset: -3px; }
-.nav-b.nav-foto:focus-visible { outline-color: #fff; }
+.nav-b.nav-principal:focus-visible { outline-color: #fff; }
 @media (max-height: 500px) { #nav-mapa { gap: 0; padding-top: 6px; } .nav-b { min-height: 50px; } }
 @media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (pointer: fine) {
     #barra { padding: calc(8px + env(safe-area-inset-top)) 8px 2px; gap: 6px; }
@@ -127,7 +127,7 @@ body:not(.barra-plegada) #hoja-capas.hoja, .hoja.abierta { visibility: visible; 
 .hm-ancho { width: 100%; min-height: 48px; }
 .hm-quitar { width: 100%; min-height: 48px; margin-top: 4px; border: 1px solid #fca5a5; background: var(--superficie); color: var(--peligro); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .hm-quitar:disabled { color: var(--tenue); border-color: var(--linea); cursor: default; }
-@media (hover: hover) { .nav-b:not(.nav-foto):hover, .hm-boton:not([aria-pressed="true"]):hover, .hm-fila:hover { background: var(--fondo); } }
+@media (hover: hover) { .nav-b:not(.nav-principal):hover, .hm-boton:not([aria-pressed="true"]):hover, .hm-fila:hover { background: var(--fondo); } }
 .colores-panel { padding: 4px 4px 10px; font-size: 13px; line-height: 1.35; }
 
 /* Pines: lo que falta va grande y encima; lo ya visitado, pequeño (se toca igual de fácil: ::after agranda la zona) */

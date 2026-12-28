@@ -67,7 +67,7 @@
 <nav id="nav-mapa" aria-label="Herramientas del mapa">
     <button type="button" class="nav-b" id="btn-capas" aria-controls="hoja-capas" aria-expanded="false" title="Cuadrillas, capas y herramientas"><span data-icono="capas" aria-hidden="true"></span><span>Capas</span></button>
     <button type="button" class="nav-b" id="btn-ruta" data-hoja="ruta" aria-controls="hoja-mapa" aria-expanded="false" title="Lo que falta de la pre-ruta"><span data-icono="lista" aria-hidden="true"></span><span id="ruta-txt">Ruta</span></button>
-    <button type="button" class="nav-b nav-foto" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua" aria-label="Tomar foto"><span data-icono="foto" aria-hidden="true"></span><span>Foto</span></button>
+    <a class="nav-b nav-principal" href="subsanaciones.html" title="Ir a las subsanaciones y pre-rutas"><span data-icono="portapapeles" aria-hidden="true"></span><span>Subsanar</span></a>
     <a class="nav-b" href="subsanaciones.html?herramienta=hallazgos" data-registrar="hallazgos" title="Posibles hallazgos: mensajes para el grupo (también reportar árbol), con la dirección de donde está" aria-label="Posibles hallazgos"><span data-icono="aviso" aria-hidden="true"></span><span>Hallazgo</span></a>
     <button type="button" class="nav-b" id="btn-mas" data-hoja="mas" aria-controls="hoja-mapa" aria-expanded="false" title="Más herramientas"><span data-icono="acciones" aria-hidden="true"></span><span>Más</span></button>
 </nav>
@@ -86,7 +86,7 @@
     <div class="hm-parte" id="hm-mas" hidden>
         <div class="hm-rejilla">
         <a class="hm-boton" href="subsanaciones.html?herramienta=buenas" data-registrar="buenas" title="Buena operación: mensajes de lo que se ve bien, con la dirección de donde está"><span data-icono="ok" aria-hidden="true"></span>Buena operación</a>
-        <a class="hm-boton" href="subsanaciones.html" title="Ir a las subsanaciones y pre-rutas"><span data-icono="portapapeles" aria-hidden="true"></span>Subsanar</a>
+        <button type="button" class="hm-boton" data-h="foto" title="Tomar foto con fecha, GPS y marca de agua"><span data-icono="foto" aria-hidden="true"></span>Tomar foto</button>
         <a class="hm-boton" href="pqr.html" title="PQR: leer la queja y armar la respuesta"><span data-icono="nota" aria-hidden="true"></span>PQR</a>
         <button type="button" class="hm-boton" id="btn-foto" title="Ubicar el lote con una foto que tenga las coordenadas GPS"><span data-icono="foto" aria-hidden="true"></span>Ubicar foto</button>
         <button type="button" class="hm-boton" id="btn-pin" title="Poner un pin en cualquier punto y ver cómo llegar (también: mantener presionado el mapa)"><span data-icono="pin" aria-hidden="true"></span>Poner pin</button>

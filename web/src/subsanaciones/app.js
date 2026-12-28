@@ -485,14 +485,15 @@ export function iniciar(api, CFG) {
     }
 
     function tarjetaMovil(r) {
-        var enNo = itemsEnNo(r), d = r.ESTADO === 'PENDIENTE' ? dias(r['FECHA DE LA VISITA']) : null;
+        var plazo = tagPlazo(r), enNo = itemsEnNo(r), d = r.ESTADO === 'PENDIENTE' ? dias(r['FECHA DE LA VISITA']) : null;
         return '<details class="visita' + (paraDescuento(r) ? ' descuento' : '') + '"' + (abiertos[r.ID] ? ' open' : '') + ' data-id="' + esc(r.ID) + '"><summary>' +
             '<span class="mr">' + (r.LOTE ? 'Lote ' + esc(r.LOTE) + '<span class="cod">' + esc(r.MICRORRUTA || '') + '</span>' : esc(r.MICRORRUTA || '—')) + '</span>' + badge(r.ESTADO) +
             (r.LOCAL ? '<span class="linea tag-local">' + esc(MARCA) + '</span>' : '') +
             '<span class="linea">' + (esOp(r) ? '<span class="tag-op">🦺 Operación</span> ' : '') + esc(r['FECHA DE LA VISITA'] || '—') +
                 (enNo.length ? ' · <span class="alerta">' + enNo.length + ' en NO</span>' : '') +
-                (d != null ? ' · <span class="alerta">' + d + ' d</span>' : '') + ' ' + tagPlazo(r) + '</span>' +
+                (d != null ? ' · <span class="alerta">' + d + ' d</span>' : '') + '</span>' +
             '<span class="ver"><span class="mas">Ver detalles</span><span class="menos">Ocultar</span></span>' +
+            (plazo ? '<span class="plazo-fila">' + plazo + '</span>' : '') +
             '</summary>' + detalle(r, true) + '</details>';
     }
 
