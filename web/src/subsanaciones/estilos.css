@@ -145,6 +145,18 @@ dialog { overscroll-behavior: contain; }
 #dlg-confirmar .pie { position: static; margin: 16px 0 0; padding: 0; border: 0; }
 #dlg-confirmar .pie button { flex: 1; padding: 11px 14px; }
 .peligro-fuerte { color: #fff; background: var(--pend); }
+/* ✓ Subsanar desde la lista: pide la fecha en que se ejecutó */
+#dlg-fecha-sub { width: min(420px, calc(100% - 32px)); height: fit-content; margin: auto; border-radius: 14px; }
+#dlg-fecha-sub form { padding: 0; }
+#dlg-fecha-sub h2 { margin: 0 0 12px; font-size: 17px; overflow-wrap: anywhere; }
+#dlg-fecha-sub .fs-fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#dlg-fecha-sub .fs-fila input { flex: 1 1 150px; min-width: 0; min-height: 44px; margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 16px; color: var(--ink); background: #fff; }
+#dlg-fecha-sub .fs-fila button { min-height: 44px; }
+#dlg-fecha-sub p { margin: 0; line-height: 1.45; color: #475569; white-space: pre-line; overflow-wrap: anywhere; }
+#dlg-fecha-sub #fs-error { min-height: 1.45em; margin: 4px 0; font-size: 14px; font-weight: 600; color: var(--pend); }
+#dlg-fecha-sub #fs-texto { max-height: 35dvh; overflow-y: auto; }
+#dlg-fecha-sub .pie { position: static; margin: 16px 0 0; padding: 0; border: 0; }
+#dlg-fecha-sub .pie button { flex: 1; min-height: 44px; padding: 11px 14px; }
 .tag-op { display: inline-block; font-size: 12px; font-weight: 700; color: #9a3412; background: #ffedd5; padding: 1px 7px; border-radius: 99px; vertical-align: middle; }
 .tag-local { color: #1e3a8a; font-weight: 650; }
 dialog form { padding: 18px; }

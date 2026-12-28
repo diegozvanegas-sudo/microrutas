@@ -33,6 +33,7 @@ import { historialVacio, agregarExcel, agregarVisitas, muestrasHistorial, predec
 import { crearProgBase, guardarLocal as guardarProgLocal, preguntaReemplazo } from '../programacion_base.js';
 import { leerTabla, diasDe } from './tabla.js';
 import { cuadrar, fechaSubsanacion } from './cuadre.js';
+import { pedirFecha } from './fecha_subsanar.js';
 import { filasHoja, leerProgramacion, estadoDelDia, especialesDeSemana, enlacesEspecial, textoDelDia, semanaDia as semanaProg, quincenaDe as quincenaProg, nombreDia, fechaPlan as fechaPlanProg, estadoLote, lotesDeQuincena, zonaDe, ESTADOS_LOTE, consultarLotes, quincenaVigente, avanceCuadrilla, desdeLote, rangoQuincena } from './programacion.js';
 import { MODOS as MODOS_FECHA, esModoFecha, fechaISO, criterioFecha, cumpleFecha, describirFecha, ATAJOS as ATAJOS_FECHA, atajoFecha } from './fechas.js';
 import { examinar, ordenar as ordenarFotos, fotosAPdf, fechaCorta, fotoRotulada } from './fotospdf.js';
@@ -438,7 +439,7 @@ export function iniciar(api, CFG) {
         var pend = $('f-texto').value.trim() ? lista.filter(function (r) { return r.ESTADO === 'PENDIENTE' && !soloNoSubsanable(r); }) : [];
         var masivo = pend.length ? '<div class="subsanar-lista"><button type="button" class="subsanar" data-subsanar-todos>✓ Subsanar ' +
             (pend.length === 1 ? 'la pendiente' : 'las ' + pend.length + ' pendientes') + ' de esta lista</button>' +
-            '<span class="sub">Pasa a SI los ítems en NO y pone la fecha de hoy</span></div>' : '';
+            '<span class="sub">Pasa a SI los ítems en NO y pide la fecha en que se ejecutó</span></div>' : '';
         // Cuántas hay en la lista (con los filtros puestos) y de qué estado
         var porEstado = {};
         lista.forEach(function (r) { porEstado[r.ESTADO] = (porEstado[r.ESTADO] || 0) + 1; });
@@ -951,7 +952,7 @@ export function iniciar(api, CFG) {
         var obs = form.querySelector('[data-campo="OBSERVACIÓN SUBSANACIÓN"]');
         setTimeout(function () { obs.scrollIntoView({ behavior: comoMover(), block: 'center' }); }, 100);
     }
-    // Subsanar sin abrir el formulario: los ítems en NO pasan a SI y la fecha de subsanación es hoy (la base pone el
+    // Subsanar sin abrir el formulario: los ítems en NO pasan a SI y la fecha de subsanación es la que se pide (la base pone el
     // estado SUBSANADO y quién lo subsanó). Devuelve el registro guardado.
     function subsanarYa(r, fecha) {
         var cambio = { 'FECHA SUBSANACIÓN': fecha || aTexto(hoy()) };
@@ -976,12 +977,13 @@ export function iniciar(api, CFG) {
     function nombreVisita(r) { return r.LOTE ? 'Lote ' + r.LOTE : r.MICRORRUTA || r.ID; }
     function subsanarUna(r, boton) {
         var enNo = itemsSubsanables(r), arboles = itemsNoSubsanables(r);
-        confirmar('¿Subsanar ' + nombreVisita(r) + '?', 'Pasan a SI: ' + (enNo.join(', ') || 'ningún ítem') + '.\nFecha de subsanación: hoy, ' + aTexto(hoy()) + '.' +
-            (arboles.length ? '\n🌳 ' + arboles.join(', ') + ' sigue en NO: no se puede subsanar y va para descuento.' : ''), '✓ Subsanar', 'Cancelar')
-            .then(function (si) {
-                if (!si) return;
+        pedirFecha({ titulo: '¿Subsanar ' + nombreVisita(r) + '?', boton: '✓ Subsanar', visita: r['FECHA DE LA VISITA'],
+            texto: 'Pasan a SI: ' + (enNo.join(', ') || 'ningún ítem') + '.' +
+                (arboles.length ? '\n🌳 ' + arboles.join(', ') + ' sigue en NO: no se puede subsanar y va para descuento.' : '') })
+            .then(function (fecha) {
+                if (!fecha) return;
                 if (boton) boton.disabled = true;
-                return subsanarYa(r).then(function (nuevo) { guardarCache(); pintar(); toast(nombreVisita(nuevo) + ' · ' + nuevo.ESTADO + (nuevo.LOCAL ? '. ' + MARCA : '')); })
+                return subsanarYa(r, fecha).then(function (nuevo) { guardarCache(); pintar(); toast(nombreVisita(nuevo) + ' · ' + nuevo.ESTADO + (nuevo.LOCAL ? '. ' + MARCA : '')); })
                     .catch(function (err) { toast('No se subsanó: ' + err.message); if (boton) boton.disabled = false; });
             });
     }
@@ -989,17 +991,16 @@ export function iniciar(api, CFG) {
     function subsanarLista(boton) {
         var pend = filtrados().filter(function (r) { return r.ESTADO === 'PENDIENTE' && !soloNoSubsanable(r); });
         if (!pend.length) return;
-        confirmar('¿Subsanar ' + pend.length + (pend.length === 1 ? ' visita pendiente?' : ' visitas pendientes?'),
-            pend.map(nombreVisita).join(', ') + '\n\nA cada una se le pasan a SI los ítems en NO, con fecha de subsanación de hoy (' + aTexto(hoy()) + '). La afectación a árboles no se toca: queda en NO.',
-            '✓ Subsanar ' + pend.length, 'Cancelar')
-            .then(function (si) {
-                if (!si) return;
+        pedirFecha({ titulo: '¿Subsanar ' + pend.length + (pend.length === 1 ? ' visita pendiente?' : ' visitas pendientes?'), boton: '✓ Subsanar ' + pend.length,
+            texto: 'La misma fecha para todas; si una visita es posterior, queda con el día de esa visita. A cada una se le pasan a SI los ítems en NO. La afectación a árboles no se toca: queda en NO.\n\n' + pend.map(nombreVisita).join(', ') })
+            .then(function (fecha) {
+                if (!fecha) return;
                 boton.disabled = true;
                 var bien = 0, mal = [];
                 return pend.reduce(function (p, r, i) {
                     return p.then(function () {
                         boton.textContent = 'Subsanando ' + (i + 1) + ' de ' + pend.length + '…';
-                        return subsanarYa(r).then(function () { bien++; }, function (err) { mal.push(nombreVisita(r) + ' (' + err.message + ')'); });
+                        return subsanarYa(r, fechaSubsanacion(r, fecha)).then(function () { bien++; }, function (err) { mal.push(nombreVisita(r) + ' (' + err.message + ')'); });
                     });
                 }, Promise.resolve()).then(function () {
                     guardarCache();

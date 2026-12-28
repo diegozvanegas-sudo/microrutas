@@ -834,6 +834,26 @@
         </div>
     </div>
 </dialog>
+<!-- ✓ Subsanar desde la lista: qué día se ejecutó (src/subsanaciones/fecha_subsanar.js) -->
+<dialog id="dlg-fecha-sub" aria-labelledby="fs-titulo">
+    <div class="cuerpo">
+        <form id="fs-form" novalidate>
+            <h2 id="fs-titulo"></h2>
+            <label for="fs-fecha">Fecha en que se ejecutó la subsanación</label>
+            <div class="fs-fila">
+                <input type="date" id="fs-fecha" required aria-describedby="fs-error">
+                <button type="button" class="secundario" id="fs-hoy">Hoy</button>
+                <button type="button" class="secundario" id="fs-ayer">Ayer</button>
+            </div>
+            <p id="fs-error" role="alert"></p>
+            <p id="fs-texto"></p>
+            <div class="pie">
+                <button type="button" class="secundario" id="fs-no">Cancelar</button>
+                <button type="submit" class="primario" id="fs-ok">✓ Subsanar</button>
+            </div>
+        </form>
+    </div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <!-- Programación y centros de lotes (scripts clásicos en public/; definen variables globales que lee la página) -->
