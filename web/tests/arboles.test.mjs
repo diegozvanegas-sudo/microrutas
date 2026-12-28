@@ -2,7 +2,7 @@
 // Requerimientos va de una, sin esperar los 8 días hábiles ni mandar pre aviso. Uso: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fijarItems, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable, paraDescuento, esNoSubsanable } from '../src/subsanaciones/estado.js';
+import { fijarItems, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable, paraDescuento, cumpleEstado, esNoSubsanable } from '../src/subsanaciones/estado.js';
 import { candidatas, armar } from '../src/requerimiento/listos.js';
 
 const ITEMS = ['AFECTACIÓN A ÁRBOLES', 'LIMPIEZA MANUAL ÁRBOLES', 'CORTE DE CESPED: DISPAREJO/ALTURA', 'BORDEO'];
@@ -33,6 +33,15 @@ test('árboles: al subsanar solo pasan a SI los demás ítems; si es lo único, 
     itemsSubsanables(mixta).forEach((i) => { despues[i] = 'SI'; });
     assert.equal(despues['AFECTACIÓN A ÁRBOLES'], 'NO');
     assert.equal(paraDescuento(despues), true);
+});
+
+test('árboles: lo que solo es no subsanable no sale en «Pendiente», sí en «Para descuento» y en todos', () => {
+    const sola = visita('SUB-2', '15/11/2026', ['AFECTACIÓN A ÁRBOLES']), mixta = visita('SUB-1', '15/11/2026', ['AFECTACIÓN A ÁRBOLES', 'BORDEO']);
+    assert.deepEqual(['PENDIENTE', 'DESCUENTO', '', 'SUBSANADO'].map((e) => cumpleEstado(sola, e)), [false, true, true, false]);
+    assert.deepEqual(['PENDIENTE', 'DESCUENTO', ''].map((e) => cumpleEstado(mixta, e)), [true, true, true]);   // aún hay algo por subsanar
+    assert.equal(sola.ESTADO, 'PENDIENTE');   // la visita no cambia
+    const buena = visita('SUB-3', '15/11/2026', [], { ESTADO: 'SIN NOVEDAD' });
+    assert.deepEqual(['SIN NOVEDAD', 'PENDIENTE', 'DESCUENTO'].map((e) => cumpleEstado(buena, e)), [true, false, false]);
 });
 
 test('árboles: en Requerimientos va de una (sin esperar 8 días ni pre aviso) y el texto lo dice', () => {

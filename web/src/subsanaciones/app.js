@@ -13,7 +13,7 @@ import { bloqueoCierre } from './bloqueo.js';
 import { leerRutasPendientes, anotarRuta, rutaSubida } from './rutas_pendientes.js';
 import { respaldoLeer, respaldoGuardar, respaldoBorrar } from '../almacen.js';
 import { abrirProgramar } from '../whatsapp/programar.js';
-import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable } from './estado.js';
+import { EJ, OP, NO_REALIZADO, CERRADO, fijarItems, esOp, itemsDe, limpiarObs, itemsEnNo, deLote, esCerrado, calcularEstado, badge, plazoVisita, paraDescuento, itemsSubsanables, itemsNoSubsanables, soloNoSubsanable, cumpleEstado } from './estado.js';
 import { textoVisita, FORMATOS_VISITA, FORMATOS_DIA, FORMATOS_PEND, textoResumen, textoReiteracion, textoDescuento, textoDia, textoNovedadesDia, leerMenciones } from './whatsapp.js';
 import { parsearMensaje as leerMensaje, separarDias, limpiarOcr, esEspartillo } from './mensaje.js';
 import { juntarDias } from './dias_ruta.js';
@@ -372,7 +372,7 @@ export function iniciar(api, CFG) {
             if (zona && String(r.ZONA).trim() !== zona) return false;
             if (cuad && String(r.CUADRILLA).trim() !== cuad) return false;
             if (!cumpleFecha(r, crit)) return false;
-            if (est === 'DESCUENTO' ? !paraDescuento(r) : est && r.ESTADO !== est) return false;
+            if (!cumpleEstado(r, est)) return false;
             if (!texto) return true;
             if (lista) return esDeLista(r, lista);
             return ['ID', 'MICRORRUTA', 'LOTE', 'INTERVENTOR', 'OBSERVACIONES NOVEDADES', 'OBSERVACIÓN SUBSANACIÓN']
@@ -416,7 +416,7 @@ export function iniciar(api, CFG) {
         // Las tarjetas cuentan con los demás filtros puestos (cuadrilla, día, zona…); el de estado no, porque es el que eligen
         var base = filtrados(true);
         var cuenta = { '': base.length, PENDIENTE: 0, SUBSANADO: 0, 'SIN NOVEDAD': 0 }, descuento = base.filter(paraDescuento).length;
-        base.forEach(function (r) { if (cuenta[r.ESTADO] != null) cuenta[r.ESTADO]++; });
+        base.forEach(function (r) { if (cuenta[r.ESTADO] != null && cumpleEstado(r, r.ESTADO)) cuenta[r.ESTADO]++; });
         var est = $('f-estado').value;
         $('resumen').innerHTML = [['', 'Visitas'], ['PENDIENTE', 'Pendientes de subsanar'], ['SUBSANADO', 'Subsanadas'], ['SIN NOVEDAD', 'Sin novedad']].map(function (t) {
             var puesta = est === t[0] || (est === 'DESCUENTO' && t[0] === 'PENDIENTE');
@@ -442,12 +442,12 @@ export function iniciar(api, CFG) {
             '<span class="sub">Pasa a SI los ítems en NO y pide la fecha en que se ejecutó</span></div>' : '';
         // Cuántas hay en la lista (con los filtros puestos) y de qué estado
         var porEstado = {};
-        lista.forEach(function (r) { porEstado[r.ESTADO] = (porEstado[r.ESTADO] || 0) + 1; });
+        lista.forEach(function (r) { var e = soloNoSubsanable(r) ? 'NO SUBSANABLE' : r.ESTADO; porEstado[e] = (porEstado[e] || 0) + 1; });
         var enEquipo = registros.filter(function (r) { return r.LOCAL; }).length;
         var conteo = '<div class="conteo-lista"><span><b>' + lista.length + (lista.length === 1 ? ' visita' : ' visitas') + '</b>' +
             (lista.length !== registros.length ? ' de ' + registros.length : '') +
             (enEquipo ? ' · ' + enEquipo + ' en este equipo' : '') +
-            [['SIN NOVEDAD', 'sin novedad', 'sin novedad'], ['PENDIENTE', 'pendiente', 'pendientes'], ['SUBSANADO', 'subsanada', 'subsanadas'], ['CERRADO', 'cerrada', 'cerradas']]
+            [['SIN NOVEDAD', 'sin novedad', 'sin novedad'], ['PENDIENTE', 'pendiente', 'pendientes'], ['NO SUBSANABLE', 'no subsanable', 'no subsanables'], ['SUBSANADO', 'subsanada', 'subsanadas'], ['CERRADO', 'cerrada', 'cerradas']]
                 .filter(function (t) { return porEstado[t[0]]; })
                 .map(function (t) { return ' · ' + porEstado[t[0]] + ' ' + (porEstado[t[0]] === 1 ? t[1] : t[2]); }).join('') + '</span>' + selectorTamano() + '</div>';
         var firma = FILTROS.map(function (id) { return $(id).value; }).join('|');

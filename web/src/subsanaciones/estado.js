@@ -62,6 +62,13 @@ export function plazoVisita(r) {
     return resta < 0 ? { descuento: true, motivo: 'Plazo vencido hace ' + (-resta === 1 ? '1 día' : -resta + ' días'), vencido: -resta } : { descuento: false, resta: resta };
 }
 export function paraDescuento(r) { var p = plazoVisita(r); return !!(p && p.descuento); }
+// Filtro de estado de la lista: «Pendiente» = lo que aún se puede subsanar. Lo que solo tiene afectación a árboles sigue
+// PENDIENTE en la base, pero sale en «Para descuento» y en «todos», no entre las pendientes
+export function cumpleEstado(r, est) {
+    if (!est) return true;
+    if (est === 'DESCUENTO') return paraDescuento(r);
+    return r.ESTADO === est && !(est === 'PENDIENTE' && soloNoSubsanable(r));
+}
 // Ítems que estuvieron en NO y ya se corrigieron (los anota la base al subsanar)
 export function itemsSubsanados(r) {
     var lista = String(r['ÍTEMS SUBSANADOS'] || '').split('|').map(norm);
