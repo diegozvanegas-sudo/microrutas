@@ -157,6 +157,7 @@ import { armarLista } from '/src/mapa/lista_lotes.js';
 import { resumen as resumenRuta, siguiente as siguienteParada, porRevisar, htmlRuta, htmlSinRuta } from '/src/mapa/ruta_lista.js';
 import { acelerarProyeccion } from '/src/mapa/proyeccion.js';
 import { GUIA as GUIA_DOM, turnoGuia, diaGuia as diaGuiaDom, vistaGuia, enVista } from '/src/revision/guia.js';
+import { CICLOVIA, SIN_CICLOVIA } from '/src/revision/ciclovia.js';
 import { esFestivo } from '/src/horas/distribucion.js';
 (function () {
     document.querySelectorAll('[data-icono]').forEach(function (el) { el.innerHTML = icono(el.getAttribute('data-icono')); });
@@ -2586,6 +2587,19 @@ import { esFestivo } from '/src/horas/distribucion.js';
     // «antes» guarda lo que estaba apagado, para dejarlo igual al quitarla. rapido_guia_dom vale solo para ese día.
     function diaDom() { var d = new Date(); return diaGuiaDom(leer, isoDia(d), d.getHours()); }
     function isoDia(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    var cicloCapa = L.layerGroup().addTo(map);
+    function pintarCiclovia() {
+        cicloCapa.clearLayers();
+        if (!domVista || !domVista.ciclovia) return;
+        var linea = decodificar(CICLOVIA.g), C = CICLOVIA;
+        var globo = '<div><b>🚴 ' + esc(C.nombre) + '</b><br>' + esc('De ' + C.desde + ' a ' + C.hasta + ' · ' + C.km + ' km') + '<br>' + esc('Domingos y festivos, ' + C.horario) + '<br>' + esc('Calzada: ' + C.calzada.charAt(0).toLowerCase() + C.calzada.slice(1)) +
+            (SIN_CICLOVIA.indexOf(diaDom()) !== -1 ? '<br><b>⚠ Hoy no hay ciclovía, según el INDER.</b>' : '') + '<br><span style="color:#64748b">Datos del INDER · trazado © OpenStreetMap</span></div>';
+        L.polyline(linea, { color: '#fff', weight: 10, opacity: .9, interactive: false }).addTo(cicloCapa);
+        L.polyline(linea, { color: '#db2777', weight: 6, opacity: 1, dashArray: '12 8', bubblingMouseEvents: false }).bindTooltip('🚴 ' + C.nombre, { sticky: true }).bindPopup(globo).addTo(cicloCapa);
+        [[linea[0], C.desde], [linea[linea.length - 1], C.hasta]].forEach(function (x) {
+            L.circleMarker(x[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#db2777', fillOpacity: 1, bubblingMouseEvents: false }).bindTooltip('🚴 ' + x[1]).bindPopup(globo).addTo(cicloCapa);
+        });
+    }
     function ponerGuiaDom(clave, ver, encuadrarla, callado) {
         var v = vistaGuia(clave, ver);
         if (!v) return false;
@@ -2596,7 +2610,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
         guardar('rapido_guia_dom', { fecha: diaDom(), clave: clave, ver: v.ver, antes: antes });
         if (!antes.capa && capasActivas.indexOf(CAPA_BARRIDO) === -1) { capasActivas.push(CAPA_BARRIDO); guardar('rapido_capas', capasActivas); }
         trOn = true;
-        pintarTramos();
+        pintarTramos(); pintarCiclovia();
         if (!trSync) sincronizarTramos();
         var listo = function () {
             if (!domVista) return;
@@ -2605,12 +2619,13 @@ import { esFestivo } from '/src/horas/distribucion.js';
             pintarChips(); pintarGuiaDom();
             if (encuadrarla) {
                 capasExtra[CAPA_BARRIDO].rutas.forEach(function (c) { if (pasaFiltro(c.datos, CAPA_BARRIDO)) b.extend(c.getBounds()); });
+                cicloCapa.eachLayer(function (c) { b.extend(c.getBounds ? c.getBounds() : c.getLatLng()); });
                 if (!b.isValid()) trCapa.eachLayer(function (c) { b.extend(c.getBounds ? c.getBounds() : c.getLatLng()); });
                 if (b.isValid()) { map.invalidateSize(); map.fitBounds(b, { padding: [30, 30] }); }
             }
             var sin = v.rutas.filter(function (x) { return !x.plano; }).map(function (x) { return 'Zona ' + x.zona; });
-            if (!callado) toast('📋 ' + GUIA_DOM[clave].nombre + ': ' + [n ? n + ' rutas de barrido' : '', tr.length ? tr.length + (tr.length === 1 ? ' tramo' : ' tramos') + ' de vías' : ''].filter(Boolean).join(' y ') +
-                (n || tr.length ? ' en el mapa.' : 'nada para mostrar todavía. Los tramos se bajan con sesión y señal.') + (sin.length ? ' Sin plano de ese turno: ' + sin.join(', ') + '.' : ''));
+            if (!callado) toast('📋 ' + GUIA_DOM[clave].nombre + ': ' + [n ? n + ' rutas de barrido' : '', tr.length ? tr.length + (tr.length === 1 ? ' tramo' : ' tramos') + ' de vías' : '', v.ciclovia ? 'la ciclovía' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1') +
+                (n || tr.length || v.ciclovia ? ' en el mapa.' : 'nada para mostrar todavía. Los tramos se bajan con sesión y señal.') + (sin.length ? ' Sin plano de ese turno: ' + sin.join(', ') + '.' : ''));
         };
         if (capasExtra[CAPA_BARRIDO]) listo(); else cargarArchivo('capa_' + CAPA_BARRIDO, listo);
         pintarGuiaDom();
@@ -2625,7 +2640,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
         if (barridoSel.length) { quitarBarridoSel(); cerrarFicha(); }
         if (!antes.capa) { capasActivas = capasActivas.filter(function (k) { return k !== CAPA_BARRIDO; }); guardar('rapido_capas', capasActivas); mostrarCapa(CAPA_BARRIDO, false); }
         trOn = antes.tramos; guardar('rapido_tramos', trOn);
-        filtrarRutas(); pintarTramos(); pintarChips(); pintarGuiaDom();
+        filtrarRutas(); pintarTramos(); pintarCiclovia(); pintarChips(); pintarGuiaDom();
         var u = new URLSearchParams(location.search);
         if (u.has('guiadom')) { u.delete('guiadom'); u.delete('ver'); history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : '')); }
     }
@@ -2655,7 +2670,11 @@ import { esFestivo } from '/src/horas/distribucion.js';
         el.innerHTML = '<button type="button" data-gd-quitar aria-label="Quitar la guía del mapa" title="Quitar la guía del mapa">✕</button>' +
             chip('', '📋 ' + GUIA_DOM[v.clave].nombre.split(' · ')[0] + ' · todo', GUIA_DOM[v.clave].nombre) +
             vistaGuia(v.clave).rutas.filter(function (x) { return x.plano; }).map(function (x) { return chip(x.id, 'Zona ' + x.zona + ' ' + x.jornada.toLowerCase(), 'Solo las rutas de limpieza vial de la zona ' + x.zona); }).join('') +
+            (vistaGuia(v.clave).ciclovia ? chip('ciclovia', '🚴 Ciclovía', 'Solo la ciclovía de la Avenida El Poblado') : '') +
             '<a href="revision.html" data-seccion="revision" title="Volver a la guía para registrar">✏️ Guía</a>';
+        // En el celular la fila se desliza: que se vea la opción elegida
+        var puesto = el.querySelector('[aria-pressed="true"]');
+        if (puesto) el.scrollLeft = puesto.offsetLeft - (el.clientWidth - puesto.offsetWidth) / 2;
     }
     $('guia-dom').addEventListener('click', function (ev) {
         if (ev.target.closest('[data-gd-quitar]')) return quitarGuiaDom(true);

@@ -20,6 +20,7 @@ import { idCliente, fijarIdCliente, correoDrive, fijarCorreoDrive, conectado, co
 import { FORMATOS, OBSERVACION, mensaje, pide, sugerido } from './mensajes.js';
 import { CLASES_MENSAJE, leerBase, copiaBase, viasPorZona, mensajesDe, viaMarcada, marcarVia, marcarVias, alternarRenglon, tieneRenglon, ordenZonas as ordenZonasBase } from '../base_info.js';
 import { GUIA, turnoGuia, diaGuia, nombreFestivo, enlaceMapa, avanceGuia, lineasGuia, revisionRepetida, mensajeAlcoholemia } from './guia.js';
+import { textoCiclovia } from './ciclovia.js';
 import { TIPOS, TURNOS, CHECKLIST, zonaDeCodigo, enlaceSeguro, operarioVacio, turnoPorHora, novedadesDe, sinMarcar, nombreRevision, etiquetaRuta, textoReporte, textoActividades, textoDomingo, textoDetalle, textoZonasDespacho, tieneNovedad, filtrarRevisiones, ordenarRevisiones, detalleOperario, detalleRuta, checklistDe, itemsNuevos, esFormatoViejo, CONTRATISTAS, VERIFICACIONES, eliminarRevision, tieneDatos } from './comun.js';
 import { plan as planDelta, aplicar as aplicarDelta, porPartes } from '../delta.js';
 import { textoError } from '../errores.js';
@@ -480,7 +481,8 @@ function pintarGuia() {
         var msg = alco ? '<div class="guia-alco"><span class="sub">📲 Mensaje para el grupo' + (marcas.alco_neg ? '' : ' (marque «todas negativas» si no hubo positivos)') + '</span>' +
             '<button type="button" class="secundario pequeno" data-alco-copiar>📋 Copiar</button>' +
             '<a class="boton primario pequeno" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(alco) + '">WhatsApp</a></div>' : '';
-        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + (mapa ? ' con-mapa' : '') + '">' + cab + mapa + (i.ayuda ? '<div class="sub guia-ayuda">' + esc(i.ayuda) + '</div>' : '') + msg + '</div>';
+        var ayuda = i.id === 'ciclovia' ? textoCiclovia(dia) : i.ayuda;
+        return '<div class="guia-fila' + (i.hecho ? ' hecha' : '') + (mapa ? ' con-mapa' : '') + '">' + cab + mapa + (ayuda ? '<div class="sub guia-ayuda">' + esc(ayuda) + '</div>' : '') + msg + '</div>';
     }).join('') + (GUIA[c].pendiente ? '<div class="guia-pendiente"><b>👀 Estar pendiente toda la noche</b>' + GUIA[c].pendiente.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>' : '');
 }
 // En la línea del celular: Hoy, Ayer, Mañana, o el día y el mes

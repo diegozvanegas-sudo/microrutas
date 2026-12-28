@@ -36,7 +36,7 @@ export var GUIA = {
     ] },
     pm: { nombre: 'PM-1 · Centro tarde y Poblado', horario: '13:00 – 21:00', turno: 'Tarde', items: [
         lv(7, 10), lv(5, 3, ' PM (Provenza, Lleras y Ciudad del Río)'), ryt(7, 2),
-        mano('ciclovia', 'Ciclovía Avenida El Poblado, desde las 14:00'),
+        mano('ciclovia', 'Aseo de la ciclovía Avenida El Poblado, después del cierre (desde las 14:00)'),
         mano('pn_provenza', 'Punto Naranja Provenza (14:00 a 22:00)'),
         VIAS, mano('eventos', 'Eventos especiales del día, oriente PM'), INSTRUMENTOS, RECUERDA
     ] },
@@ -142,24 +142,26 @@ function paresDe(clave) {
     });
 }
 // Lo que el mapa muestra de la guía. ver: una actividad (lv7, vias5…) o vacío = todo el turno
-// → { clave, ver, rutas: [{ id, zona, jornada, plano }], zonas: ['7', …] (tramos de vías principales) } o null
+// → { clave, ver, rutas: [{ id, zona, jornada, plano }], zonas: ['7', …] (tramos de vías principales), ciclovia: true si se dibuja } o null
 export function vistaGuia(clave, ver) {
     if (!Object.prototype.hasOwnProperty.call(GUIA, clave)) return null;
     var todas = paresDe(clave), una = todas.filter(function (x) { return x.id === ver; }), via = /^vias(\d+)$/.exec(ver || '');
+    var ciclo = GUIA[clave].items.some(function (i) { return i.id === 'ciclovia'; });
+    if (ver === 'ciclovia') return ciclo ? { clave: clave, ver: ver, rutas: [], zonas: [], ciclovia: true } : null;
     if (ver === 'vias' || via) {
         if (!GUIA[clave].items.some(function (i) { return i.id === ver; })) return null;
         return { clave: clave, ver: ver, rutas: [], zonas: via ? [via[1]] : todas.map(function (x) { return x.zona; }) };
     }
     if (ver && !una.length) return null;
     var r = ver ? una : todas;
-    return { clave: clave, ver: ver || '', rutas: r, zonas: r.map(function (x) { return x.zona; }) };
+    return { clave: clave, ver: ver || '', rutas: r, zonas: r.map(function (x) { return x.zona; }), ciclovia: ciclo && !ver };
 }
 // ¿Esta ruta del plano dominical es de lo que se está viendo?
 export function enVista(v, d) { return v.rutas.some(function (x) { return x.zona === zonaPlano(d) && x.jornada === d.j; }); }
 // Enlace al Mapa rápido con lo de la guía prendido; '' si esa actividad no tiene nada que mostrar en el mapa
 export function enlaceMapa(clave, ver) {
     var v = vistaGuia(clave, ver);
-    if (!v || !/^vias/.test(ver || '') && !v.rutas.some(function (x) { return x.plano; })) return '';
+    if (!v || !v.ciclovia && !/^vias/.test(ver || '') && !v.rutas.some(function (x) { return x.plano; })) return '';
     return 'mapa_rapido.html?modo=aseo&guiadom=' + clave + (ver ? '&ver=' + ver : '');
 }
 
