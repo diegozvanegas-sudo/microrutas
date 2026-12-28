@@ -70,7 +70,7 @@ var INFORME = {
     pn_provenza: ['', 'Se verifica el Punto Naranja Provenza'],
     p2p: ['', 'Se realiza el reporte en el grupo puerta a puerta'],
     notificar: ['', 'Se notifican al grupo las rutas R&T en vías principales'],
-    ciclovia: ['', 'Se verifica la ciclovía de la Avenida El Poblado'],
+    ciclovia: ['', 'Se verifica el aseo de la ciclovía de la Avenida El Poblado después del cierre'],
     pp_provenza: ['', 'Se verifican los 5 operarios de aprovechamiento en Provenza'],
     vias: ['', 'Se verifican las vías principales durante las rutas de limpieza vial'],
     vias5: ['5', 'Se verifica la prestación del servicio y las vías principales de la zona'],
