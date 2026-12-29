@@ -53,6 +53,7 @@ import { conectado as driveConectado, conectar as driveConectar, subirPdf, nombr
 import { CLAVE as CLAVE_COLA, MARCA, esLocal, idLocal, esErrorDeRed, opDe, idReal, enVuelo, quedaPorSubir, encolar, mezclar, confirmar as confirmarCola, fusionar, tomar, subirPendientes as subirCola, rechazadas, descartar, leerColaDe, guardarColaDe } from './cola_visitas.js';
 import { plan as planDelta, aplicar as aplicarDelta } from '../delta.js';
 import { textoError } from '../errores.js';
+import { enlaceMapa, volverDe, pedido, hashLimpio } from '../enlace_mapa.js';
 
 // api: crearApi(supabase) de src/api.js (null si falta configurar). CFG: { url } = hay base de datos.
 export function iniciar(api, CFG) {
@@ -1700,19 +1701,19 @@ export function iniciar(api, CFG) {
     // final = datos ya leídos de la hoja (no solo los guardados en el celular)
     function abrirDesdeUrl(final) {
         if (desdeUrlHecho) return;
-        var q = new URLSearchParams(location.search), mr = q.get('mr') || '', lote = q.get('lote') || '', ver = q.get('ver') || '', sub = q.get('subsanar') || '', pre = q.get('preruta') || '';
+        var q = new URLSearchParams(pedido(location.search, location.hash)), mr = q.get('mr') || '', lote = q.get('lote') || '', ver = q.get('ver') || '', sub = q.get('subsanar') || '', pre = q.get('preruta') || '';
         var buscada = function (id) { return registros.filter(function (r) { return r.ID === id; })[0]; };
         // Visita que aún no está en lo guardado en el celular: se espera a la hoja
         if ((ver || sub) && !final && !buscada(ver || sub)) return;
         desdeUrlHecho = true;
         if (!mr && !lote && !ver && !sub && !pre) return;
         // Se usa una sola vez: si el celular recarga la pestaña o vuelve a ella, muestra la lista y no el formulario
-        try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+        var volver = volverDe(location.search, location.hash);
+        try { history.replaceState(null, '', location.pathname + hashLimpio(location.hash)); } catch (e) {}
         // &volver=mapa_rapido.html?...: al guardar la visita (subsanar o registrar) se regresa al mapa con la ficha del lote.
         // Si se cierra sin guardar, se queda aquí y ya no regresa.
-        var volver = q.get('volver') || '';
         var abreForm = sub ? !!buscada(sub) && buscada(sub).ESTADO === 'PENDIENTE' : !ver && !pre && !!(mr || lote);
-        if (abreForm && /^mapa_rapido\.html(\?|$)/.test(volver)) {
+        if (abreForm && volver) {
             volverMapa = volver;
             setTimeout(function () { dlg.addEventListener('close', function () { if (!guardandoVolver) volverMapa = ''; }, { once: true }); });
         }
@@ -2092,13 +2093,13 @@ export function iniciar(api, CFG) {
     function urlMapaRuta(pend, revisados, vencidos, curso) {
         var ids = function (f) { return revisados.filter(f).map(idMapaRev).join(','); };
         var cerrada = function (x) { return x.visita.ESTADO === 'CERRADO'; };
-        return 'mapa_rapido.html?lote=' + pend.concat(revisados.map(idMapaRev)).join(',') +
+        return enlaceMapa('mapa_rapido.html?lote=' + pend.concat(revisados.map(idMapaRev)).join(',') +
             '&hechos=' + ids(function (x) { return !cerrada(x) && x.visita.ESTADO !== 'PENDIENTE'; }) +
             '&subsanar=' + ids(function (x) { return x.visita.ESTADO === 'PENDIENTE'; }) +
             '&cerrados=' + ids(cerrada) +
             '&curso=' + (curso || []).join(',') +
             '&vencidos=' + vencidos.join(',') +
-            '&visitas=' + revisados.map(function (x) { return idMapaRev(x) + ':' + x.visita.ID; }).join(',');
+            '&visitas=' + revisados.map(function (x) { return idMapaRev(x) + ':' + x.visita.ID; }).join(','));
     }
     // «Ver todos en el mapa» de arriba: los pendientes de todas las pre-rutas en el orden de la ruta completa (los que pasaron
     // el plazo y los que la cuadrilla está ejecutando, de otro color) y, al final, los ya revisados. '' si no hay nada que mostrar
@@ -3530,11 +3531,11 @@ export function iniciar(api, CFG) {
     // Desde la ficha del mapa: subsanaciones.html?nota=396&volver=mapa_rapido.html%3Flote%3D... abre la imagen con el
     // número ya puesto y un botón para volver al mapa con los mismos lotes y ese lote abierto
     (function () {
-        var q = new URLSearchParams(location.search), texto = q.get('nota'), volver = q.get('volver') || '';
+        var q = new URLSearchParams(location.search), texto = q.get('nota'), volver = volverDe(location.search, location.hash);
         if (texto == null) return;
-        try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+        try { history.replaceState(null, '', location.pathname + hashLimpio(location.hash)); } catch (e) {}
         nota.texto = texto; guardarNota();
-        $('nota-volver').hidden = !/^mapa_rapido\.html(\?|$)/.test(volver);
+        $('nota-volver').hidden = !volver;
         if (!$('nota-volver').hidden) $('nota-volver').href = volver;
         $('btn-nota').onclick();
     })();
@@ -3789,7 +3790,7 @@ export function iniciar(api, CFG) {
         var conLotes = cs.filter(function (c) { return c.lotes.length; }).length;
         caja.innerHTML = '<details class="pred-caja"' + (cuadSel || cs.length <= 3 ? ' open' : '') + '><summary>🔮 Probable para el ' + esc(diaLargo(fecha)) + ' · ' + conLotes + (conLotes === 1 ? ' cuadrilla' : ' cuadrillas') + ' con lotes</summary>' +
             '<div class="sub">Estimación: el plan (es el mismo cada mes) corrido por el atraso de cada cuadrilla. Mejora a medida que se marcan lotes en el mes; al empezar el mes se basa en los meses anteriores y falla si la cuadrilla cambió de ritmo.</div>' +
-            filas + (ids.length ? '<div class="acciones"><a class="boton secundario pequeno" href="' + esc('mapa_rapido.html?lote=' + ids.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(',')) + '">🗺️ Lo probable en el mapa</a></div>' : '') +
+            filas + (ids.length ? '<div class="acciones"><a class="boton secundario pequeno" href="' + esc(enlaceMapa('mapa_rapido.html?lote=' + ids.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(','))) + '">🗺️ Lo probable en el mapa</a></div>' : '') +
             '</details>';
     }
     // En «Consultar un lote»: qué día va probablemente (o el mes que viene, si ya se hizo) y cuándo lo hicieron los meses anteriores
@@ -3886,8 +3887,8 @@ export function iniciar(api, CFG) {
                     c.atrasados.map(function (x) { return chipLote(x, enApp); }).join('') + '</details>' : '') +
                 detallesAvance(prog, fecha, c.cuad, vis, est.quincena) +
                 (c.obs.length ? c.obs.slice(0, 4).map(function (x) { return '<div class="obs">⚠ ' + esc((x.lote || x.mr) + ': ' + x.obs) + '</div>'; }).join('') : '') +
-                '<div class="acciones">' + (ids.length ? '<a class="boton secundario pequeno" href="' + esc('mapa_rapido.html?lote=' + ids.join(',')) + '">🗺️ Lo de hoy en el mapa</a>' : '') +
-                    (c.atrasados.length ? '<a class="boton secundario pequeno" href="' + esc('mapa_rapido.html?lote=' + c.atrasados.map(idMapaProg).join(',')) + '">🗺️ Atrasados en el mapa</a>' : '') +
+                '<div class="acciones">' + (ids.length ? '<a class="boton secundario pequeno" href="' + esc(enlaceMapa('mapa_rapido.html?lote=' + ids.join(','))) + '">🗺️ Lo de hoy en el mapa</a>' : '') +
+                    (c.atrasados.length ? '<a class="boton secundario pequeno" href="' + esc(enlaceMapa('mapa_rapido.html?lote=' + c.atrasados.map(idMapaProg).join(','))) + '">🗺️ Atrasados en el mapa</a>' : '') +
                     '<button type="button" class="secundario pequeno" data-prog-lista="' + esc(c.cuad) + '">📋 Ver sus lotes en el listado</button></div>' +
                 '</section>';
         }).join('');
@@ -4002,7 +4003,7 @@ export function iniciar(api, CFG) {
                     g.L.map(function (y) { return chipLote(y, enApp); }).join('') + '</span></div>';
             }).join('');
         };
-        var mapa = function (L, txt) { return L.length ? '<a class="boton secundario pequeno" href="' + esc('mapa_rapido.html?lote=' + L.map(idMapaProg).join(',')) + '">🗺️ ' + txt + '</a>' : ''; };
+        var mapa = function (L, txt) { return L.length ? '<a class="boton secundario pequeno" href="' + esc(enlaceMapa('mapa_rapido.html?lote=' + L.map(idMapaProg).join(','))) + '">🗺️ ' + txt + '</a>' : ''; };
         return '<details class="prog-vamos"><summary>📍 ' + (variasQ ? 'Q' + v.q + ' (' + esc(textoRango(prog, v.q)) + ') · ' : '') + 'Si van en este lote: ' + (futura ? d.antes.length + ' antes de este · ' : d.antes.length ? d.antes.length + ' quedaron atrás sin hacer · ' : 'nada atrás sin hacer · ') +
                 (d.siguen.length ? d.siguen.length + ' siguen' : 'es el último') + (futura ? ' (empieza ' + esc(diaCorto(r.desde)) + ')' : '') + '</summary>' +
             '<div class="sub">Cuadrilla ' + esc(d.cuad) + ', Q' + v.q + ': es el ' + d.posicion + ' de ' + d.total + ' por fecha programada' +
@@ -4088,7 +4089,7 @@ export function iniciar(api, CFG) {
         if (plPagina > paginas) plPagina = paginas;
         var ids = lista.map(function (f) { return idMapaProg(f.x); }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
         $('pl-cuenta').textContent = lista.length + (lista.length === 1 ? ' lote' : ' lotes') + (lista.length !== lotes.length ? ' de ' + lotes.length : '');
-        $('pl-mapa').href = ids.length ? 'mapa_rapido.html?lote=' + ids.join(',') : '#';
+        $('pl-mapa').href = ids.length ? enlaceMapa('mapa_rapido.html?lote=' + ids.join(',')) : '#';
         $('pl-mapa').classList.toggle('deshabilitado', !ids.length);
         $('pl-mapa').textContent = '🗺️ Ver ' + (ids.length === 1 ? 'el lote' : 'los ' + ids.length) + ' en el mapa';
         var desde = (plPagina - 1) * PL_POR, visibles = lista.slice(desde, desde + PL_POR), ultimaCuad = null;

@@ -25,6 +25,19 @@
     // si no al recargar vuelve y además saca al mapa de 🧹 Aseo.
     var RUTA_CESPED = ['lote', 'mr', 'c', 'hechos', 'cerrados', 'curso', 'vencidos', 'subsanar', 'visitas', 'abrir'];
     function paramsDe(busqueda) { return new URLSearchParams(String(busqueda || '').replace(/^\?/, '')); }
+    // Lo pedido en la dirección. Con muchos lotes viene después de «#» («#?lote=…») porque el servidor rechaza un «?» de más de
+    // unas 2.048 letras (403). Quien arma esos enlaces en las demás páginas es src/enlace_mapa.js, con el mismo tope
+    var TOPE_ENLACE = 1800;
+    function busqueda(loc) { return /^#\?/.test(loc.hash || '') ? loc.hash.slice(1) : loc.search || ''; }
+    function enlace(pagina, pedido) {
+        var b = String(pedido || '').replace(/^\?/, '');
+        return pagina + (!b ? '' : (b.length > TOPE_ENLACE ? '#?' : '?') + b);
+    }
+    // Enlace a Subsanaciones con el regreso al mapa; si no cabe, el regreso va después de «#»
+    function conVolver(href, volver) {
+        var v = 'volver=' + encodeURIComponent(volver);
+        return href + (href.length + v.length > TOPE_ENLACE ? '#' : '&') + v;
+    }
     function tieneRutaCesped(busqueda) { var q = paramsDe(busqueda); return RUTA_CESPED.some(function (k) { return q.has(k); }); }
     function sinRutaCesped(busqueda) {
         var q = paramsDe(busqueda);
@@ -142,5 +155,5 @@
         return g;
     }
 
-    raiz.MapaModos = { MODOS: MODOS, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, destino: destino, sinBarrido: sinBarrido, olvidarCapa: olvidarCapa, cambiar: cambiar };
+    raiz.MapaModos = { MODOS: MODOS, TOPE_ENLACE: TOPE_ENLACE, busqueda: busqueda, enlace: enlace, conVolver: conVolver, RUTA_CESPED: RUTA_CESPED, valido: valido, grupoCapa: grupoCapa, veSeccion: veSeccion, veCapa: veCapa, veHerramienta: veHerramienta, deEnlace: deEnlace, tieneRutaCesped: tieneRutaCesped, sinRutaCesped: sinRutaCesped, destino: destino, sinBarrido: sinBarrido, olvidarCapa: olvidarCapa, cambiar: cambiar };
 })(typeof window !== 'undefined' ? window : this);

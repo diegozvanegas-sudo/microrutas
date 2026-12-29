@@ -3,6 +3,7 @@
 // «programacion_cache»). Los centros y polígonos de los lotes salen del mapa rápido (data/rapido/lotes_N.js). El resultado
 // no se guarda; solo las preferencias (cuadrilla, quincena, lista, filtro y opciones de los mapas) en «oz_pref».
 import { comoMover } from '../movimiento.js';
+import { enlaceMapa } from '../enlace_mapa.js';
 import '../subsanaciones/estilos.css';
 import './estilos.css';
 import { iniciarEncabezado } from '../encabezado.js';
@@ -257,7 +258,7 @@ function pintarDias(lista, colorDe, c, q) {
                     '<span class="oz-sig">' + (p.sig != null ? '↓ ' + metros(p.sig) + ' al siguiente' : 'Último del día') + '</span></li>';
             }).join('') + '</ol></details>' +
             '<div class="oz-acc"><button type="button" class="secundario pequeno" data-fecha="' + d.fecha + '">' + (marcado ? 'Ver todos los días' : '🗺️ Ver este día en los mapas') + '</button>' +
-            '<a class="boton secundario pequeno" href="mapa_rapido.html?lote=' + d.lotes.map(function (x) { return encodeURIComponent(rotuloLote(x)); }).join(',') + '">Abrir en el mapa rápido</a></div></article>';
+            '<a class="boton secundario pequeno" href="' + enlaceMapa('mapa_rapido.html?lote=' + d.lotes.map(function (x) { return encodeURIComponent(rotuloLote(x)); }).join(',')) + '">Abrir en el mapa rápido</a></div></article>';
     }).join('') : '<p class="sub oz-vacio">' + (pref.solo ? 'Ningún día pasa de ' + LARGO + ' km entre lotes.' : 'No hay días con lotes ubicados.') + '</p>') +
         (sinDia.length && !pref.solo ? '<article class="oz-dia" style="--color:#64748b"><div class="oz-dia-cab"><span class="oz-punto" aria-hidden="true"></span><b>Sin semana ni día en el Excel</b><span class="sub">' + plural(sinDia.length, 'lote', 'lotes') + '</span></div>' +
             '<div class="oz-chips">' + sinDia.map(function (x) { return '<a class="oz-chip" href="mapa_rapido.html?lote=' + encodeURIComponent(rotuloLote(x)) + '">' + esc(rotuloLote(x)) + '</a>'; }).join('') + '</div></article>' : '');

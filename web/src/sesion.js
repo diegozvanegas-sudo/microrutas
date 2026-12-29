@@ -185,7 +185,7 @@ function bloquearPagina(p) {
         return;
     }
     // Cambió el motivo (p. ej. los permisos guardados decían una cosa y la base otra): se arma de nuevo
-    var motivo = fuera ? 'app' : herr ? 'herr:' + herr : (apagadaEnInstalacion(p, k) ? 'inst:' : 'sec:') + k;
+    var motivo = fuera ? 'app' : herr ? 'herr:' + herr : (p.sinRespuesta ? 'red:' : apagadaEnInstalacion(p, k) ? 'inst:' : 'sec:') + k;
     if (aviso && aviso.dataset.motivo !== motivo) { destapar(aviso); aviso = null; }
     document.querySelectorAll('dialog[open]').forEach(function (d) { if (d.id !== 'dlg-ingreso' && d.id !== 'dlg-' + herr) d.close(); });
     if (aviso) return;
@@ -216,6 +216,9 @@ function bloquearPagina(p) {
           '<button type="button" data-salir>⎋ Salir y entrar con otra cuenta</button>'
         : herr
         ? '<h2>🧰 ' + seccion(herr).nombre.replace(/^\S+\s/, '') + '</h2><p>Al cerrar la herramienta vuelve a la página donde estaba.</p>'
+        : p.sinRespuesta   // sin señal y sin copia de los permisos: no se sabe si la tiene
+        ? '<h2>📴 No se pudo comprobar su permiso</h2><p>No hay conexión. Revise la señal y recargue la página.</p>' +
+        '<button type="button" onclick="location.reload()">↻ Recargar</button>'
         : apagadaEnInstalacion(p, k)
         ? '<h2>🔒 ' + s.nombre.replace(/^\S+\s/, '') + ' no está disponible aquí</h2>' +
         '<p>Esta sección está apagada en esta instalación de la app. El administrador la puede encender en 👥 Usuarios → ⚙️ Esta instalación.</p>' +

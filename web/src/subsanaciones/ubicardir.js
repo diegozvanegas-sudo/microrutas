@@ -6,6 +6,7 @@
 //   ubicarItems(items, deps)        -> los mismos items con { punto, aprox, lotes, lugares, tramos, error }
 //   lotesCerca(lat, lon, lotes)     -> [{ lote, mr, cuad, dist }] del más cercano al más lejano
 //   buscarLugares(texto, libreta)   -> nombres de la libreta que aparecen en el texto
+import { enlaceMapa } from '../enlace_mapa.js';
 import { dentro, distanciaBorde, prepararLotes, leerDatos } from './lotegps.js';
 
 // Radio para decir «este lote queda cerca» de una dirección. Las direcciones quedan sobre la calle y los lotes son la
@@ -250,8 +251,8 @@ export function urlMapa(items) {
         if (it.punto && it.n != null) puntos.push(it.punto.lat.toFixed(5) + ',' + it.punto.lng.toFixed(5) + ',' + it.n);
     });
     if (!lotes.length && !puntos.length) return '';
-    return 'mapa_rapido.html?' + (lotes.length ? 'lote=' + lotes.map(encodeURIComponent).join(',') : '') +
-        (puntos.length ? (lotes.length ? '&' : '') + 'puntos=' + puntos.join('|') : '');
+    return enlaceMapa('mapa_rapido.html?' + (lotes.length ? 'lote=' + lotes.map(encodeURIComponent).join(',') : '') +
+        (puntos.length ? (lotes.length ? '&' : '') + 'puntos=' + puntos.join('|') : ''));
 }
 // Resumen para pegar en WhatsApp. veredicto(lote) → texto de la programación («❌ le tocaba el…») o ''
 export function textoResumen(items, veredicto) {

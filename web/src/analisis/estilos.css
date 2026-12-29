@@ -47,7 +47,7 @@
 
 /* Gráficos */
 .al-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 12px; }
-.al-graf { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; align-content: start; min-width: 0; background: #fff; }
+.al-graf { margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; background: #fff; }
 .al-graf figcaption { display: grid; gap: 2px; }
 .al-graf figcaption b { font-size: 14.5px; }
 .al-graf figcaption .sub { font-size: 12px; line-height: 1.35; }

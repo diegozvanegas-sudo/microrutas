@@ -20,9 +20,10 @@
 .mc-fila input { flex: 1; }
 .mc-fila button { flex: none; }
 .mc-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-/* Las opciones del GPS no se comen la lista: pasan de lado */
-.mc-opc { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 2px; }
-.mc-opc .mc-ayuda { align-self: center; }
+/* El aviso del GPS va en su renglón, arriba: en la misma fila se encogía a una letra y estiraba los botones.
+   Las opciones no se comen la lista: pasan de lado */
+.mc-opc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 100%; }
+.mc-ops { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px; }
 .mc-dlg .mc-opc button { flex: none; max-width: min(300px, 78vw); overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--linea); border-radius: 999px; padding: 6px 12px; background: #fff; color: var(--tinta); font-size: 13px; font-weight: 500; }
 .mc-dlg .mc-opc button[aria-pressed="true"] { border-color: var(--marca); background: var(--marca-suave); color: var(--marca-oscura); font-weight: 700; }
 .mc-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }

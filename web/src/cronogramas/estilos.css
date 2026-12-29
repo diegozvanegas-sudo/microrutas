@@ -31,7 +31,7 @@ main.crono { max-width: 1100px; margin: 0 auto; padding: 14px 16px 40px; }
 .crono-ins.ok { background: #dcfce7; color: #166534; }
 .crono-ins.aprox { background: #fef3c7; color: #92400e; }
 .crono-ins.sin { background: #f1f5f9; color: #475569; }
-.crono-dir { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
+.crono-dir { overflow-wrap: anywhere; margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
 @media (max-width: 640px) {
     .crono-dia { padding: 4px 10px; }
     main.crono { padding: 10px 10px 40px; }

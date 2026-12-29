@@ -183,7 +183,9 @@ legend { font-size: 12px; font-weight: 700; color: var(--brand); padding: 0 6px;
 .opciones input:checked + label.na { color: #fff; background: #64748b; }
 .opciones input:focus-visible + label { outline: 2px solid var(--brand); outline-offset: -2px; }
 .pie { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 50; display: none; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 50; display: none; width: max-content; max-width: min(640px, calc(100% - 32px)); }
+/* Dentro de una ventana, encima de sus botones de abajo */
+dialog > .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 fieldset { min-width: 0; }
 #dlg-wa { width: min(480px, calc(100% - 24px)); height: auto; margin: auto; border-radius: 14px; }
 #dlg-wa .cuerpo { padding: 18px; }
@@ -350,6 +352,7 @@ fieldset { min-width: 0; }
 #dlg-ocr textarea { width: 100%; min-height: 200px; height: 40vh; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; }
 #dlg-ocr .pie { display: flex; gap: 8px; flex-wrap: wrap; }
 #dlg-ocr .pie button { flex: 1; }
+@media (max-width: 560px) { #dlg-ocr .pie button { flex: 1 1 auto; white-space: nowrap; } }
 /* Fotos a PDF */
 #dlg-fotos { width: min(560px, calc(100% - 24px)); height: auto; margin: auto; border-radius: 14px; }
 #dlg-fotos .cuerpo { padding: 18px; }
@@ -518,6 +521,13 @@ fieldset { min-width: 0; }
 /* Toda la fila abre el detalle */
 tr.fila-visita { cursor: pointer; }
 @media (hover: hover) { tr.fila-visita:hover > td { background: #f2fbf7; } }
+/* Un enlace largo en las observaciones no ensancha la tabla: se parte */
+#tabla > .escritorio > tbody > tr > td[data-label="Observaciones"] { min-width: 120px; overflow-wrap: anywhere; }
+/* Celular acostado y tableta: los botones uno debajo de otro, que en fila quedaban por fuera de la tabla */
+@media (min-width: 761px) and (max-width: 1000px) {
+    #tabla > .escritorio > tbody > tr > td.acciones { white-space: normal; }
+    #tabla > .escritorio > tbody > tr > td.acciones button { margin-bottom: 4px; }
+}
 tr.fila-detalle td { padding: 0; }
 tr.fila-detalle .detalle { padding: 14px 16px; border-left: 3px solid var(--brand); }
 tr.fila-detalle .detalle dl { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
@@ -547,6 +557,8 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 
     /* Formulario a pantalla completa */
     dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; overflow-y: auto; }
+    /* Las que traen su propio ancho de computador también llenan la pantalla (dejaban una franja a la derecha) */
+    dialog:is(#dlg-ficha, #dlg-mes, #dlg-detalle, #dlg-llenar, #dlg-ver, #dlg-lote-nuevo, #dlg-vista, #dlg-correo, #dlg-prog, #dlg-cuadre, #dlg-ubicar, #dlg) { width: 100%; }
     dialog form { padding: 16px 16px 0; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     /* 16px evita que iOS haga zoom al tocar un campo */
@@ -1190,3 +1202,5 @@ tr:has(+ tr.fila-detalle:not([hidden])) td { border-bottom: 0; background: #f8fa
 .ev-cola-acc { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Con la barra «Deshacer» abajo, el aviso va arriba para que no se tapen */
 body:has(.aviso-deshacer) .toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+/* Celular angosto: los textos de las tarjetas de conteo caben sin pasarse del borde */
+@media (max-width: 360px) { .tarjeta { padding: 8px 3px; } .tarjeta .tit, .tarjeta .viejas, .tarjeta button.viejas { font-size: 11px; } }

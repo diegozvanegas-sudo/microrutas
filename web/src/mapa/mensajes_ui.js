@@ -53,9 +53,9 @@ function crearVentana(o) {
         caja.hidden = !estado && !ops.length;
         caja.innerHTML = estado ? '<span class="mc-ayuda">' + esc(estado) + '</span>'
             : (prec > 50 ? '<span class="mc-ayuda">GPS con ±' + Math.round(prec) + ' m: revise que sea el sitio.</span>' : '') +
-              ops.map(function (x, i) {
+              '<div class="mc-ops">' + ops.map(function (x, i) {
                   return '<button type="button" data-mc-op="' + i + '" aria-pressed="' + (x.texto === actual) + '" title="' + esc(x.texto) + '">' + esc(x.etiqueta) + '</button>';
-              }).join('');
+              }).join('') + '</div>';
     }
     // pos: la que ya tiene el mapa (al abrir). Lo que la persona alcance a escribir mientras se busca no se pisa
     function dondeEstoy(pos) {

@@ -2,6 +2,12 @@
 <html lang="en">
     <head>
         <meta charset="utf-8">
+        <script>
+        // La página principal es el Mapa rápido: el enlace corto (terminado en «/») lo abre. Con index.html sigue el mapa completo
+        // Con muchos lotes lo pedido viene después de «#» (src/enlace_mapa.js): se guarda antes de que el mapa cambie el «#»
+        window.pedidoLargo = /^#\?/.test(location.hash) ? location.hash.slice(1) : '';
+        if (/\/$/.test(location.pathname)) location.replace('mapa_rapido.html' + location.search + location.hash);
+        </script>
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
         <meta name="mobile-web-app-capable" content="yes">
@@ -2081,7 +2087,7 @@ function updateSelect(id, values){
         <script>
             // Búsqueda directa desde otras páginas: index.html?lote=975 o index.html?mr=Z4CC0155
             (function(){
-                var q = new URLSearchParams(location.search), lote = (q.get('lote') || '').trim(), mr = (q.get('mr') || '').trim();
+                var q = new URLSearchParams(window.pedidoLargo || location.search), lote = (q.get('lote') || '').trim(), mr = (q.get('mr') || '').trim();
                 if(!lote && !mr) return;
                 var tipo = lote ? 'lote' : 'microruta', valor = lote || mr;
                 Array.prototype.forEach.call(document.getElementById('search-types').options, function(o){ o.selected = o.value === tipo; });

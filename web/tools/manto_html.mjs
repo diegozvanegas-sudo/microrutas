@@ -16,7 +16,7 @@ export function mantoHtml(html) {
   pon('        <a class="hm-boton" id="btn-manto" href="manto_verde.html" data-seccion="manto" title="Abrir Manto Verde: solo las zonas verdes, dibujadas según la descripción de cada lote (por ahora, cuadrilla 4)"><span data-icono="manto" aria-hidden="true"></span>Manto Verde</a>\n', '');
   pon('href="index.html" title="Abrir el mapa completo con todas las capas"', 'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre"');
   pon('</span>Mapa completo</a>', '</span>Mapa rápido</a>');
-  pon("$('btn-completo').href = 'index.html' + location.search", "$('btn-completo').href = 'mapa_rapido.html' + location.search", 2);
+  pon("$('btn-completo').href = MM.enlace('index.html', MM.busqueda(location))", "$('btn-completo').href = MM.enlace('mapa_rapido.html', MM.busqueda(location))", 2);
   pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js"></script>\n<script src="js/manto_verde.js"></script>');
   pon('<script type="module" src="/src/mapa/main.js"></script>', '<script type="module" src="/src/mapa/main.js"></script>\n<script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>');
   // Preferencias propias (manto_…): las del Mapa rápido no se leen ni se escriben

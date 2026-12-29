@@ -2,6 +2,7 @@
 // ➕ pre-ruta, ✓ subsanar con evidencia y ✅ sin novedad en rutas LV/RyT y tramos. Una sola ventana (<dialog class="mr-dlg">)
 // que se arma en cada acción y se vacía al cerrarse. La página pone window.mapaToast(texto, { texto, fn }) para los avisos
 // y escucha «subs-cambio» (visitas o pre-ruta) y «tramos-cambio» (detail: id) para repintar.
+import { enlaceMapa } from '../enlace_mapa.js';
 import { leerCopia, guardarCopia } from '../visitas_copia.js';
 import { crearApi } from '../api.js';
 import { fijarItems } from '../subsanaciones/estado.js';
@@ -307,7 +308,7 @@ export function crearRapido(supabase, configurado) {
     // ---------- 2. ➕ Pre-ruta ----------
     // lotes: [{ id, nombre, cuad, ejec }] · listo(): se llama al guardar
     async function preruta(lotes, listo) {
-        var enlace = 'subsanaciones.html?preruta=' + encodeURIComponent(lotes.map(function (l) { return l.id; }).join(','));
+        var enlace = enlaceMapa('subsanaciones.html?preruta=' + encodeURIComponent(lotes.map(function (l) { return l.id; }).join(',')));
         var u = await usuario();
         if (!u) return sinSesion('➕ Pre-ruta', enlace);
         var h = hoy(), filas = lotes.map(function (l) { return Object.assign({}, l, { cuad: cuadDe(l.cuad), fecha: fechaEscrita(l.ejec, h) || h }); });

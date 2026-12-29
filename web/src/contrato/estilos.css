@@ -125,7 +125,7 @@ mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; 
 .seccion .ej-lista > span { position: relative; padding-left: 12px; }
 .seccion .ej-lista > span::before { content: "•"; position: absolute; left: 1px; color: #3f8f6a; }
 .seccion ul.gv-lista { gap: 18px; }
-.gv-punto { padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
+.gv-punto { overflow-wrap: anywhere; padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
 .gv-punto:last-child { border-bottom: 0; padding-bottom: 0; }
 .gv-dibujos { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 10px; margin-top: 8px; }
 .gv-fig { margin: 0; border: 2px solid #86c5a8; border-radius: 10px; overflow: hidden; background: #fff; }
@@ -168,7 +168,7 @@ html:has(.gf-dlg[open]) { overflow: hidden; }
 .gf-foto.gv-mal { border-color: #f1a3a3; }
 .gf-foto img, .gf-sin { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #f1f5f4; }
 .gf-sin { display: grid; place-items: center; font-size: 28px; }
-.gf-foto figcaption { padding: 6px 8px 8px; font-size: 12.5px; line-height: 1.35; display: grid; gap: 4px; }
+.gf-foto figcaption { overflow-wrap: anywhere; padding: 6px 8px 8px; font-size: 12.5px; line-height: 1.35; display: grid; gap: 4px; }
 .gf-foto.gv-bien figcaption b { color: #15803d; }
 .gf-foto.gv-mal figcaption b { color: #b91c1c; }
 .gf-foto small { color: var(--muted); }

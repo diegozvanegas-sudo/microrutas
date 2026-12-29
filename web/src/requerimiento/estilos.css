@@ -203,6 +203,7 @@ div.rl-cuad-cab { cursor: default; }
 .rl-vacio { padding: 12px; text-align: center; }
 @media (max-width: 560px) {
     .rl-pie button { flex: 1 1 100%; }
+    .rl-pie { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
     .rl-anexos > button { flex: 1 1 auto; }
 }
 

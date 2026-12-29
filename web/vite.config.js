@@ -41,7 +41,12 @@ export default defineConfig({
         short_name: 'Microrrutas',
         description: 'Revisión de lotes de zonas verdes: pre-rutas, visitas y subsanaciones.',
         lang: 'es',
-        start_url: './subsanaciones.html',
+        // La app instalada abre en el Mapa rápido. `id` es la dirección con la que ya se instaló: sin él, el celular la
+        // tomaría como otra app. Va con el nombre del repositorio porque se cuenta desde la raíz del sitio
+        // en GitHub Pages; en Amplify (AWS_APP_ID) la app está en la raíz
+        ...(process.env.GITHUB_REPOSITORY ? { id: '/' + process.env.GITHUB_REPOSITORY.split('/')[1] + '/subsanaciones.html' }
+          : process.env.AWS_APP_ID ? { id: '/subsanaciones.html' } : {}),
+        start_url: './mapa_rapido.html',
         scope: './',
         display: 'standalone',
         theme_color: '#167a55',

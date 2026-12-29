@@ -128,7 +128,7 @@ input.dz-vacio, textarea.dz-vacio { border-color: #dc2626 !important; box-shadow
 .dz-foto-espera { height: 130px; border-radius: 8px; background: #f1f5f9; color: var(--muted); display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 12px; box-sizing: border-box; }
 /* 👁 Ver un descuento guardado: el contenido se desplaza y el pie (Cerrar / Abrir) queda siempre a la vista */
 #dlg-ver { width: min(900px, calc(100% - 24px)); }
-#dlg-ver .cuerpo { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 24px); box-sizing: border-box; }
+#dlg-ver .cuerpo { display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 24px); box-sizing: border-box; overflow-wrap: anywhere; }
 #dlg-ver h2, #dlg-ver .sub { margin: 0; }
 #dlg-ver .pie { margin-top: 4px; }
 #dlg-ver .pie button { min-height: 40px; }
@@ -143,6 +143,8 @@ input.dz-vacio, textarea.dz-vacio { border-color: #dc2626 !important; box-shadow
 .dz-ver-fotos .dz-foto-espera { height: 110px; }
 .dz-ver-fotos figcaption { font-size: 12px; color: var(--muted); }
 .dz-ver-texto summary { cursor: pointer; font-weight: 600; }
+/* El pie de la vista previa tiene dos filas en el celular: el aviso va encima */
+@media (max-width: 560px) { #dlg-previa > .toast { bottom: calc(136px + env(safe-area-inset-bottom)); } }
 @media (max-width: 560px) { #dlg-ver .pie > * { flex: 1 1 auto; } .dz-ver-fotos { grid-template-columns: repeat(2, 1fr); } }
 
 /* ➕ Adiciones: los tipos van en dos grupos (descuento / adición), el de adición en verde */

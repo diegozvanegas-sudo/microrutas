@@ -2,12 +2,13 @@
 // página (los reportes guardados); no cambia nada. Al cerrarla se borran el filtro y la búsqueda.
 import { $, toast } from '../subsanaciones/ui.js';
 import { esc } from '../subsanaciones/util.js';
+import { enlaceMapa } from '../enlace_mapa.js';
 import { diaCorto } from './cruce.js';
 import { filtrarReportes, porDia, resumenReportes, textoDetalle, rotuloItem } from './detalle.js';
 
 var MAX_MAPA = 60;   // la dirección del mapa no aguanta listas muy largas
 
-function urlMapa(items) { return 'mapa_rapido.html?lote=' + items.slice(0, MAX_MAPA).map(function (it) { return encodeURIComponent(rotuloItem(it)); }).join(','); }
+function urlMapa(items) { return enlaceMapa('mapa_rapido.html?lote=' + items.slice(0, MAX_MAPA).map(function (it) { return encodeURIComponent(rotuloItem(it)); }).join(',')); }
 
 // obtener(): los reportes que tiene la página en ese momento
 export function iniciarDetalle(obtener) {

@@ -1521,14 +1521,14 @@ import { esFestivo } from '/src/horas/distribucion.js';
         // ✅ Sin novedad: botón redondo junto al 🖊️ (solo si no hay pendiente). La visita abre con todos los ítems en SI
         // (y la fecha y cuadrilla del último reporte de ejecución, si se sabe): solo queda revisar y tocar Guardar
         var hrefSN = 'subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&sinnovedad=1' +
-            (info && info.reporte && info.reporte.fecha ? '&ejec=' + encodeURIComponent(info.reporte.fecha) + (info.reporte.cuad ? '&cuad=' + encodeURIComponent(info.reporte.cuad) : '') : '') +
-            '&volver=' + encodeURIComponent(urlVolver(idCapa(capa)));
+            (info && info.reporte && info.reporte.fecha ? '&ejec=' + encodeURIComponent(info.reporte.fecha) + (info.reporte.cuad ? '&cuad=' + encodeURIComponent(info.reporte.cuad) : '') : '');
+        hrefSN = MM.conVolver(hrefSN, urlVolver(idCapa(capa)));
         var conPendiente = !!(u && u.ESTADO === 'PENDIENTE');
         // Llegar, Subsanar y Sin novedad van arriba: a 390 px se ven sin deslizar la ficha
         var btnLlegar = '<a class="boton primario ico" data-ir href="' + esc(urlComoLlegar(puntoCercano(capa))) + '" target="_blank" rel="noopener"' + ico('brujula', 'Llegar', 'Cómo llegar (Google Maps, desde su ubicación)') + '</a>';
-        var btnSubs = '<a class="boton secundario ico" href="subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '"' + ico('portapapeles', 'Subsanar', 'Registrar subsanación (abre Subsanaciones con este lote)') + '</a>';
+        var btnSubs = '<a class="boton secundario ico" href="' + esc(MM.conVolver('subsanaciones.html?mr=' + encodeURIComponent(p.m || '') + '&lote=' + encodeURIComponent(lote), urlVolver(idCapa(capa)))) + '"' + ico('portapapeles', 'Subsanar', 'Registrar subsanación (abre Subsanaciones con este lote)') + '</a>';
         var btnSn = conPendiente
-            ? '<a class="boton subsanar-btn ico" data-subsanar="' + esc(u.ID) + '" href="subsanaciones.html?subsanar=' + encodeURIComponent(u.ID) + '&volver=' + encodeURIComponent(urlVolver(idCapa(capa))) + '"' + ico('ok', 'Subsanado', 'Marcar la visita pendiente como subsanada') + '</a>'
+            ? '<a class="boton subsanar-btn ico" data-subsanar="' + esc(u.ID) + '" href="' + esc(MM.conVolver('subsanaciones.html?subsanar=' + encodeURIComponent(u.ID), urlVolver(idCapa(capa)))) + '"' + ico('ok', 'Subsanado', 'Marcar la visita pendiente como subsanada') + '</a>'
             : '<a class="boton secundario ico" data-sin-novedad href="' + esc(hrefSN) + '"' + ico('ok', 'Sin novedad', 'Subsanar sin novedad') + '</a>';
         return '<div class="ficha-lote" data-ficha-lote="' + esc(idCapa(capa)) + '">' +
             // 🖊️ junto al número: lo copia y abre "Texto a imagen" con él puesto
@@ -1714,14 +1714,14 @@ import { esFestivo } from '/src/horas/distribucion.js';
     // (si el lote venía en el enlace, p. ej. la pre-ruta) o solo a ese lote, y con su ficha abierta (&abrir=)
     // Enlace para volver de Subsanaciones a este mapa: los mismos lotes (si el lote venía en el enlace) o solo ese, con su ficha abierta
     function urlVolver(id) {
-        var q = new URLSearchParams(location.search);
+        var q = new URLSearchParams(MM.busqueda(location));
         var enLista = (q.get('lote') || q.get('mr') || '').split(',').map(clave).indexOf(clave(id)) !== -1;
         if (!enLista) q = new URLSearchParams({ lote: id });
         q.set('abrir', id);
-        return 'mapa_rapido.html?' + q.toString();
+        return MM.enlace('mapa_rapido.html', q.toString());
     }
     function irANota(id) {
-        var url = 'subsanaciones.html?nota=' + encodeURIComponent(id) + '&volver=' + encodeURIComponent(urlVolver(id));
+        var url = MM.conVolver('subsanaciones.html?nota=' + encodeURIComponent(id), urlVolver(id));
         var ir = function () { location.href = url; };
         if (navigator.clipboard && window.isSecureContext) {
             // Si el portapapeles tarda, se sigue igual: el número ya va puesto en la imagen
@@ -2647,8 +2647,8 @@ import { esFestivo } from '/src/horas/distribucion.js';
         if (!antes.capa) { capasActivas = capasActivas.filter(function (k) { return k !== CAPA_BARRIDO; }); guardar('rapido_capas', capasActivas); mostrarCapa(CAPA_BARRIDO, false); }
         trOn = antes.tramos; guardar('rapido_tramos', trOn);
         filtrarRutas(); pintarTramos(); pintarCiclovia(); pintarChips(); pintarGuiaDom();
-        var u = new URLSearchParams(location.search);
-        if (u.has('guiadom')) { u.delete('guiadom'); u.delete('ver'); history.replaceState(history.state, '', location.pathname + (u.toString() ? '?' + u : '')); }
+        var u = new URLSearchParams(MM.busqueda(location));
+        if (u.has('guiadom')) { u.delete('guiadom'); u.delete('ver'); history.replaceState(history.state, '', MM.enlace(location.pathname, u)); }
     }
     // Sola, sin que la pidan: solo en 🧹 Aseo, un domingo o festivo, con turno elegido y si hoy no la quitaron
     function autoGuiaDom() {
@@ -2708,10 +2708,10 @@ import { esFestivo } from '/src/horas/distribucion.js';
         soltarRuta();
         limpiarResaltado();
         if (habia && $('buscar').value.trim() === textoRuta) $('buscar').value = '';
-        if (MM.tieneRutaCesped(location.search)) {
-            var queda = MM.sinRutaCesped(location.search);
-            history.replaceState(history.state, '', location.pathname + (queda ? '?' + queda : ''));
-            $('btn-completo').href = 'index.html' + (queda ? '?' + queda : '');
+        if (MM.tieneRutaCesped(MM.busqueda(location))) {
+            var queda = MM.sinRutaCesped(MM.busqueda(location));
+            history.replaceState(history.state, '', MM.enlace(location.pathname, queda));
+            $('btn-completo').href = MM.enlace('index.html', queda);
         }
         var cont = $('ficha-contenido');
         if (habia && $('ficha').classList.contains('abierta') && cont && !cont.querySelector('.ficha-barrido, .ficha-yo')) { cerrarFicha(); map.closePopup(); }
@@ -2735,7 +2735,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     function comoEsta() {
         return { activas: activas.slice(), capas: capasActivas.slice(), predios: Object.assign({}, predPref), vencidos: !!vencidos, precision: !!verPrecision, especiales: !!espOn, tramos: !!trOn,
             guia: Object.assign({}, guiaPref, { on: guiaPref.on.slice() }), filtro: { z: filtroRutas.z.slice(), j: filtroRutas.j.slice() }, guardado: leer('rapido_modo_guardado', {}),
-            ruta: rutaVista.slice(), estado: estadoRuta && Object.assign({}, estadoRuta), visitas: Object.assign({}, visitaRuta), url: location.search, completo: $('btn-completo').getAttribute('href'), buscar: $('buscar').value,
+            ruta: rutaVista.slice(), estado: estadoRuta && Object.assign({}, estadoRuta), visitas: Object.assign({}, visitaRuta), url: MM.busqueda(location), completo: $('btn-completo').getAttribute('href'), buscar: $('buscar').value,
             seleccion: seleccion && seleccion.slice(), direcciones: dirCapa.getLayers(), punto: puntoCapa.getLayers() };
     }
     function devolver(d) {
@@ -2749,7 +2749,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
         guiaPref = d.guia; guardar('rapido_guia', guiaPref); if (guias.length) pintarGuia(false);
         espOn = d.especiales; guardar('rapido_especiales', espOn); if (espOn) pintarEspeciales();
         if (d.tramos !== trOn) alternarTramos(d.tramos);
-        history.replaceState(history.state, '', location.pathname + d.url);
+        history.replaceState(history.state, '', MM.enlace(location.pathname, d.url));
         $('btn-completo').setAttribute('href', d.completo);
         $('buscar').value = d.buscar;
         estadoRuta = d.estado; Object.assign(visitaRuta, d.visitas);
@@ -3118,7 +3118,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     // viendo y del enlace (al recargar no vuelve); con ↶ Deshacer (detail.volver) regresa a su puesto
     var puestoQuitado = {}, estadoSuelto = null, rutaVista = [], rutaGen = 0;
     window.addEventListener('preruta-quitado', function (e) {
-        var d = e.detail || {}, id = clave(d.id), q = new URLSearchParams(location.search), param = q.get('lote') ? 'lote' : q.get('mr') ? 'mr' : '';
+        var d = e.detail || {}, id = clave(d.id), q = new URLSearchParams(MM.busqueda(location)), param = q.get('lote') ? 'lote' : q.get('mr') ? 'mr' : '';
         if (!id || !rutaVista.length && !d.volver) return;
         var lista = rutaVista.filter(function (v) { return String(v).trim(); }), antesTxt = lista.join(', '), i = lista.map(clave).indexOf(id);
         if (d.volver) {
@@ -3136,8 +3136,8 @@ import { esFestivo } from '/src/horas/distribucion.js';
             if (lista.length) q.set(param, lista.join(',')); else q.delete(param);
             if (q.get('abrir') && clave(q.get('abrir')) === id && !d.volver) q.delete('abrir');
             var busq = q.toString();
-            history.replaceState(history.state, '', location.pathname + (busq ? '?' + busq : ''));
-            $('btn-completo').href = 'mapa_rapido.html' + location.search;
+            history.replaceState(history.state, '', MM.enlace(location.pathname, busq));
+            $('btn-completo').href = MM.enlace('mapa_rapido.html', MM.busqueda(location));
         }
         rutaVista = lista;
         if ($('buscar').value.trim() === antesTxt) $('buscar').value = lista.join(', ');
@@ -3260,7 +3260,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
         // Cuadrilla: la de los lotes si todos son de la misma
         var cuads = seleccion.map(function (id) { var c = partesDe(id)[0]; return c ? String(c.lote.c || '') : ''; })
             .filter(function (c, i, a) { return a.indexOf(c) === i; });
-        location.href = 'subsanaciones.html?preruta=' + encodeURIComponent(seleccion.join(',')) + (cuads.length === 1 && cuads[0] ? '&cuad=' + encodeURIComponent(cuads[0]) : '');
+        location.href = MM.enlace('subsanaciones.html', 'preruta=' + encodeURIComponent(seleccion.join(',')) + (cuads.length === 1 && cuads[0] ? '&cuad=' + encodeURIComponent(cuads[0]) : ''));
     };
 
     // ---------- Ubicar el lote por coordenadas (escritas o leídas de una foto) ----------
@@ -4405,7 +4405,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     // En 🌿 Césped los tramos no se ven: no se piden al abrir (sí se suben los dibujos pendientes); se piden al pasar a 🧹 o 🔀
     function alistarTramos() {
         pintarTramos(); pintarChips();
-        if (!trSync && !new URLSearchParams(location.search).get('tramo') && (modoMapa !== 'cesped' || Object.keys(trPend).length)) sincronizarTramos();
+        if (!trSync && !new URLSearchParams(MM.busqueda(location)).get('tramo') && (modoMapa !== 'cesped' || Object.keys(trPend).length)) sincronizarTramos();
     }
     window.addEventListener('tramos-lista', alistarTramos);
     // El módulo de la página corre después de main.js: el aviso ya pudo salir. Si el objeto está, se alista igual.
@@ -4615,7 +4615,9 @@ import { esFestivo } from '/src/horas/distribucion.js';
     function conDefecto() { if (!window.MapaDefecto) return; window.MapaDefecto.ponerToast(toast); window.MapaDefecto.sincronizar(); }
     void conDefecto;
     window.addEventListener('defecto-cambio', function () { pintarChips(); });
-    var q = new URLSearchParams(location.search);
+    // Pegar otro enlace largo («#?…») con el mapa ya abierto no recarga la página solo
+    window.addEventListener('hashchange', function () { if (/^#\?/.test(location.hash)) location.reload(); });
+    var q = new URLSearchParams(MM.busqueda(location));
     if (q.has('hechos') || q.has('cerrados')) {
         estadoRuta = {};
         // &vencidos=: sin visita y con el plazo de 3 días ya pasado (los calcula la pre-ruta de Subsanaciones)
@@ -4628,7 +4630,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
             if (i > 0) visitaRuta[clave(par.slice(0, i))] = par.slice(i + 1).trim();
         });
     }
-    $('btn-completo').href = 'mapa_rapido.html' + location.search; // el mapa completo también entiende ?lote= y ?mr=
+    $('btn-completo').href = MM.enlace('mapa_rapido.html', MM.busqueda(location)); // el mapa completo también entiende ?lote= y ?mr=
     // 🔀 Modo con que abre (?modo=, o el que pide el enlace: lotes → césped, tramo/punto/guía → aseo)
     var modoAbre = MM.deEnlace(function (k) { return q.get(k); }, modoMapa);
     var cambiaModo = modoAbre !== modoMapa;

@@ -16,6 +16,7 @@ import { iniciarLlenar } from './llenar_ui.js';
 import { iniciarDetalle } from './detalle_ui.js';
 import { iniciarCierreMes } from './cierre_mes_ui.js';
 import { textoError } from '../errores.js';
+import { enlaceMapa } from '../enlace_mapa.js';
 import { lluviaDias, traerJson, textoMm, LLUVIA_FUERTE } from '../lluvia.js';
 
 var PROG_CACHE = 'programacion_cache';
@@ -40,7 +41,7 @@ function chip(f, extra) {
     var id = rotulo(f), url = 'mapa_rapido.html?' + (id === f.mr ? 'mr=' : 'lote=') + encodeURIComponent(id);
     return '<a class="cz-chip ' + f.estado + '" href="' + esc(url) + '" title="' + esc(f.mr + (f.x && f.x.dir ? ' · ' + f.x.dir : '')) + '">' + esc(id) + (extra ? ' <small>' + esc(extra) + '</small>' : '') + '</a>';
 }
-function urlMapa(filas) { return 'mapa_rapido.html?lote=' + filas.map(function (f) { return encodeURIComponent(rotulo(f)); }).join(','); }
+function urlMapa(filas) { return enlaceMapa('mapa_rapido.html?lote=' + filas.map(function (f) { return encodeURIComponent(rotulo(f)); }).join(',')); }
 
 // ---------- Por cuadrilla: qué le tocaba el día de corte, qué reportó y dónde va ----------
 function vistaDia() {

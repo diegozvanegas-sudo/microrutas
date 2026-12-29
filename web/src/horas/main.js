@@ -429,7 +429,7 @@ function arrancar() {
             horarios = h;
             mostrarHorarios();
             if (archivos.extras && archivos.cumplimiento) procesar();
-        }, function (e) { mostrarHorarios(e.message); });
+        }, function (e) { mostrarHorarios(textoError(e)); });
     });
 }
 
