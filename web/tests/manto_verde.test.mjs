@@ -3,18 +3,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { mantoHtml } from '../tools/manto_html.mjs';
-import { armar, conPintado, leerManto, leerLotes, decodificar, areaPol } from '../tools/generar_manto_verde.mjs';
+import { armar, armarTodo, arreglarTexto, conPintado, leerManto, leerLotes, areaPol, textoArchivo, textoResumen } from '../tools/generar_manto_verde.mjs';
+import { abrir, area, unir } from '../src/mapa/manto_lote.js';
 import { puede, clavePagina } from '../src/secciones.js';
 
 const lee = (r) => fs.readFileSync(new URL('../' + r, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const manto = leerManto();
 const base = leerLotes(lee('public/data/rapido/lotes_4.js'));
-function lotesManto() {
-    const w = {}; let d;
-    vm.runInNewContext(lee('public/data/rapido/manto_4.js'), { window: w, cargarLotes: (c, x) => { assert.equal(c, '4'); d = x; } });
-    return { antes: JSON.parse(JSON.stringify(w.mantoAntes)), d: JSON.parse(JSON.stringify(d)) };
-}
+const RAPIDO = fileURLToPath(new URL('../public/data/rapido/', import.meta.url)), todo = armarTodo(RAPIDO);
+const CUADS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
 function script() {
     const w = {};
     vm.runInNewContext(lee('public/js/mapa_modos.js'), { window: w, URLSearchParams });
@@ -40,12 +39,35 @@ test('manto verde: si el Mapa rápido cambia donde se engancha, avisa cuál (no 
     assert.throws(() => mantoHtml(lee('mapa_rapido.html').replace('<title>Mapa</title>', '<title>Otro</title>')), /se esperaba 1 vez y hay 0.*title/);
 });
 
-test('manto verde: los lotes sin revisar quedan idénticos y ninguna microrruta se pierde', () => {
-    const { d } = lotesManto(), sin = (l) => !manto.microrrutas[l.m];
-    assert.deepEqual(d.lotes.filter(sin), base.lotes.filter(sin));
-    assert.deepEqual(d.t, base.t);
-    assert.deepEqual([...new Set(d.lotes.map((l) => l.m))].sort(), [...new Set(base.lotes.map((l) => l.m))].sort());
-    assert.ok(d.lotes.filter(sin).every((l) => !l.v));
+test('manto verde: salen las 11 cuadrillas, ninguna microrruta se pierde y los archivos están al día', () => {
+    assert.deepEqual(Object.keys(todo.archivos), CUADS);
+    for (const c of CUADS) {
+        const antes = leerLotes(lee('public/data/rapido/lotes_' + c + '.js')).lotes, ahora = todo.archivos[c].datos.lotes;
+        assert.deepEqual([...new Set(ahora.map((l) => l.m))].sort(), [...new Set(antes.map((l) => l.m))].sort(), c);
+        assert.equal(lee('public/data/rapido/manto_' + c + '.js'), textoArchivo(c, todo.archivos[c]), 'Corra: node tools/generar_manto_verde.mjs');
+    }
+    assert.equal(lee('public/data/rapido/manto_resumen.js'), textoResumen(todo.resumen));
+    assert.equal(todo.resumen.lotes.length, 1146);
+});
+
+test('manto verde: organizar no pierde textos ni terreno, y lo montado se cuenta una sola vez', () => {
+    for (const c of CUADS.filter((x) => x !== '4')) {
+        const base = leerLotes(lee('public/data/rapido/lotes_' + c + '.js')), d = todo.archivos[c].datos, por = (ls) => ls.reduce((o, l) => ((o[l.m] ??= []).push(l), o), {});
+        const a = por(base.lotes), b = por(d.lotes);
+        for (const [mr, ls] of Object.entries(a)) {
+            const textos = (x, t) => [...new Set(x.filter((l) => !l.u && l.x !== undefined).map((l) => arreglarTexto(t[l.x])))].sort();
+            assert.deepEqual(textos(b[mr], d.t), textos(ls, base.t), mr);
+            const g = (x) => x.filter((l) => !l.u).flatMap((l) => abrir(l.g)), suma = area(g(b[mr])), real = area(unir(g(ls)));
+            assert.ok(Math.abs(suma - real) <= Math.max(6, real * .01), mr + ': ' + Math.round(suma) + ' y era ' + Math.round(real));
+        }
+    }
+});
+
+test('manto verde: las tildes dañadas se arreglan y un texto sano no cambia', () => {
+    for (const c of CUADS) for (const t of todo.archivos[c].datos.t) assert.ok(!/[?ÃÂâ\uFFFD]/.test(t), t);
+    assert.equal(arreglarTexto('la antig?a vía 94B â€“ 74, cr 96Âª, estaciÃ³n'), 'la antigua vía 94B – 74, cr 96ª, estación');
+    const sano = 'Ampliación (640 m²) en el Peñón, Cl 63 N° 80 a – 59';
+    assert.equal(arreglarTexto(sano), sano);
 });
 
 test('manto verde: no falta ninguna microrruta de la cuadrilla 4 por revisar, y cada una dice por qué', () => {
@@ -55,16 +77,6 @@ test('manto verde: no falta ninguna microrruta de la cuadrilla 4 por revisar, y 
         assert.ok(['clara', 'confirmar', 'sin_dibujo'].includes(x.estado), mr + ': estado');
         assert.ok(x.nota?.length > 20 && x.fuente, mr + ': sin motivo o sin fuente');
     }
-});
-
-test('manto verde: los archivos generados corresponden a manto_verde.json', () => {
-    const o = {};
-    new Function('o', lee('public/data/direcciones_lotes.js').replace(/^\uFEFF/, '').replace('var direccionesLotes', 'o.d'))(o);
-    const r = plano(armar(base, manto, o.d)), g = lotesManto();
-    assert.deepEqual(g.d, r.datos);
-    assert.deepEqual(g.antes, r.antes);
-    assert.ok(lee('public/data/rapido/manto_resumen.js').includes(JSON.stringify(r.resumen)));
-    assert.equal(r.resumen.total, 143);
 });
 
 test('manto verde: cada dibujo es válido, está en Medellín y su área cuadra', () => {
@@ -85,16 +97,14 @@ test('manto verde: cada dibujo es válido, está en Medellín y su área cuadra'
     }
 });
 
-test('manto verde: lo guardado tiene la misma forma que lo dibujado (error menor a 20 cm)', () => {
-    const { d } = lotesManto();
+test('manto verde: en la cuadrilla 4 queda el mismo terreno dibujado a mano, ahora por secciones', () => {
+    const d = todo.archivos[4].datos;
     for (const [mr, m] of Object.entries(manto.microrrutas)) {
-        const ls = d.lotes.filter((l) => l.m === mr);
-        assert.equal(ls.length, m.partes.length, mr);
-        ls.forEach((l, i) => decodificar(l.g[0][0]).forEach(([x, y], k) => {
-            const o = m.partes[i].g[0][k];
-            assert.ok(Math.hypot(x - o[0], y - o[1]) < 2e-6, mr);
-        }));
-        assert.ok(ls.every((l) => !l.u), mr + ': ya no es aproximado');
+        const ls = d.lotes.filter((l) => l.m === mr), suma = area(ls.flatMap((l) => abrir(l.g)));
+        assert.ok(ls.length && ls.length <= m.partes.length, mr);
+        // De menos solo puede faltar lo que estaba montado o las astillas de menos de 1 m²
+        assert.ok(suma <= m.area * 1.01 + 3 && suma >= m.area * .97 - 3, mr + ' ' + suma + ' ' + m.area);
+        assert.ok(ls.every((l) => !l.u && l.v.e === m.estado && l.v.t === m.nota), mr);
     }
 });
 
@@ -113,11 +123,26 @@ test('manto verde: lo pintado por la interventoría se suma sin tocar lo ya dibu
     assert.throws(() => conPintado(m, { Z: { partes: [] } }), /Z no está/);
 });
 
-test('manto verde: El Pomar tiene el lote y las tres franjas que pintó la interventoría', () => {
-    const ls = lotesManto().d.lotes.filter((l) => l.m === 'Z1CC0089');
-    assert.equal(ls.length, 9);
+test('manto verde: El Pomar conserva lo que pintó la interventoría como «Parte nueva»', () => {
+    const ls = todo.archivos[4].datos.lotes.filter((l) => l.m === 'Z1CC0089');
     assert.ok(Math.abs(manto.microrrutas.Z1CC0089.area - 10452) <= 5);
-    assert.ok(ls.slice(-4).every((l) => l.v.n === 1 && +l.a > 100));
+    assert.equal(ls.filter((l) => l.v.n === 1).length, 1);
+    assert.ok(ls.find((l) => l.v.n === 1).g.length >= 4);
+});
+
+test('manto verde: un lote de punto aproximado no desaparece del mapa al editar solo su texto', () => {
+    const w = script(), V = w.MantoVerde; let hubo = 0;
+    w.mantoResumen = todo.resumen;
+    for (const c of CUADS) {
+        const d = plano(todo.archivos[c].datos), con = new Set(d.lotes.filter((l) => !l.u).map((l) => l.m));
+        V.recibir(c, d);
+        for (const mr of new Set(d.lotes.filter((l) => l.u && !con.has(l.m)).map((l) => l.m))) {
+            V.docs[mr] = { ...plano(V.docBase(mr)), descripcion: 'Nueva' };
+            const r = V.lotesDe(mr); hubo++;
+            assert.ok(r.length && r.every((l) => l.u && l.s === 'Nueva'), mr);
+        }
+    }
+    assert.ok(hubo > 5, String(hubo));
 });
 
 test('manto verde: un lote que no existe se rechaza', () => {
@@ -136,13 +161,29 @@ test('manto verde: solo zonas verdes; el Mapa rápido conserva sus modos', () =>
     assert.equal(orig.MapaModos.valido('aseo'), 'aseo');
 });
 
-test('manto verde: preferencias aparte y solo cambia el archivo de la cuadrilla 4', () => {
+test('manto verde: preferencias aparte y cada cuadrilla abre su archivo', () => {
     const { MantoVerde: V } = script();
     assert.equal(V.clave('rapido_capas'), 'manto_capas');
     assert.equal(V.clave('subsanaciones_cache'), 'subsanaciones_cache');
-    assert.equal(V.archivo('lotes_4'), 'manto_4');
-    assert.equal(V.archivo('lotes_1'), 'lotes_1');
-    assert.equal(V.archivo('capa_comunas'), 'capa_comunas');
+    for (const c of CUADS) assert.equal(V.archivo('lotes_' + c), 'manto_' + c);
+    for (const n of ['lotes_sin', 'capa_comunas']) assert.equal(V.archivo(n), n);
+});
+
+test('manto verde: lo editado va encima del archivo, y al quitarlo vuelve el original', () => {
+    const w = script(), V = w.MantoVerde, d = leerLotes(lee('public/data/rapido/manto_4.js').replace(/^.*\n/, ''));
+    w.mantoResumen = todo.resumen;
+    const pinta = V.recibir('4', d), mr = 'Z1CC0089', antes = plano(V.lotesDe(mr)), b = plano(V.docBase(mr));
+    assert.ok(pinta.lotes.every((l) => l.g.length && typeof l.s !== 'number'));
+    assert.equal(b.secciones.length, antes.length);
+    assert.ok(b.descripcion.length > 20 && b.secciones.some((s) => s.nombre === 'Parte nueva'));
+    V.docs[mr] = { ...b, descripcion: 'Otra', quien: '<i>', secciones: [{ ...b.secciones[0], nombre: 'Uno', texto: 'T' }, { id: 'z', nombre: 'vacía', texto: '', g: [] }] };
+    const r = plano(V.lotesDe(mr));
+    assert.equal(r.length, 1);
+    assert.deepEqual([r[0].s, r[0].x, r[0].r, r[0].m, r[0].v.k], ['Otra', 'T', 'Uno', mr, 2]);
+    assert.ok(Math.abs(r[0].v.a - area(abrir(b.secciones[0].g))) <= 2);
+    assert.ok(V.ficha(r[0], (x) => String(x).replace(/</g, '&lt;')).includes('Editado por &lt;i>'));
+    delete V.docs[mr];
+    assert.deepEqual(plano(V.lotesDe(mr)), antes);
 });
 
 test('manto verde: estilo y ficha según el estado; el texto se escapa', () => {
@@ -151,11 +192,11 @@ test('manto verde: estilo y ficha según el estado; el texto se escapa', () => {
     assert.equal(V.estilo({ v: { e: 'inventado' } }, b), b);
     assert.equal(V.estilo({ v: { e: 'clara' } }, b).dashArray, null);
     assert.equal(V.estilo({ v: { e: 'clara', n: 1 } }, b).dashArray, '7 5');
+    assert.equal(V.estilo({ v: { e: 'revisar' } }, b), b);
     assert.equal(V.ficha({ c: '1' }, esc), '');
-    assert.match(V.ficha({ c: '4' }, esc), /Todavía no se ha revisado/);
     const h = V.ficha({ c: '4', v: { e: 'confirmar', t: '<b>', f: 'x', a: 1200, h: 0, n: 1 } }, esc);
     assert.ok(h.includes('&lt;b>') && h.includes('Sin dibujo') && h.includes('Parte nueva') && h.includes('—'));
-    assert.deepEqual(plano(V.contar([{ e: 'clara' }, { e: 'clara' }, { e: 'confirmar' }])), { clara: 2, confirmar: 1, sin_dibujo: 0 });
+    assert.deepEqual(plano(V.contar([{ e: 'clara' }, { e: 'clara' }, { e: 'confirmar' }])), { revisar: 0, clara: 2, confirmar: 1, sin_dibujo: 0 });
 });
 
 test('manto verde: quien no puede ver el mapa tampoco ve Manto Verde', () => {

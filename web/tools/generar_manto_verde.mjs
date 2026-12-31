@@ -1,13 +1,16 @@
-// 🌱 Manto Verde. Correr desde web/ cuando cambien datos/origen/manto_verde.json, mapa_rapido.html o lotes_4.js
+// 🌱 Manto Verde. Correr desde web/ cuando cambien datos/origen/manto_verde.json, mapa_rapido.html o los lotes_*.js
 // (siempre después de generar_mapa_rapido.mjs y detalle_sector.mjs):   node tools/generar_manto_verde.mjs
-// Salidas: manto_verde.html, public/data/rapido/manto_4.js y manto_resumen.js. Los lotes sin revisar quedan idénticos a
-// lotes_4.js y ningún archivo del Mapa rápido se escribe. Los dibujos se arman con tools/manto_verde/.
+// Salidas: manto_verde.html, public/data/rapido/manto_<cuadrilla>.js (todas) y manto_resumen.js. Ningún archivo del Mapa
+// rápido se escribe. Los polígonos salen organizados por sección (src/mapa/manto_lote.js): lo del mismo texto va junto, lo que
+// se toca se une y lo montado se cuenta una vez. La cuadrilla 4 parte de los dibujos de tools/manto_verde/; las demás, de la
+// capa de siempre. Lo que edita el equipo no está aquí: vive en la tabla manto_lotes (0056) y va encima.
 // Lo que pinta la interventoría va aparte, en datos/origen/manto_pintado.json, y se suma tal cual como parte nueva.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DATA, leerData } from './lotes.mjs';
 import { mantoHtml } from './manto_html.mjs';
+import { abrir, cerrar, organizar, area } from '../src/mapa/manto_lote.js';
 
 const WEB = path.join(import.meta.dirname, '..');
 const KY = 111194.9, KX = KY * Math.cos(6.28 * Math.PI / 180);
@@ -67,17 +70,79 @@ export function armar(base, manto, programacion) {
   return { datos: { t: base.t, lotes }, antes, resumen: { cuadrilla: manto.cuadrilla, total: Object.keys(porMr).filter((m) => /^Z\d/.test(m)).length, actualizado: manto.actualizado, revisadas } };
 }
 
+// Tildes que llegaron dañadas en el texto de algunos polígonos
+const PALABRAS = { 'antig?a': 'antigua', 'tri?ngular': 'triangular', 'l?mita': 'limita', 'al eda?o': 'aledaño', 'pel?cano': 'pelícano', 'aleda?': 'aledaña', 'verdep?blica': 'verde pública',
+  'p?blcia': 'pública', 'lo?z': 'López', '?blica': 'pública', 'p?blicaen': 'pública en', 'amoblam?iento': 'amoblamiento', 'holg?in': 'Holguín', 'b?lgica': 'Bélgica', 'arv?': 'Arví',
+  '?mano de dios?': '«Mano de Dios»', 'visit?': 'visitó', 'ten?a': 'tenía', 'perif?rci': 'periférico', 'rocer?': 'rocería', 'tomar?': 'tomará', 'v?al': 'vial', 'zanj?n': 'Zanjón', 'luc?a': 'Lucía',
+  'mir?': 'Miró', 'oftalmol?gica': 'Oftalmológica', 'almac?n': 'almacén', 'chusqu?n': 'chusquín', 'cruzar?': 'cruzará', 'castell?n': 'Castellón', 'urbanizac?on': 'urbanización',
+  'intersecc?on': 'intersección', 'semic?rculo': 'semicírculo', 'j?se': 'José', 'edifici?s': 'edificios', 'veh?cular': 'vehicular' };
+export function arreglarTexto(t) {
+  let s = String(t);
+  s = s.replace(/â€“|â\u0080\u0093/g, '–').replace(/Ã[\u0080-\u00ff]|Â[\u0080-\u00ff]/g, (x) => { const r = Buffer.from(x, 'latin1').toString('utf8'); return /\uFFFD/.test(r) ? x : r; });
+  s = s.replace(/Ri\?ï¿½n/g, 'Riñón').replace(/(\d)â-/g, '$1-').replace(/([nN]o?|\d)â(?=\s?\d|\s(?:el|aprox))/g, '$1°').replace(/(^|\s)â(?=\s)/g, '$1–');
+  for (const [mal, bien] of Object.entries(PALABRAS)) {
+    s = s.replace(new RegExp(mal.replace(/\?/g, '\\?') + (/\?$/.test(mal) ? '' : '(?![a-zñáéíóú])'), 'gi'), (x) => (/^[A-ZÁÉÍÓÚ]/.test(x) ? bien[0].toUpperCase() + bien.slice(1) : bien));
+  }
+  return s;
+}
+
+// Un polígono por sección, en orden de recorrido (o: el número). Los de punto aproximado (u) no se tocan
+export function porSecciones(datos, programacion) {
+  const t = datos.t.map(arreglarTexto), porMr = {}, sin = [];
+  datos.lotes.forEach((l) => { if (l.m) (porMr[l.m] ??= []).push(l); else sin.push(l); });
+  const lotes = sin.slice();
+  for (const [mr, ls] of Object.entries(porMr)) {
+    const firmes = ls.filter((l) => !l.u);
+    if (!firmes.length) { lotes.push(...ls.map((l) => ({ ...l, v: l.v || { e: 'revisar', a: 0, h: 0, d: programacion[mr]?.area } }))); continue; }
+    const claves = {};
+    const partes = firmes.map((l) => {
+      const clave = (l.v?.n ? 'n:' : 'x:') + (typeof l.x === 'number' ? t[l.x] : l.x ?? '');
+      claves[clave] ??= l;
+      return { clave, g: abrir(l.g) };
+    });
+    const secs = organizar(partes), total = Math.round(secs.reduce((a, s) => a + area(s.m), 0));
+    secs.forEach((s, i) => {
+      const l = claves[s.clave], v = l.v ? { ...l.v, a: total } : { e: 'revisar', a: total, h: Math.round(firmes.reduce((a, x) => a + area(abrir(x.g)), 0)), d: programacion[mr]?.area };
+      lotes.push({ ...l, a: String(Math.round(area(s.m))), v, o: i + 1, g: cerrar(s.m) });
+    });
+  }
+  return { t, lotes };
+}
+
 export function escribirHtml() {
   const destino = path.join(WEB, 'manto_verde.html'), nuevo = mantoHtml(fs.readFileSync(path.join(WEB, 'mapa_rapido.html'), 'utf8'));
   if (!fs.existsSync(destino) || fs.readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') !== nuevo) fs.writeFileSync(destino, nuevo);
 }
 
+// Todas las cuadrillas: { archivos: { 4: { antes, datos } }, resumen }
+export function armarTodo(dir) {
+  const programacion = leerData('direcciones_lotes.js', 'direccionesLotes'), manto = leerManto(), archivos = {}, lista = {};
+  for (const [mr, p] of Object.entries(programacion)) lista[mr] = { m: mr, l: p.lote && p.lote !== 'NA' ? String(p.lote) : '', c: String(p.cuad), e: 'revisar', p: 0 };
+  for (const f of fs.readdirSync(dir).filter((n) => /^lotes_\d+\.js$/.test(n)).sort((a, b) => parseInt(a.slice(6)) - parseInt(b.slice(6)))) {
+    const c = f.match(/\d+/)[0], base = leerLotes(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const r = c === manto.cuadrilla ? armar(base, manto, programacion) : { datos: base, antes: base.lotes.filter((l) => !l.u).map((l) => l.g) };
+    const datos = porSecciones(r.datos, programacion);
+    archivos[c] = { antes: r.antes, datos };
+    for (const l of datos.lotes) {
+      if (!l.m) continue;
+      const x = (lista[l.m] ??= { m: l.m, l: l.l && l.l !== 'NA' ? l.l : '', c, e: 'revisar', p: 0 });
+      x.c = c; x.e = l.v?.e || 'revisar';
+      if (!l.u) x.p++;
+    }
+  }
+  return { archivos, resumen: { actualizado: manto.actualizado, lotes: Object.values(lista).sort((a, b) => a.c - b.c || (a.m < b.m ? -1 : 1)) } };
+}
+export const textoArchivo = (c, x) => '(window.mantoAntes=window.mantoAntes||{})["' + c + '"]=' + JSON.stringify(x.antes) + ';\ncargarLotes("' + c + '",' + JSON.stringify(x.datos) + ');\n';
+export const textoResumen = (r) => '// Generado con tools/generar_manto_verde.mjs, no editar a mano.\nvar mantoResumen = ' + JSON.stringify(r) + ';\n';
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dir = path.join(DATA, 'rapido');
-  const manto = leerManto();
-  const r = armar(leerLotes(fs.readFileSync(path.join(dir, 'lotes_4.js'), 'utf8')), manto, leerData('direcciones_lotes.js', 'direccionesLotes'));
-  fs.writeFileSync(path.join(dir, 'manto_4.js'), 'window.mantoAntes=' + JSON.stringify(r.antes) + ';\ncargarLotes("4",' + JSON.stringify(r.datos) + ');\n');
-  fs.writeFileSync(path.join(dir, 'manto_resumen.js'), '// Generado con tools/generar_manto_verde.mjs, no editar a mano.\nvar mantoResumen = ' + JSON.stringify(r.resumen) + ';\n');
+  const dir = path.join(DATA, 'rapido'), r = armarTodo(dir);
+  for (const [c, x] of Object.entries(r.archivos)) {
+    fs.writeFileSync(path.join(dir, 'manto_' + c + '.js'), textoArchivo(c, x));
+    const antes = x.antes.length, a = (g) => area(abrir(g)), viejo = x.antes.reduce((s, g) => s + a(g), 0), nuevo = x.datos.lotes.filter((l) => !l.u).reduce((s, l) => s + a(l.g), 0);
+    console.log('Cuadrilla ' + c + ': ' + antes + ' polígonos antes · ' + x.datos.lotes.length + ' secciones · ' + Math.round(viejo) + ' → ' + Math.round(nuevo) + ' m²');
+  }
+  fs.writeFileSync(path.join(dir, 'manto_resumen.js'), textoResumen(r.resumen));
   escribirHtml();
-  console.log('Manto Verde:', r.resumen.revisadas.length, 'de', r.resumen.total, 'microrrutas ·', r.datos.lotes.length, 'polígonos');
+  console.log('Manto Verde:', r.resumen.lotes.length, 'microrrutas ·', r.resumen.lotes.filter((l) => !l.p).length, 'sin polígono oficial');
 }

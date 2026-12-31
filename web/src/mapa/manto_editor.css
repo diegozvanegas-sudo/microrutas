@@ -1,0 +1,53 @@
+/* ✏️ Editor de 🌱 Manto Verde (manto_editor_ui.js, que lo importa). Las ventanas usan .mr-dlg (rapido.css) */
+.mve-dlg { width: min(720px, calc(100vw - 24px)); }
+.mve-dlg select { font: inherit; font-size: 15px; min-height: var(--control); padding: 6px 10px; border: 1px solid var(--linea); border-radius: 9px; background: #fff; color: inherit; max-width: 100%; }
+.mve-dlg select:focus-visible, .mve-barra select:focus-visible { outline: 2px solid var(--marca); outline-offset: 1px; }
+.mve-dlg .mr-estado:not(:empty) { background: #fff; padding: 8px 0; }
+.mve-aviso { padding: 8px 10px; border-radius: 9px; background: var(--aviso-suave); color: #78350f; font-size: 14px; }
+.mve-prop { align-self: flex-start; min-height: var(--control); }
+.mve-tit { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.mve-tit .boton { min-height: var(--control); padding: 0 12px; }
+.mve-secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mve-sec { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--linea); border-radius: 10px; min-width: 0; }
+.mve-sec.mal { border-color: var(--peligro); background: var(--peligro-suave); }
+.mve-sec-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.mve-sec-cab > i { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.mve-sec-cab > span { color: var(--tenue); }
+.mve-sec-bot { margin-left: auto; display: flex; gap: 4px; }
+.mve-sec-bot button { width: var(--control); height: var(--control); padding: 0; border: 1px solid var(--linea); border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.mve-sec-bot button:disabled { opacity: .35; cursor: default; }
+.mve-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.mve-filtros > * { flex: 1 1 150px; min-width: 0; }
+.mve-lista { display: grid; gap: 6px; }
+.mve-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 10px; }
+.mve-fila > span:first-child { flex: 1 1 140px; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.mve-fila small { color: var(--tenue); font-size: 13px; }
+.mve-fila-bot { display: flex; gap: 6px; }
+.mve-fila-bot .boton, .mve-lista > .boton { min-height: var(--control); padding: 0 12px; }
+.mve-completa { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.5; }
+.mve-barra { max-height: 46dvh; overflow-y: auto; }
+.mve-barra > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.mve-barra > small { color: #4b5563; font-size: 13px; }
+.mve-barra > small.mve-mal { color: var(--peligro); font-weight: 600; }
+.mve-barra .tr-barra-bot { justify-content: flex-start; }
+.mve-barra .tr-barra-bot .boton { min-height: var(--control); padding: 0 10px; }
+.mve-barra select { font: inherit; min-height: var(--control); flex: 1 1 170px; min-width: 0; max-width: 100%; border: 1px solid var(--linea); border-radius: 9px; background: #fff; color: inherit; padding: 0 8px; }
+.mve-num { display: grid; place-items: center; }
+.mve-num b { min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; background: #111827; color: #fff; font: 700 12px/22px system-ui, sans-serif; text-align: center; }
+.mve-punto { display: grid; place-items: center; }
+.mve-punto i { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 3px solid #111827; }
+body.mve-editando #map { cursor: crosshair; }
+.mv-bot { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.mv-bot .boton { flex: 1 1 120px; min-height: var(--control); padding: 0 10px; }
+.mv-sec { font-weight: 700; overflow-wrap: anywhere; }
+#manto-barra select { font: inherit; font-weight: 600; min-height: var(--control); border: 1px solid #cbd5e1; border-radius: var(--radio-pill); background: var(--superficie); color: var(--tinta); padding: 0 10px; }
+.mv-fuerte { border-color: var(--marca); background: var(--marca-suave); }
+/* La ventana de confirmar (subsanaciones/ui.js) no trae estilo en el mapa */
+#dlg-confirmar { border: 0; border-radius: 14px; padding: 0; width: min(420px, calc(100vw - 24px)); color: var(--tinta); box-shadow: var(--sombra-alta); }
+#dlg-confirmar::backdrop { background: rgba(15, 23, 42, .45); }
+#dlg-confirmar > .cuerpo { padding: 18px; overflow-wrap: anywhere; }
+#dlg-confirmar h2 { margin: 0 0 8px; font-size: 18px; }
+#dlg-confirmar p { margin: 0; font-size: 15px; line-height: 1.45; }
+#dlg-confirmar .pie { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#dlg-confirmar .pie button { flex: 1 1 130px; min-height: 44px; }
+#dlg-confirmar #conf-si { background: var(--peligro); color: #fff; }

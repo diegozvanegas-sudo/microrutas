@@ -15,7 +15,8 @@ var dibujos = [], usuario = '', admin = false, estado = 'cargando', capa = null,
 var vent = null, fijos = {};
 
 function num(n) { return Math.round(n).toLocaleString('es-CO'); }
-function de(mr) { return dibujos.filter(function (d) { return d.mr === mr; }); }
+var dentro = {};   // los que ya quedaron dentro del lote editado (manto_editor_ui.js): ni se pintan ni se suman otra vez
+function de(mr) { return dibujos.filter(function (d) { return d.mr === mr && !dentro[d.id]; }); }
 function mrDe(lote) { return lote && lote.m ? String(lote.m).toUpperCase() : ''; }
 function fecha(t) { var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }); }
 function repintarFicha() { window.dispatchEvent(new Event('ficha-datos')); pintarVentana(); }
@@ -60,11 +61,10 @@ function ficha(lote, esc) {
     var mr = mrDe(lote);
     if (!mr || !api || estado === 'falta') return '';
     var h = htmlDibujos(mr, lote.v && lote.v.d, 'la descripción', esc);
-    if (estado === 'listo') h += '<div class="mvd-bot mvd-nuevo"><button type="button" class="boton secundario" data-mvd="agregar" data-mr="' + esc(mr) + '">✏️ Dibujar parte</button>' +
-        '<button type="button" class="boton secundario" data-mvd="quitar" data-mr="' + esc(mr) + '">✂️ Quitar pedazo</button></div>';
-    else if (estado === 'sesion') h += '<small class="mv-pie">Para dibujar partes de este lote, inicie sesión en la app y vuelva a abrir Manto Verde.</small>';
-    else if (estado === 'senal') h += '<small class="mv-pie">No se pudo consultar lo dibujado (¿sin señal?). Para dibujar, vuelva a abrir Manto Verde con señal.</small>';
-    return '<div class="mvd">' + h + '</div>';
+    // Los botones de editar los pone Manto Verde (✏️ Editar textos · 🗺 Editar dibujo)
+    if (estado === 'sesion') h += '<small class="mv-pie">Para editar este lote, inicie sesión en la app y vuelva a abrir Manto Verde.</small>';
+    else if (estado === 'senal') h += '<small class="mv-pie">No se pudo consultar lo dibujado (¿sin señal?). Para editar, vuelva a abrir Manto Verde con señal.</small>';
+    return h && '<div class="mvd">' + h + '</div>';
 }
 
 // ---------- En la ventana 📝 Revisar la descripción ----------
@@ -96,7 +96,7 @@ var firma = '', reloj = 0;
 function pintar() {
     var ver = dibujos.filter(function (d) {
         var cs = api.capas(d.mr);
-        if (actual && actual.id === d.id) return false;
+        if ((actual && actual.id === d.id) || dentro[d.id]) return false;
         if (!cs.length) return !!fijos[d.mr];   // sin polígono: solo el que se está revisando
         // Los de la cuadrilla redibujada parten de la forma de Manto Verde: en el Mapa rápido confundirían
         return (window.MantoVerde || !esDeManto(cs[0].lote.c)) && cs.some(function (c) { return api.map.hasLayer(c); });
@@ -306,7 +306,8 @@ async function cargar() {
 // se pide después (main.js o la ventana de revisión), con el mapa ya listo
 function iniciar() {
     api = window.MantoVerde ? window.MantoVerde.api : window.MapaDibujo;
-    window.MantoDibujo = { ficha: ficha, enlazar: enlazar, ocupado: function () { return !!actual; } };
+    window.MantoDibujo = { ficha: ficha, enlazar: enlazar, ocupado: function () { return !!actual; }, de: de, recargar: function () { return cargar().then(function () { return estado; }, function () { return 'senal'; }); },
+        absorbidos: function (ids) { dentro = {}; ids.forEach(function (i) { dentro[i] = 1; }); pintarLuego(); } };
     escuchar();
     cargar().catch(function () { estado = 'senal'; }).then(function () { pintar(); repintarFicha(); });
 }

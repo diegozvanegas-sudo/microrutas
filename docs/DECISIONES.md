@@ -1,5 +1,11 @@
 # Decisiones de diseño
 
+## 2026-12-31 · El lote editado de Manto Verde es una fila completa, no una lista de retoques
+- **Qué:** `manto_lotes` guarda el lote entero (descripción, dirección y secciones con su dibujo). Con `version` nadie pisa a otro sin saberlo, y cada versión anterior queda en `manto_lotes_historial`.
+- **Por qué:** mover esquinas, unir o repartir partes no cabe en «agregar / quitar» de `manto_dibujos`. Esos dibujos siguen valiendo y entran al lote cuando se edita.
+- **Secciones:** los polígonos con el mismo texto de la capa. Si dos se montan, el sitio queda en la más pequeña y se cuenta una vez.
+- **Documento CAMBIOS:** archivo aparte con el formato oficial. El área del contrato no se cambia con el dibujo: sería alterar un dato de pago sin aval de EMVARIAS.
+
 ## 2026-12-24 · Las fotos sin señal esperan a su visita
 - **Qué:** los bytes del PDF van en IndexedDB y la lista en `evidencias_cola`. No suben mientras la visita esté en cola o abierta en pantalla: al guardarse completa borraría el enlace.
 - **Qué se respeta:** el enlace que la visita tenía al guardarla se reemplaza; el que alguien puso después, no.

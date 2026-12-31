@@ -151,6 +151,7 @@ try { if (localStorage.getItem('mapa_girado') === '1') document.write('<script s
 <!-- Datos de la ficha del lote (pendientes, reportes, descuentos, auditoría, requerimientos, PQR y propuesta): src/mapa -->
 <script type="module" src="/src/mapa/main.js"></script>
 <script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>
+<script type="module" src="/src/mapa/manto_editor_ui.js"></script>
 <script type="module">
 import { estadoDeVisita, inicioQuincena, fechaProgramada } from '/src/mapa/ruta_estado.js';
 import { codigoBarrido, codigoRuta, sinTildes, todasLasPalabras, partesBusqueda, sugerir } from '/src/mapa/buscar_codigo.js';
@@ -818,6 +819,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     var grupos = {}, porLote = {}, porMr = {}, esperando = {}, resaltados = [], enRuta = [], estadoRuta = null, visitaRuta = {};
     // Los archivos data/rapido/*.js llaman a estas funciones al cargarse
     window.cargarLotes = function (c, datos) {
+        datos = MantoVerde.recibir(c, datos);
         var g = L.featureGroup(), t = datos.t;
         datos.lotes.forEach(function (p) {
             ['d', 's', 'f', 'k', 'x'].forEach(function (k) { if (typeof p[k] === 'number') p[k] = t[p[k]]; });
@@ -4709,8 +4711,24 @@ import { esFestivo } from '/src/horas/distribucion.js';
     window.MapaDibujo = { map: map, L: L, toast: toast, asegurar: asegurarCuadrilla,
         capas: function (mr) { return porMr[mr] || []; },
         prender: prenderCuad };
-    MantoVerde.iniciar({ map: map, L: L, toast: toast, decodificar: decodificar, asegurar: asegurarCuadrilla,
+    // Cambia los polígonos de una microrruta sin volver a cargar la cuadrilla (editor de Manto Verde)
+    function reponer(mr, lotes) {
+        var c = MantoVerde.cuadrillaDe(mr), g = grupos[c], fuera = function (a) { return (a || []).filter(function (x) { return viejas.indexOf(x) === -1; }); };
+        if (!g) return;
+        var viejas = porMr[mr] || [];
+        if (capaFicha && viejas.indexOf(capaFicha) !== -1 && !lotes.length) capaFicha = null;
+        viejas.forEach(function (x) { g.removeLayer(x); var l = x.lote.l; if (l && porLote[l]) porLote[l] = fuera(porLote[l]); });
+        resaltados = fuera(resaltados); enRuta = fuera(enRuta);
+        porMr[mr] = [];
+        window.cargarLotes(c, { t: [], lotes: lotes, listo: true });
+        grupos[c].eachLayer(function (x) { g.addLayer(x); });
+        grupos[c] = g;
+        pedirEtiquetas();
+    }
+    MantoVerde.iniciar({ map: map, L: L, toast: toast, decodificar: decodificar, asegurar: asegurarCuadrilla, reponer: reponer,
         capas: function (mr) { return porMr[mr] || []; },
+        activas: function () { return activas.slice(); },
+        solo: function (cs) { activas = cs.slice(); mostrarCuadrillas(true); },
         prender: function (c) { if (activas.indexOf(c) === -1) { activas.push(c); mostrarCuadrillas(false); } } });
 })();
 </script>
