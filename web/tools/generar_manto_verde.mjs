@@ -7,6 +7,7 @@
 // Lo que pinta la interventoría va aparte, en datos/origen/manto_pintado.json, y se suma tal cual como parte nueva.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { DATA, leerData } from './lotes.mjs';
 import { mantoHtml } from './manto_html.mjs';
@@ -109,8 +110,10 @@ export function porSecciones(datos, programacion) {
   return { t, lotes };
 }
 
+// Cambia solo cuando cambia el resumen (con los saltos de línea iguales en Windows y en el servidor)
+export const versionResumen = () => createHash('sha1').update(fs.readFileSync(path.join(DATA, 'rapido', 'manto_resumen.js'), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 export function escribirHtml() {
-  const destino = path.join(WEB, 'manto_verde.html'), nuevo = mantoHtml(fs.readFileSync(path.join(WEB, 'mapa_rapido.html'), 'utf8'));
+  const destino = path.join(WEB, 'manto_verde.html'), nuevo = mantoHtml(fs.readFileSync(path.join(WEB, 'mapa_rapido.html'), 'utf8'), versionResumen());
   if (!fs.existsSync(destino) || fs.readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') !== nuevo) fs.writeFileSync(destino, nuevo);
 }
 

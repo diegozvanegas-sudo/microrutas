@@ -1,6 +1,6 @@
 // ✏️ Editor de 🌱 Manto Verde: descripción general y por sección, dibujo del lote, lista con filtros y documento «CAMBIOS».
 // Lo editado vive en la tabla manto_lotes (0056), una fila por microrruta, y va encima de los archivos manto_<cuadrilla>.js.
-// Las cuentas están en manto_lote.js; el Excel, en manto_excel.js. El mapa llega por window.MantoVerde.api (public/js/manto_verde.js).
+// Las cuentas están en manto_lote.js; el Excel, en manto_excel.js. El mapa llega por window.MantoVerde.api (manto_verde.js).
 import { supabase, configurado } from '../supabase.js';
 import { porPartes } from '../delta.js';
 import { textoError } from '../errores.js';

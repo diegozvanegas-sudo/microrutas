@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { mantoHtml } from '../tools/manto_html.mjs';
-import { armar, armarTodo, arreglarTexto, conPintado, leerManto, leerLotes, areaPol, textoArchivo, textoResumen } from '../tools/generar_manto_verde.mjs';
+import { armar, armarTodo, versionResumen, arreglarTexto, conPintado, leerManto, leerLotes, areaPol, textoArchivo, textoResumen } from '../tools/generar_manto_verde.mjs';
 import { abrir, area, unir } from '../src/mapa/manto_lote.js';
 import { puede, clavePagina } from '../src/secciones.js';
 
@@ -17,13 +17,13 @@ const CUADS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
 function script() {
     const w = {};
     vm.runInNewContext(lee('public/js/mapa_modos.js'), { window: w, URLSearchParams });
-    vm.runInNewContext(lee('public/js/manto_verde.js'), { window: w, document: {} });
+    vm.runInNewContext(lee('src/mapa/manto_verde.js'), { window: w, document: {} });
     return w;
 }
 const plano = (x) => JSON.parse(JSON.stringify(x));
 
 test('manto verde: la página está al día con el Mapa rápido', () => {
-    assert.equal(lee('manto_verde.html'), mantoHtml(lee('mapa_rapido.html')), 'Corra: node tools/generar_manto_verde.mjs');
+    assert.equal(lee('manto_verde.html'), mantoHtml(lee('mapa_rapido.html'), versionResumen()), 'Corra: node tools/generar_manto_verde.mjs');
 });
 
 test('manto verde: el Mapa rápido tiene el botón para entrar (solo con permiso) y Manto Verde no se enlaza a sí misma', () => {
@@ -204,4 +204,14 @@ test('manto verde: quien no puede ver el mapa tampoco ve Manto Verde', () => {
     assert.equal(puede({ ocultas: [] }, 'manto'), true);
     assert.equal(puede({ ocultas: ['mapa'] }, 'manto'), false);
     assert.equal(puede({ ocultas: ['manto'] }, 'mapa'), true);
+});
+
+test('manto verde: al publicar, lo guardado en el equipo no se mezcla con la página nueva (31/12/2026: se quedaba en «Cargando…»)', () => {
+    const h = lee('manto_verde.html');
+    assert.ok(!fs.existsSync(new URL('../public/js/manto_verde.js', import.meta.url)), 'suelto en public/js el equipo entrega el viejo');
+    assert.ok(h.includes('manto_resumen.js?v=' + versionResumen() + '"'));
+    assert.ok(h.indexOf('/src/mapa/manto_verde.js') < h.indexOf('/src/mapa/main.js'), 'va antes que main.js');
+    const w = {}; w.mantoResumen = { cuadrilla: '4', total: 143, revisadas: [] };   // el resumen de la versión anterior
+    vm.runInNewContext(lee('src/mapa/manto_verde.js'), { window: w, document: {} });
+    assert.deepEqual(plano(w.MantoVerde.cuadrillas()), []);
 });

@@ -1,6 +1,7 @@
 // Arma manto_verde.html a partir de mapa_rapido.html (que no se toca): el mismo motor con unos cambios puntuales.
+// version: la del resumen; va en su dirección para que el equipo no entregue el que tenía guardado de antes.
 // Cada cambio debe encontrar su texto las veces justas; si el Mapa rápido cambió ahí, lanza un error que dice cuál.
-export function mantoHtml(html) {
+export function mantoHtml(html, version) {
   let h = html.replace(/\r\n/g, '\n');
   const pon = (viejo, nuevo, veces = 1) => {
     const n = h.split(viejo).length - 1;
@@ -17,7 +18,7 @@ export function mantoHtml(html) {
   pon('href="index.html" title="Abrir el mapa completo con todas las capas"', 'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre"');
   pon('</span>Mapa completo</a>', '</span>Mapa rápido</a>');
   pon("$('btn-completo').href = MM.enlace('index.html', MM.busqueda(location))", "$('btn-completo').href = MM.enlace('mapa_rapido.html', MM.busqueda(location))", 2);
-  pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js"></script>\n<script src="js/manto_verde.js"></script>');
+  pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js?v=' + version + '"></script>\n<script type="module" src="/src/mapa/manto_verde.js"></script>');
   pon('<script type="module" src="/src/mapa/main.js"></script>', '<script type="module" src="/src/mapa/main.js"></script>\n<script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>\n<script type="module" src="/src/mapa/manto_editor_ui.js"></script>');
   // Preferencias propias (manto_…): las del Mapa rápido no se leen ni se escriben
   pon('function guardar(k, v) { try { localStorage.setItem(k,', 'function guardar(k, v) { k = MantoVerde.clave(k); try { localStorage.setItem(k,');

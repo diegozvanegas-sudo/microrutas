@@ -1,7 +1,7 @@
 // ✏️ Dibujar parte: se agrega una parte del lote o se quita un pedazo tocando las esquinas. En 🌱 Manto Verde sale en la ficha;
 // en las dos páginas, en la ventana 📝 Revisar la descripción (revdesc_ui.js, por MantoDibujo.enlazar).
 // Queda en la tabla manto_dibujos (0044) para todo el equipo; es una propuesta y no cambia el lote.
-// Las cuentas están en manto_dibujo.js; el mapa llega por window.MantoVerde.api (public/js/manto_verde.js) o window.MapaDibujo (mapa_rapido.html).
+// Las cuentas están en manto_dibujo.js; el mapa llega por window.MantoVerde.api (manto_verde.js) o window.MapaDibujo (mapa_rapido.html).
 import { supabase, configurado } from '../supabase.js';
 import { porPartes } from '../delta.js';
 import { areaNeta, areaForma, falta, insertar, redondear, deFilas, puedeCambiar, esDeManto, MAX_PUNTOS } from './manto_dibujo.js';
@@ -9,7 +9,7 @@ import './manto_dibujo.css';
 
 var COPIA = 'manto_dibujos', COLOR = { agregar: '#0ea5e9', quitar: '#dc2626' };
 var api = null;
-// estado: cargando · sesion (falta iniciarla) · senal · falta (base sin 0044) · listo
+// estado: cargando · sesion (falta iniciarla) · senal · falta (base sin 0044) · permiso (sin acceso a Manto Verde) · listo
 var dibujos = [], usuario = '', admin = false, estado = 'cargando', capa = null, actual = null, ocupado = false, barra, lienzo;
 // vent: el bloque dentro de la ventana de revisión { nodo, mr, cuad, area, esc, salir, volver, nota } · fijos: lotes sin polígono que se están revisando
 var vent = null, fijos = {};
@@ -59,7 +59,7 @@ function htmlDibujos(mr, d, contra, esc) {
 // ---------- Ficha (la llama MantoVerde.ficha) ----------
 function ficha(lote, esc) {
     var mr = mrDe(lote);
-    if (!mr || !api || estado === 'falta') return '';
+    if (!mr || !api || estado === 'falta' || estado === 'permiso') return '';
     var h = htmlDibujos(mr, lote.v && lote.v.d, 'la descripción', esc);
     // Los botones de editar los pone Manto Verde (✏️ Editar textos · 🗺 Editar dibujo)
     if (estado === 'sesion') h += '<small class="mv-pie">Para editar este lote, inicie sesión en la app y vuelva a abrir Manto Verde.</small>';
@@ -70,9 +70,11 @@ function ficha(lote, esc) {
 // ---------- En la ventana 📝 Revisar la descripción ----------
 function pintarVentana() {
     if (!ventanaAbierta()) { vent = null; return; }
+    // Sin acceso a Manto Verde no se ofrece dibujar: se esconde la parte completa
+    if (estado === 'permiso') { vent.nodo.textContent = ''; vent.nodo.parentNode.hidden = true; return; }
     var v = vent, h = v.nota ? '<p class="mvd-nota" role="status">' + v.esc(v.nota) + '</p>' : '';
     if (estado === 'cargando' || !v.cargado) h += '<span class="mvd-pie">Cargando el dibujo del lote…</span>';
-    else if (estado === 'falta') h += '<span class="mvd-pie">Todavía no se puede dibujar: falta la tabla en la base (migración 0044) o esta cuenta no tiene acceso.</span>';
+    else if (estado === 'falta') h += '<span class="mvd-pie">Todavía no se puede dibujar: falta la tabla en la base (migración 0044).</span>';
     else {
         var hay = delLote(v.mr).length > 0;
         h += htmlDibujos(v.mr, v.area, 'el contrato', v.esc);
@@ -286,10 +288,10 @@ async function cargar() {
     usuario = ses.user.id;
     try { var g = JSON.parse(localStorage.getItem(COPIA)); if (g && g.usuario === usuario) dibujos = deFilas(g.filas); } catch (e) { dibujos = []; }
     try {
-        // Una cuenta que solo es de Rutina no ve los botones (la base igual la rechaza)
-        var entra = await supabase.rpc('entra_microrutas');
+        // Quien no entra a Manto Verde no ve los dibujos ni los botones (la base igual lo rechaza: 0057)
+        var entra = await supabase.rpc('entra_manto');
         if (entra.error) throw entra.error;
-        if (entra.data !== true) { dibujos = []; localStorage.removeItem(COPIA); estado = 'falta'; return; }
+        if (entra.data !== true) { dibujos = []; localStorage.removeItem(COPIA); estado = 'permiso'; return; }
         dibujos = deFilas(await porPartes(async function (a, b) {
             var r = await supabase.from('manto_dibujos').select('id, mr, tipo, forma, quien, usuario, creado').order('creado').order('id').range(a, b);
             if (r.error) throw r.error;

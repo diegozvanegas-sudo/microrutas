@@ -1,7 +1,8 @@
 // 🌱 Manto Verde (manto_verde.html): el Mapa rápido solo con zonas verdes y con los lotes redibujados según su descripción.
 // La página sale de mapa_rapido.html con tools/generar_manto_verde.mjs; aquí va solo lo propio de Manto Verde.
 // Los dibujos y textos son una propuesta (los edita src/mapa/manto_editor_ui.js): no cambian los lotes, las áreas ni los descuentos de las demás secciones.
-// Script clásico (la página lo necesita al arrancar); se prueba en tests/manto_verde.test.mjs.
+// Va compilado con la página y antes que main.js. Suelto en public/js, el equipo guardaba el viejo y la página nueva se
+// quedaba en «Cargando…». Se prueba en tests/manto_verde.test.mjs.
 (function (raiz) {
     var ESTADOS = {
         revisar: { icono: '⚪', nombre: 'Sin revisar', titulo: 'Con el dibujo del Mapa rápido, organizado por secciones', borde: '#475569', color: '#cbd5e1' },
@@ -37,7 +38,7 @@
 
     // ---------- Los lotes: los del archivo (base) y, encima, los que editó el equipo (docs: filas de manto_lotes) ----------
     var base = {}, docs = {}, archivos = {}, porMr = null;
-    function lista() { return raiz.mantoResumen ? raiz.mantoResumen.lotes : []; }
+    function lista() { return (raiz.mantoResumen && raiz.mantoResumen.lotes) || []; }
     function resumenDe(mr) {
         if (!porMr) { porMr = {}; lista().forEach(function (x) { porMr[x.m] = x; }); }
         return porMr[mr] || null;
