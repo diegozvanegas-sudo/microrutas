@@ -63,6 +63,7 @@ body.solo-mapa { --riel: 0px; --pie: 0px; }
 #flota .zoom button:first-child { border-radius: var(--radio) var(--radio) 0 0; }
 #flota .zoom button:last-child { border-radius: 0 0 var(--radio) var(--radio); border-top: 1px solid var(--linea); }
 #flota #btn-yo { width: 54px; height: 54px; border-radius: 50%; color: var(--info); font-size: 21px; }
+#flota #btn-yo.siguiendo { background: var(--info); color: #fff; }
 #flota #btn-salir-solo { display: none; }
 body.solo-mapa #flota #btn-salir-solo { display: grid; background: var(--marca); color: #fff; }
 body.con-sel #flota { bottom: calc(var(--pie) + 120px); }

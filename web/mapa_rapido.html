@@ -59,7 +59,7 @@
     <button type="button" id="btn-salir-solo" title="Mostrar otra vez el buscador y las herramientas" aria-label="Mostrar el buscador y las herramientas"><span data-icono="cerrar" aria-hidden="true"></span></button>
     <button type="button" id="btn-vista" data-hoja="vista" aria-controls="hoja-mapa" aria-expanded="false" title="Fondo, colores, giro y pantalla completa" aria-label="Vista del mapa"><span data-icono="mapa" aria-hidden="true"></span></button>
     <div class="zoom" id="btns-zoom"><button type="button" data-zoom="1" title="Acercar" aria-label="Acercar">+</button><button type="button" data-zoom="-1" title="Alejar" aria-label="Alejar">−</button></div>
-    <button type="button" id="btn-yo" title="Ir a donde está y ver la dirección y el lote" aria-label="Dónde estoy"><span data-icono="ubicar" aria-hidden="true"></span></button>
+    <button type="button" id="btn-yo" title="Ir a donde está y que el mapa lo siga; también muestra la dirección y el lote" aria-label="Dónde estoy" aria-pressed="false"><span data-icono="ubicar" aria-hidden="true"></span></button>
 </div>
 <nav id="nav-mapa" aria-label="Herramientas del mapa">
     <button type="button" class="nav-b" id="btn-capas" aria-controls="hoja-capas" aria-expanded="false" title="Cuadrillas, capas y herramientas"><span data-icono="capas" aria-hidden="true"></span><span>Capas</span></button>
@@ -211,6 +211,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     }
     var encuadrarNormal = map.fitBounds;
     map.fitBounds = function (b, o) {
+        seguirMapa(false);   // encuadrar otra cosa: el mapa deja de seguirlo
         o = L.extend({}, o);
         var a = L.point(o.paddingTopLeft || o.padding || [0, 0]), z = L.point(o.paddingBottomRight || o.padding || [0, 0]);
         o.paddingTopLeft = a.add([hojaAlLado(), altoBarra()]); o.paddingBottomRight = z;
@@ -367,12 +368,49 @@ import { esFestivo } from '/src/horas/distribucion.js';
     if (map.hasLayer(sentinel)) s2Mostrar(true);
 
     // Ubicación seguida todo el tiempo (punto azul); "Cómo llegar" sale siempre desde aquí.
-    // El botón ◎ solo centra el mapa en usted: no mueve el mapa cada vez que el GPS se actualiza.
+    // El botón ◎ centra el mapa en usted y lo deja siguiéndolo (botón azul) hasta que usted mueva el mapa o pida ver otra cosa.
     var miPunto = null, miPos = null, miPrec = Infinity, miHora = 0, centrar = false, avisoUbic = false, avisoPrec = false;
     // alAbrir: ir hasta usted cuando llegue el GPS (se decide al final, si el enlace no dice qué mostrar); se cancela si mueve el mapa
     // abrirYo: el botón «Dónde estoy» se tocó antes de tener GPS: la ficha «Usted está aquí» se abre al llegar la lectura
     var alAbrir = false, abrirYo = false;
-    map.on('dragstart', function () { alAbrir = false; });
+    // --- El mapa sigue su punto
+    map.on('dragstart', function () { alAbrir = false; seguirMapa(false); });
+    // seguidoEn: dónde estaba usted la última vez que se movió el mapa; con eso, el temblor del GPS estando quieto no lo mueve
+    var siguiendo = false, seguidoEn = null, mapaPropio = false, zoomAntes = null;
+    function seguirMapa(si) {
+        if (siguiendo === si) return;
+        siguiendo = si; seguidoEn = si ? miPos : null;
+        if (si) toast('El mapa lo sigue mientras se mueve. Para soltarlo, arrastre el mapa.');
+        $('btn-yo').classList.toggle('siguiendo', si);
+        $('btn-yo').setAttribute('aria-pressed', si);
+    }
+    // Mitad del pedazo de mapa que se ve: debajo del buscador y, en el celular, arriba de la ficha abierta
+    function medioVisible() {
+        var s = map.getSize(), arriba = altoBarra(), abajo = s.y - (movil.matches && $('ficha').classList.contains('abierta') ? tapaFicha() : 0);
+        return L.point(s.x / 2, (arriba + abajo) / 2);
+    }
+    function moverConmigo() {
+        // Dibujando un lote (Manto Verde) el mapa se queda quieto
+        if (!siguiendo || document.body.classList.contains('mvd-dibujando')) return;
+        var p = map.latLngToContainerPoint(miPos);
+        if (seguidoEn && p.distanceTo(map.latLngToContainerPoint(seguidoEn)) < 16) return;
+        seguidoEn = miPos;
+        mapaPropio = true;
+        map.panBy(p.subtract(medioVisible()).round(), { animate: true });
+        mapaPropio = false;
+    }
+    // La ventana del computador se acomoda sola al abrirse: eso no es mover el mapa a otra parte
+    map.on('autopanstart', function () { mapaPropio = true; map.once('moveend', function () { setTimeout(function () { mapaPropio = false; }, 0); }); });
+    map.on('zoomstart', function () { zoomAntes = map.getZoom(); });
+    // Si el mapa se fue a otra parte (buscar un lote, «Siguiente»…) se suelta; acercar o alejar no lo suelta mientras usted se vea
+    map.on('moveend', function () {
+        var conZoom = zoomAntes !== null && zoomAntes !== map.getZoom();
+        zoomAntes = null;
+        if (!siguiendo || mapaPropio || !miPos) return;
+        var p = map.latLngToContainerPoint(miPos), s = map.getSize(), m = medioVisible();
+        if (conZoom ? !(p.x >= 0 && p.y >= 0 && p.x <= s.x && p.y <= s.y) : Math.abs(p.x - m.x) > s.x / 3 || Math.abs(p.y - m.y) > s.y / 3) seguirMapa(false);
+    });
+    // --- fin del mapa sigue su punto
     // Círculo de precisión: margen de error del GPS (usted está en algún punto dentro). Se puede ocultar desde 🗂 Capas
     var miCirculo = null, verPrecision = leer('rapido_precision', true);
     // Paneles propios: el punto azul va encima de lotes, rutas y resaltes (antes compartía el lienzo y las líneas lo tapaban);
@@ -418,7 +456,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     // todavía no da lectura, muestra mientras tanto la ubicación fijada
     $('btn-yo').onclick = function () {
         alAbrir = false;
-        if (miPos && Date.now() - miHora < 120000) { map.setView(miPos, Math.max(map.getZoom(), 17)); return verYo(); }
+        if (miPos && Date.now() - miHora < 120000) { map.setView(miPos, Math.max(map.getZoom(), 17)); seguirMapa(true); return verYo(); }
         if (origen()) map.setView(origen(), Math.max(map.getZoom(), 17));
         toast('Buscando su ubicación…');
         centrar = true; abrirYo = true; avisoUbic = true; seguir();
@@ -445,9 +483,10 @@ import { esFestivo } from '/src/horas/distribucion.js';
             L.circleMarker(e.latlng, L.extend({ radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }, punto)).on('click', function () { verYo(); })
         ]).addTo(map);
         pintarCirculo();
-        if (centrar) { centrar = false; map.setView(e.latlng, Math.max(map.getZoom(), 17)); }
+        if (centrar) { centrar = false; map.setView(e.latlng, Math.max(map.getZoom(), 17)); seguirMapa(true); }
         // Al abrir el mapa: va hasta usted con la primera lectura buena (no con una aproximada por red, a cientos de metros)
         else if (alAbrir && e.accuracy <= 150) { alAbrir = false; map.setView(e.latlng, Math.max(map.getZoom(), 17)); }
+        else moverConmigo();
         if (abrirYo) { abrirYo = false; verYo(); }
     });
     map.on('locationerror', function (e) {
