@@ -110,14 +110,15 @@
         var dib = raiz.MantoDibujo ? raiz.MantoDibujo.ficha(lote, esc) : '';   // lo de ✏️ Dibujar parte (src/mapa/manto_dibujo_ui.js)
         if (!v) return dib;
         var mr = esc(String(lote.m || '').toUpperCase()), n = v.k || (base[mr] ? base[mr].lotes.length : 0), id = esc(lote.i || (lote.o ? 'b' + lote.o : ''));
-        return '<div class="mv-ficha">' + (lote.o ? '<div class="mv-sec">Sección ' + lote.o + (n ? ' de ' + n : '') + (lote.r ? ' · ' + esc(lote.r) : '') + '</div>' : '') +
+        // El dato que se verifica va primero y grande: lo dibujado, contra lo del contrato y lo de antes
+        return '<div class="mv-ficha">' +
+            '<div class="mv-areas"><span class="mv-grande"><small>' + (v.e === 'sin_dibujo' ? 'Zona de referencia' : 'Dibujado ahora') + '</small><b>' + (v.a ? num(v.a) + ' m²' : '—') + '</b></span>' +
+            '<span><small>Según la descripción</small><b>' + (v.d ? num(v.d) + ' m²' : '—') + '</b></span>' +
+            '<span><small>Dibujado antes</small><b>' + (v.h ? num(v.h) + ' m²' : 'Sin dibujo') + '</b></span></div>' + (lote.o ? '<div class="mv-sec">Sección ' + lote.o + (n ? ' de ' + n : '') + (lote.r ? ' · ' + esc(lote.r) : '') + '</div>' : '') +
             '<div class="mv-bot"><button type="button" class="boton secundario" data-mve-ed="' + mr + '">✏️ Editar textos</button>' +
             '<button type="button" class="boton secundario" data-mve-ed="' + mr + '" data-mapa="1" data-sec="' + id + '">🗺 Editar dibujo</button>' +
             '<button type="button" class="boton secundario" data-mve-completa="' + mr + '">📄 Descripción completa</button></div>' +
             (v.t || v.n ? '<div class="mv-nota mv-' + v.e + '">' + (v.n ? '<b>Parte nueva, antes no estaba pintada.</b> ' : '') + esc(v.t || '') + '</div>' : '') +
-            '<div class="mv-areas"><span><small>Según la descripción</small><b>' + (v.d ? num(v.d) + ' m²' : '—') + '</b></span>' +
-            '<span><small>Dibujado antes</small><b>' + (v.h ? num(v.h) + ' m²' : 'Sin dibujo') + '</b></span>' +
-            '<span><small>' + (v.e === 'sin_dibujo' ? 'Zona de referencia' : 'Dibujado ahora') + '</small><b>' + (v.a ? num(v.a) + ' m²' : '—') + '</b></span></div>' +
             '<small class="mv-pie">' + (v.q ? '✏️ Editado por ' + esc(v.q) + '.' : v.f ? 'Propuesta. Base: ' + esc(v.f) + '.' : 'Sin editar: es el dibujo del Mapa rápido, organizado por secciones.') + '</small>' + dib + '</div>';
     }
     function contar(l) {
@@ -144,6 +145,14 @@
             api.toast(aviso || (x.l ? 'Lote ' + x.l + ' · ' : '') + mr + '. Toque el lote para verlo o editarlo.');
         });
     }
+    // 🌙 Modo nocturno: cambia y dice cómo quedó (la página lo guarda en manto_noche)
+    function esNoche() { return document.body.classList.contains('noche'); }
+    function noche() { return document.body.classList.toggle('noche'); }
+    // El panel principal cuando va en columna sobre el mapa (computador); si no, null
+    function panel() {
+        var b = document.getElementById('manto-barra'), e = b && getComputedStyle(b);
+        return e && e.position === 'absolute' && e.visibility !== 'hidden' && e.display !== 'none' && b.firstChild ? b : null;
+    }
     function iniciar(api) {
         raiz.MantoVerde.api = api;   // para el editor y ✏️ Dibujar parte (src/mapa/)
         raiz.dispatchEvent(new Event('manto-listo'));
@@ -152,14 +161,14 @@
         var turno = {}, antes = null, todas = cuadrillas();
         function vistas() { return api.activas().filter(function (c) { return todas.indexOf(c) !== -1; }); }
         function deAqui() { var v = vistas(); return lista().filter(function (x) { return v.indexOf(x.c) !== -1; }).map(function (x) { return { m: x.m, l: x.l, e: estadoDe(x), p: x.p }; }); }
-        barra.innerHTML = '<span class="mv-titulo">🌱 <b>Manto Verde</b></span>' +
-            '<select id="mv-cuad" aria-label="Cuadrilla que se ve en el mapa"><option value="" hidden>Varias</option><option value="todas">Todas</option>' + todas.map(function (c) { return '<option value="' + c + '">Cuadrilla ' + c + '</option>'; }).join('') + '</select>' +
+        barra.innerHTML = '<div class="mv-hero"><small>🌱 Manto Verde · revisados</small><b></b> <span></span><progress aria-label="Lotes revisados"></progress></div>' +
+            '<select id="mv-cuad" aria-label="Cuadrilla que se ve en el mapa"><option value="" hidden>Varias</option><option value="todas">Todas</option>' + todas.map(function (c) { return '<option value="' + c + '">Cuadrilla ' + c + '</option>'; }).join('') + '</select><div class="mv-chips">' +
             Object.keys(ESTADOS).map(function (k) {
                 var e = ESTADOS[k];
                 return '<button type="button" class="mv-chip" data-mv="' + k + '" title="' + e.titulo + '. Toque para ir al siguiente"><i style="background:' + e.color + ';border-color:' + e.borde + '"></i>' + e.nombre + ' <b></b></button>';
             }).join('') +
             '<span class="mv-clave" title="Lo que antes no estaba pintado"><i></i>Parte nueva</span>' +
-            '<button type="button" class="mv-chip" data-mv-antes aria-pressed="false" title="Muestra encima el contorno que tiene hoy el Mapa rápido">◫ Ver el dibujo anterior</button>';
+            '<button type="button" class="mv-chip" data-mv-antes aria-pressed="false" title="Muestra encima el contorno que tiene hoy el Mapa rápido">◫ Ver el dibujo anterior</button></div>';
         // 📋 Lotes y ⬇️ Excel, en la barra de herramientas
         document.getElementById('nav-mapa').addEventListener('click', function (ev) {
             var b = ev.target.closest('[data-mv-lista], [data-mv-excel]');
@@ -171,6 +180,8 @@
         var sel = barra.querySelector('#mv-cuad'), reloj = 0;
         pintarBarra = function () {
             var v = vistas(), cuenta = contar(deAqui());
+            var total = deAqui().length, hechos = total - cuenta.revisar, hero = barra.querySelector('.mv-hero'), p = hero.querySelector('progress');
+            hero.querySelector('b').textContent = num(hechos); hero.querySelector('span').textContent = 'de ' + num(total); p.max = total || 1; p.value = hechos;
             sel.value = v.length === 1 ? v[0] : v.length === todas.length ? 'todas' : '';
             barra.querySelectorAll('[data-mv]').forEach(function (b) { b.querySelector('b').textContent = num(cuenta[b.dataset.mv]); b.disabled = !cuenta[b.dataset.mv]; });
         };
@@ -206,7 +217,7 @@
             ir(x.m, ESTADOS[k].icono + ' ' + (x.l ? 'Lote ' + x.l + ' · ' : '') + x.m + ' (' + (turno[k] + 1) + ' de ' + l.length + '). Toque el lote para verlo o editarlo.');
         });
     }
-    raiz.MantoVerde = { ESTADOS: ESTADOS, clave: clave, apagada: apagada, archivo: archivo, soloVerdes: soloVerdes, estilo: estilo, resumen: resumen, ficha: ficha, contar: contar, iniciar: iniciar,
+    raiz.MantoVerde = { ESTADOS: ESTADOS, clave: clave, apagada: apagada, archivo: archivo, soloVerdes: soloVerdes, estilo: estilo, resumen: resumen, ficha: ficha, contar: contar, iniciar: iniciar, esNoche: esNoche, noche: noche, panel: panel,
         docs: docs, recibir: recibir, lotesDe: lotesDe, docBase: docBase, sinPoligono: sinPoligono, contrato: contrato, cuadrillaDe: cuadrillaDe, cuadrillas: cuadrillas, lista: lista, resumenDe: resumenDe,
         estados: estados, ir: ir, cargadas: function () { return Object.keys(archivos); } };
     if (raiz.MapaModos) soloVerdes(raiz.MapaModos);

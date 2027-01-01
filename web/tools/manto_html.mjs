@@ -18,6 +18,14 @@ export function mantoHtml(html, version) {
   pon('<title>Mapa</title>', '<title>Manto Verde</title>');
   pon('<h1 class="solo-lector">Mapa rápido</h1>', '<h1 class="solo-lector">Manto Verde</h1>');
   pon('<link rel="stylesheet" href="/src/mapa/pagina.css">', '<link rel="stylesheet" href="/src/mapa/pagina.css">\n    <link rel="stylesheet" href="/src/mapa/manto.css">');
+  // El diseño de la página (manto_diseno.css) cuelga de body.manto; 🌙 el modo nocturno se pone antes de pintar, para que no destelle
+  pon('<link rel="stylesheet" href="/src/mapa/barra_mapa.css">', '<link rel="stylesheet" href="/src/mapa/barra_mapa.css">\n    <link rel="stylesheet" href="/src/mapa/manto_diseno.css">');
+  pon('<body>\n', '<body class="manto">\n<script>try { if (localStorage.getItem(\'manto_noche\') === \'true\') document.body.classList.add(\'noche\'); } catch (e) { /* sin almacenamiento */ }</script>\n');
+  pon("if (m && m[1] === '22' && m[2] === '122' && m[3] === '85') {", "if (m && (m[1] === '22' && m[2] === '122' && m[3] === '85' || m[1] === '255' && m[2] === '180' && m[3] === '84')) {");
+  pon("            fila('girar', 'Girar el mapa',", "            fila('noche', 'Modo nocturno', MantoVerde.esNoche() ? 'prendido' : 'apagado', MantoVerde.esNoche()) +\n            fila('girar', 'Girar el mapa',");
+  pon("        else if (b.dataset.vista === 'girar') girarMapa();", "        else if (b.dataset.vista === 'noche') { guardar('rapido_noche', MantoVerde.noche()); pintarVista(); }\n        else if (b.dataset.vista === 'girar') girarMapa();");
+  // Lo que se encuadra y las fichas quedan al lado del panel principal, no detrás
+  pon('        var r = h && h.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();\n        return r && r.width', '        h = h || MantoVerde.panel();\n        var r = h && h.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();\n        return r && r.width');
   pon('    <div id="estado" role="status"></div>', '    <div id="manto-barra" role="group" aria-label="Manto Verde: lotes revisados"></div>\n    <div id="estado" role="status"></div>');
   // Aquí solo se verifican polígonos y descripciones y se saca el Excel: sin Subsanar, Hallazgo, Ruta, PQR, fotos ni enlaces a otras
   // secciones. «Más» y «Ruta» quedan escondidos (no se borran) porque el motor del mapa los nombra

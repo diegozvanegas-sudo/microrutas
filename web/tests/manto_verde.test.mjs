@@ -36,7 +36,7 @@ test('manto verde: el Mapa rápido tiene el botón para entrar (solo con permiso
 });
 
 test('manto verde: solo verificar y sacar el Excel; nada lleva a otra sección', () => {
-    const h = lee('manto_verde.html'), cuerpo = h.slice(h.indexOf('<body>'), h.indexOf('<script src="js/leaflet.js">'));
+    const h = lee('manto_verde.html'), cuerpo = h.slice(h.indexOf('<body'), h.indexOf('<script src="js/leaflet.js">'));
     assert.deepEqual(cuerpo.match(/href="[^"]*"/g), ['href="mapa_rapido.html"']);   // «Salir», solo en la app instalada
     for (const x of ['data-registrar=', '>Subsanar<', '>Hallazgo<', '>PQR<', 'Tomar foto']) assert.ok(!cuerpo.includes(x), x);
     for (const x of ['data-mv-lista', 'data-mv-excel', 'id="btn-capas"']) assert.ok(cuerpo.includes(x), x);
@@ -54,13 +54,28 @@ test('manto verde: solo verificar y sacar el Excel; nada lleva a otra sección',
     for (const x of ['<span>Subsanar</span>', '<span>Hallazgo</span>', 'id="btn-completo" href="index.html"']) assert.ok(lee('mapa_rapido.html').includes(x), x);
 });
 
+test('manto verde: diseño de 4 letras, 🌙 nocturno opcional y nada de eso en el Mapa rápido', () => {
+    const css = lee('src/mapa/manto_diseno.css'), h = lee('manto_verde.html');
+    const medidas = [...css.matchAll(/font-size: ?([^;}]+)/g)].map((m) => m[1].trim());
+    assert.deepEqual([...new Set(medidas)].sort(), ['16px', 'inherit', 'var(--t-cuerpo)', 'var(--t-dato)', 'var(--t-detalle)', 'var(--t-titulo)']);
+    assert.deepEqual([...css.matchAll(/--t-\w+: (\d+)px/g)].map((m) => +m[1]), [40, 20, 16, 12]);
+    assert.ok(h.indexOf('barra_mapa.css') < h.indexOf('manto_diseno.css'), 'va de último');
+    assert.match(h, /<body class="manto">\n<script>try \{ if \(localStorage\.getItem\('manto_noche'\) === 'true'\)/);
+    assert.ok(h.includes("guardar('rapido_noche', MantoVerde.noche())") && script().MantoVerde.clave('rapido_noche') === 'manto_noche');
+    // Al dibujar, la foto vuelve a verse clara
+    assert.match(css, /body\.noche:not\(\.mvd-dibujando\) \.leaflet-tile-pane \{ filter/);
+    // El color del botón de buscar le dice a la página que los estilos cargaron; si no lo conoce, se recarga
+    assert.ok(css.includes('#btn-buscar { background: rgb(255, 180, 84)') && h.includes("m[1] === '255' && m[2] === '180' && m[3] === '84'"));
+    for (const x of ['manto_diseno', 'Modo nocturno', 'class="manto"']) assert.ok(!lee('mapa_rapido.html').includes(x), x);
+});
+
 test('manto verde: el avance del documento cuenta lo revisado y lo que falta', () => {
     const l = [{ e: 'revisar', p: 1 }, { e: 'revisar', p: 0 }, { e: 'clara', p: 1, quien: 'Ana' }, { e: 'confirmar', p: 1 }], h = avance(l);
-    assert.match(h, /<b>2 de 4<\/b> lotes revisados/);
+    assert.match(h, /<b>2<\/b> de 4 lotes revisados/);
     assert.match(h, /Sin revisar<\/span><span class="mve-fila-bot"><b>2</);
     assert.match(h, /Editados por el equipo<\/span><span class="mve-fila-bot"><b>1</);
     assert.match(h, /data-e="sin_dibujo"[^>]* disabled/);
-    assert.match(avance([]), /0 de 0/);
+    assert.match(avance([]), /<b>0<\/b> de 0/);
 });
 
 test('manto verde: si el Mapa rápido cambia donde se engancha, avisa cuál (no sale una página a medias)', () => {

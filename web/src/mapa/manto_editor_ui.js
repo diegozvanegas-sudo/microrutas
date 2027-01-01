@@ -317,7 +317,8 @@ function aMapa(id) {
     var s = id && sec(id);
     if (s && s.g.length) ed.sel = { id: id, i: 0 };
     var m = abrir(s && s.g.length ? s.g : [].concat.apply([], ed.doc.secciones.map(function (x) { return x.g; })));
-    if (m.length) { var c = caja(m); api.map.fitBounds([latlng([c[0], c[1]]), latlng([c[2], c[3]])], { padding: [50, 110], maxZoom: 20 }); }
+    pintarBarra();   // primero la barra: el lote se encuadra en lo que ella deja libre
+    if (m.length) { var c = caja(m); api.map.fitBounds([latlng([c[0], c[1]]), latlng([c[2], c[3]])], { paddingTopLeft: [32, 16], paddingBottomRight: [32, barra.offsetHeight + 32], maxZoom: 20 }); }
     pintar();
 }
 function salirMapa() {

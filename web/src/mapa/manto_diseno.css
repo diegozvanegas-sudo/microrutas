@@ -1,0 +1,167 @@
+/* 🌱 Manto Verde: diseño claro y 🌙 modo nocturno (opcional, en «Vista»). Todo cuelga de body.manto: el Mapa rápido no cambia.
+   4 tamaños de letra: 40 (el dato), 20 (título), 16 (cuerpo) y 12 (detalle). Espacios de 8 en 8. Se prueba en tests/manto_verde.test.mjs */
+body.manto { --t-dato: 40px; --t-titulo: 20px; --t-cuerpo: 16px; --t-detalle: 12px;
+    --letra-sm: 12px; --letra: 16px; --letra-lg: 16px; --letra-xl: 20px; --control: 40px; --radio: 16px; --radio-sm: 8px;
+    --dato: var(--marca-oscura); --panel: #fff; --campo: #fff; --suave: #f3f6f5; --vidrio-panel: none; --contorno: 1px solid rgba(15, 45, 35, .1);
+    --sombra: 0 8px 24px rgba(15, 45, 35, .18); --sombra-alta: 0 16px 48px rgba(15, 45, 35, .28); font-size: 16px; }
+@media (pointer: coarse) { body.manto { --control: 44px; } }
+/* Dentro de cada panel la letra se hereda (16) y solo el dato, los títulos y los detalles cambian */
+body.manto :is(#barra, #nav-mapa, .hoja, #ficha, .leaflet-popup-content, .mr-dlg, .tr-barra, #lista-lotes, #dlg-confirmar, #aviso-fijo, .s2-panel) :where(*) { font-size: inherit; }
+body.manto :is(#barra, #nav-mapa, .hoja, #ficha, .leaflet-popup-content, .mr-dlg, .tr-barra, #lista-lotes, #dlg-confirmar, #aviso-fijo, .s2-panel, .toast, #estado) { font-size: var(--t-cuerpo); }
+body.manto :is(#ficha, .hoja, .leaflet-popup-content, .mr-dlg, .tr-barra, #lista-lotes, #barra, #nav-mapa) :is(small, .mr, .et, .cuad, .sec-tit, .sec-res, .copiar, .sub, .sub-f, .dato-sub, .mr-et, .mr-ayuda, .mr-etq, .res, .hm-det, .hm-sub, .mv-pie, .mvd-pie, .mvd-nota,
+    .rd-et, .rd-sub, .rd-firma, .rd-mr, .pred-nota, .pred-ley, .lista-det, #lista-nota, .nav-b, .flecha) { font-size: var(--t-detalle); text-transform: none; letter-spacing: 0; }
+body.manto :is(#ficha, .hoja, .leaflet-popup-content, .mr-dlg, #dlg-confirmar) :is(.titulo, h2, .hoja-cab > b) { font-size: var(--t-titulo); line-height: 24px; font-weight: 700; }
+body.manto :is(#barra, .mr-dlg, #ficha, .leaflet-popup-content) :is(.mv-hero b, .mve-avance-num b, .mv-grande b) { font-size: var(--t-dato); line-height: 48px; font-weight: 700; letter-spacing: -.02em; color: var(--dato); font-variant-numeric: tabular-nums; }
+
+/* El mapa ocupa toda la pantalla y lo demás flota */
+body.manto #map { margin: 0; }
+body.manto :is(.fila.buscador, #manto-barra, #nav-mapa, .hoja, #ficha, .leaflet-popup-content-wrapper, .mr-dlg, #flota button, .tr-barra, #lista-lotes, #sugerencias, #dlg-confirmar, .s2-panel) { background: var(--panel); border: var(--contorno); -webkit-backdrop-filter: var(--vidrio-panel); backdrop-filter: var(--vidrio-panel); color: var(--tinta); }
+body.manto:not(.solo-mapa) { --riel: 96px; }
+body.manto #nav-mapa { left: 16px; top: 16px; bottom: auto; width: 72px; max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 8px; gap: 8px; border-radius: 24px; box-shadow: var(--sombra); }
+body.manto .nav-b { min-height: 64px; border-radius: 16px; }
+body.manto #barra { padding: 16px; gap: 8px; }
+body.manto .fila.buscador { flex: 0 0 360px; box-sizing: border-box; border-radius: 24px; padding: 8px; box-shadow: var(--sombra); }
+body.manto .fila.buscador input { background: none; color: var(--tinta); min-height: 40px; padding: 0 16px; }
+body.manto .fila.buscador #btn-buscar { width: 40px; height: 40px; min-height: 40px; border-radius: 16px; }
+body.manto #flota { right: 16px; gap: 8px; }
+body.manto #flota > button { width: 48px; height: 48px; border-radius: 16px; }
+body.manto #flota #btn-yo { width: 56px; height: 56px; border-radius: 50%; }
+
+/* El panel principal: cuántos van, la cuadrilla y los estados */
+body.manto #manto-barra { flex: 1 1 100%; max-width: 560px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 16px; border-radius: 24px; overflow: visible; box-shadow: var(--sombra); }
+body.manto #manto-barra > * { min-width: 0; white-space: normal; }
+.mv-hero small { display: block; white-space: nowrap; color: var(--tenue); }
+.mv-hero progress { display: block; margin-top: 8px; }
+body.manto progress { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border: 0; border-radius: 8px; overflow: hidden; background: var(--suave); }
+body.manto progress::-webkit-progress-bar { background: var(--suave); }
+body.manto progress::-webkit-progress-value { background: var(--marca); border-radius: 8px; }
+body.manto progress::-moz-progress-bar { background: var(--marca); }
+body.manto #manto-barra select { min-height: var(--control); padding: 0 16px; border-radius: 16px; border: 1px solid var(--linea); background: var(--campo); }
+.mv-chips { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.mv-chips::-webkit-scrollbar { display: none; }
+.mv-chips > * { flex: none; white-space: nowrap; }
+body.manto :is(.mv-chip, .mv-clave) i { flex: none; }
+body.manto #manto-barra .mv-chip { min-width: 0; border: 1px solid var(--linea); border-radius: 16px; padding: 0 12px; gap: 8px; font-size: var(--t-detalle); background: var(--suave); }
+body.manto #manto-barra .mv-chip b { margin-left: auto; font-size: var(--t-cuerpo); }
+body.manto #manto-barra .mv-clave { color: var(--tenue); font-size: var(--t-detalle); padding: 0; }
+/* Con espacio, el panel va en columna a la izquierda y no se abre encima de Capas ni de Vista */
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.manto #manto-barra { position: absolute; left: 16px; top: 88px; width: 360px; box-sizing: border-box; padding: 24px; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .mv-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+    .mv-chips [data-mv-antes] { grid-column: 1 / -1; justify-content: center; }
+    .mv-clave { grid-column: 1 / -1; }
+    body.manto:not(.barra-plegada) #manto-barra, body.manto:has(#hoja-mapa.abierta) #manto-barra { visibility: hidden; }
+}
+/* Mientras se dibuja, solo queda «Ver el dibujo anterior»: lo demás taparía el lote */
+body.manto.mvd-dibujando #manto-barra { width: auto; padding: 8px; flex: 0 1 auto; display: block; }
+body.manto.mvd-dibujando :is(.mv-hero, #mv-cuad, .mv-clave, .mv-chip[data-mv]) { display: none; }
+body.manto.solo-mapa #manto-barra { display: none; }
+/* El aviso sale arriba: abajo taparía los botones de dibujo */
+body.manto.mvd-dibujando .toast { top: calc(var(--barra-alto, 80px) + 8px); bottom: auto; }
+/* Pantalla baja (celular pequeño o acostado): la barra de dibujo cabe entera, sin la ayuda */
+@media (max-height: 620px) {
+    body.manto .mve-barra { max-height: 64dvh; padding: 8px 16px; }
+    body.manto .mve-barra > small:not(.mve-mal) { display: none; }
+}
+@media (max-height: 500px) and (min-width: 700px) { body.manto .mve-barra { width: min(680px, calc(100% - 180px)); } }
+@media (max-width: 380px) {
+    body.manto #manto-barra select { max-width: 128px; padding: 0 8px; }
+    .mv-hero > b, .mv-hero > span { white-space: nowrap; }
+    body.manto .mve-fila { padding: 8px; }
+    body.manto .mve-fila > span:first-child { flex-basis: 88px; }
+    body.manto .mve-fila .mve-fila-bot { flex-wrap: nowrap; }
+}
+
+/* Hojas, ficha y ventanas */
+body.manto .hoja, body.manto #hoja-capas.hoja { padding: 16px 24px 24px; border-radius: 24px; }
+body.manto #hoja-capas .chip, body.manto .hm-boton { background: var(--suave); border-radius: 16px; }
+body.manto #hoja-capas .chip[aria-pressed="true"], body.manto .hm-boton[aria-pressed="true"] { background: var(--marca-suave); }
+body.manto .leaflet-popup-content-wrapper { border-radius: 24px; padding: 0; box-shadow: var(--sombra-alta); }
+body.manto .leaflet-popup-content { margin: 24px; line-height: 24px; }
+body.manto .leaflet-popup-tip { background: var(--panel); }
+body.manto .leaflet-popup a.leaflet-popup-close-button { top: 16px; right: 16px; width: 32px; height: 32px; line-height: 32px; }
+body.manto .leaflet-popup [data-ampliar] { top: 16px; right: 56px; width: 32px; height: 32px; }
+body.manto .ficha-lote { line-height: 24px; }
+body.manto .ficha-lote .sec-f { border-radius: 16px; background: var(--suave); border: 1px solid var(--linea); }
+body.manto .ficha-lote .sec-f > summary { padding: 8px 16px; }
+body.manto .ficha-lote .sec-cuerpo { padding: 0 16px 16px; }
+body.manto .ficha-lote .dato { background: var(--panel); padding: 8px 16px; }
+body.manto .ficha-lote :is(.boton, .copiar) { min-height: var(--control); border-radius: 16px; }
+body.manto .mv-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0 0 16px; }
+.mv-grande { grid-column: 1 / -1; }
+body.manto .mv-areas small, body.manto .mv-pie, body.manto :is(.mvd-total span, .mvd-que small, .mvd-pie, .mvd-barra small, .mve-barra > small) { color: var(--tenue); }
+body.manto :is(.mv-bot, .mvd-bot) { gap: 8px; }
+body.manto .mv-nota { padding: 16px; border-radius: 16px; margin-bottom: 8px; }
+body.manto .mr-dlg, body.manto #dlg-confirmar { border-radius: 24px; }
+body.manto .mr-dlg > .cuerpo, body.manto #dlg-confirmar > .cuerpo { padding: 24px; gap: 16px; }
+body.manto .mr-dlg .sub { margin: 0; line-height: 16px; }
+body.manto .mr-cont { gap: 16px; }
+body.manto .mr-dlg :is(input, select, textarea) { background: var(--campo); color: var(--tinta); border: 1px solid var(--linea); border-radius: 16px; padding: 8px 16px; min-height: 40px; }
+body.manto .mr-dlg :is(input[type=radio], input[type=checkbox]) { min-height: 0; padding: 0; }
+body.manto .mr-dlg .mr-estado { background: var(--fondo-ventana, #fff); }
+body.manto .mr-dlg .mr-cuenta { background: none; padding: 0; line-height: 24px; }
+body.manto .mve-prop { white-space: normal; max-width: 100%; border-radius: 16px; text-align: left; }
+body.manto .mve-lista { gap: 8px; }
+body.manto .mve-fila, body.manto .mve-sec { padding: 8px 16px; border-radius: 16px; background: var(--suave); }
+body.manto .mve-sec { padding: 16px; gap: 8px; }
+body.manto .mve-sec.mal { background: var(--peligro-suave); }
+body.manto .mve-fila .mve-fila-bot { gap: 8px; }
+body.manto .mve-fila .mve-fila-bot > b { margin-right: 8px; }
+body.manto .mr-dlg .pie { padding: 16px 24px; background: var(--suave); }
+body.manto .mr-dlg .pie button { min-height: 48px; padding: 8px 24px; border-radius: 16px; }
+body.manto :is(.tr-barra, #lista-lotes) { border-radius: 24px; padding: 16px; }
+body.manto .tr-barra-bot .boton { border-radius: 16px; min-height: var(--control); }
+
+/* Celular: la barra de abajo también flota */
+@media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (pointer: fine) {
+    body.manto:not(.solo-mapa) { --riel: 0px; --pie: calc(88px + env(safe-area-inset-bottom)); }
+    body.manto #nav-mapa { left: 16px; right: 16px; top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); width: auto; height: auto; align-items: stretch; }
+    body.manto .nav-b { min-height: 56px; }
+    body.manto #barra { padding-top: calc(16px + env(safe-area-inset-top)); }
+    body.manto .fila.buscador { flex: 1 1 100%; }
+    body.manto .leaflet-bottom { bottom: var(--pie); }
+    body.manto .hoja, body.manto #hoja-capas.hoja { border-radius: 24px 24px 0 0; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
+    body.manto #ficha { border-radius: 24px 24px 0 0; padding: 8px 16px 16px; }
+    body.manto.con-ficha #manto-barra { display: none; }   /* tapaba el lote que se acaba de tocar */
+    body.manto .mr-dlg > .cuerpo { padding: 24px 16px; }
+    body.manto .mr-dlg .pie { padding: 16px; }
+    body.manto .mr-dlg .pie button { padding: 8px 16px; }
+}
+
+/* ---------- 🌙 Modo nocturno: lo enciende cada quien en «Vista» y queda en su equipo ---------- */
+body.manto.noche { color-scheme: dark; --marca: #ffb454; --brand: #ffb454; --marca-oscura: #ffd08a; --brand-dark: #ffd08a; --marca-suave: #4a3620; --tinta: #f8f1e6; --ink: #f8f1e6; --tenue: #d2c5b1; --muted: #d2c5b1;
+    --linea: rgba(255, 226, 184, .2); --line: rgba(255, 226, 184, .2); --superficie: #2b231d; --surface: #2b231d; --fondo: #362c24; --bg: #362c24; --foco: #ffd08a; --info: #ffd08a;
+    --peligro: #ff9c8c; --peligro-suave: #4a2420; --aviso: #ffc676; --aviso-suave: #453218; --ok: #8fe0a6; --ok-suave: #1f3a2a;
+    --dato: #ffd9a0; --panel: rgba(24, 19, 15, .74); --campo: #2b231d; --suave: rgba(255, 236, 210, .08); --fondo-ventana: #2b231d; --vidrio-panel: blur(24px) saturate(1.3); --contorno: 1px solid rgba(255, 226, 184, .2);
+    --sombra: 0 16px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 236, 210, .14); --sombra-alta: 0 24px 64px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 236, 210, .14); }
+/* El desenfoque se recalcula en cada movimiento: en el celular, panel casi sólido */
+@media (pointer: coarse), (max-width: 760px), (prefers-reduced-transparency: reduce) { body.manto.noche { --panel: rgba(24, 19, 15, .95); --vidrio-panel: none; } }
+/* Solo se oscurece la foto, no los polígonos. Al dibujar vuelve a verse clara: ahí hay que distinguir el pasto del andén */
+body.noche #map { background: #0d0b09; }
+body.noche:not(.mvd-dibujando) .leaflet-tile-pane { filter: brightness(.55) contrast(1.1) saturate(.7) sepia(.25); }
+body.noche:not(.mvd-dibujando) #map::after { content: ""; position: absolute; inset: 0; z-index: 450; pointer-events: none; background: radial-gradient(70% 60% at 62% 104%, rgba(255, 150, 50, .22), transparent 70%), radial-gradient(110% 100% at 55% 50%, transparent 52%, rgba(6, 4, 3, .55)); }
+/* rgb(255, 180, 84): mapa_rapido.html (estilos que no cargaron) conoce este color; no cambiarlo solo aquí */
+body.manto.noche .fila.buscador #btn-buscar { background: rgb(255, 180, 84); color: #241402; }
+body.manto.noche :is(.nav-b.nav-principal, .primario, .rd-opc input:checked + span) { background: linear-gradient(180deg, #ffc676, #f59a33); color: #241402; }
+body.manto.noche :is(.ficha-lote .copiar, .rd-opc span, .mve-sec-bot button, .mve-barra select, #sugerencias button, .rd-oficial, .rd-comp, .s2-panel input) { background: var(--campo); color: var(--tinta); }
+body.manto.noche #sugerencias button[aria-selected="true"] { background: var(--marca-suave); }
+body.manto.noche .rd-opc input:checked + span { background: #ffb454; color: #241402; }
+body.manto.noche option { background: #2b231d; color: #f8f1e6; }
+body.manto.noche ::placeholder { color: var(--tenue); opacity: 1; }
+body.manto.noche .mv-nota { background: var(--ok-suave); color: #c9f2d5; }
+body.manto.noche .mv-nota.mv-confirmar { background: var(--aviso-suave); color: #ffe3ba; }
+body.manto.noche .mv-nota.mv-sin_dibujo { background: var(--peligro-suave); color: #ffd3cb; }
+body.manto.noche :is(.mve-aviso, .rd-aviso, .ficha-lote .aviso-aprox, .ficha-tent .aviso-tent) { background: var(--aviso-suave); color: #ffe3ba; border-color: #ffc676; }
+body.manto.noche :is(.rd-txt, .rd-alerta span, .rd-mapa p) { color: var(--tinta); }
+body.manto.noche :is(.mvd, .mvd-lista li) { border-color: var(--linea); }
+body.manto.noche :is(.mvd-nota, .mr-ok, .mr-estado.ok, .rd-al0 b, .rd-coincide b) { color: var(--ok); }
+body.manto.noche :is(.mr-falta, .mr-estado.aviso, .rd-al1 b, .rd-campo b, .rd-sinmapa) { color: var(--aviso); }
+body.manto.noche :is(.mr-estado.error, .rd-al2 b, .rd-no_coincide b, .mvd-barra small.mvd-mal, .mve-barra > small.mve-mal) { color: var(--peligro); }
+body.manto.noche :is(.mr-dlg .peligro, .rd-error) { background: var(--peligro-suave); color: var(--peligro); }
+body.manto.noche #dlg-confirmar #conf-si { background: #b91c1c; color: #fff; }
+body.manto.noche .mv-chip[aria-pressed="true"], body.manto.noche .chip.modo[aria-pressed="true"] { background: #43264a; border-color: #e0a3ee; outline-color: #e0a3ee; color: #f8e3fc; }
+body.manto.noche :is(.ficha-lote .pred-area, .ficha-lote .pred-res) { background: var(--suave); }
+body.manto.noche .ficha-lote .pred-lista .sub { color: var(--tenue); }
+body.manto.noche :is(.toast, #estado, #aviso-fijo) { background: #3a2c1e; color: #f8f1e6; border: var(--contorno); }
+body.manto.noche .leaflet-control-attribution { background: rgba(12, 9, 7, .7); color: #d2c5b1; }
+body.manto.noche :is(.leaflet-popup-close-button, .ampliar-ficha, #ficha .cerrar) { background: var(--fondo); color: var(--tinta); }

@@ -42,7 +42,7 @@ export function lista(filas, tope) {
 // Cómo va el documento: cuántos van revisados y qué falta (tocar una fila abre esos lotes)
 export function avance(l) {
     var n = function (e) { return l.filter(function (x) { return e === 'sinpol' ? !x.p : e === 'editados' ? x.quien !== undefined : x.e === e; }).length; }, hechos = l.length - n('revisar');
-    return '<div class="mr-cuenta"><b>' + num(hechos) + ' de ' + num(l.length) + '</b> lotes revisados</div><progress class="mve-avance" max="' + (l.length || 1) + '" value="' + hechos + '" aria-label="Lotes revisados"></progress>' +
+    return '<div class="mr-cuenta mve-avance-num"><b>' + num(hechos) + '</b> de ' + num(l.length) + ' lotes revisados</div><progress class="mve-avance" max="' + (l.length || 1) + '" value="' + hechos + '" aria-label="Lotes revisados"></progress>' +
         [['revisar', '⚪ Sin revisar'], ['confirmar', '🟡 Por confirmar en campo'], ['sin_dibujo', '🔴 Por definir'], ['sinpol', 'Sin polígono en el mapa'], ['clara', '🟢 Claras'], ['editados', '✏️ Editados por el equipo']].map(function (f) {
             return '<div class="mve-fila"><span>' + f[1] + '</span><span class="mve-fila-bot"><b>' + num(n(f[0])) + '</b><button type="button" class="boton secundario" data-e="' + f[0] + '" aria-label="Ver: ' + f[1] + '"' + (n(f[0]) ? '' : ' disabled') + '>Ver</button></span></div>';
         }).join('');

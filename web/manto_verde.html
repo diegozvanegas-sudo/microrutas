@@ -40,8 +40,10 @@
     <link rel="stylesheet" href="/src/mapa/pagina.css">
     <link rel="stylesheet" href="/src/mapa/manto.css">
     <link rel="stylesheet" href="/src/mapa/barra_mapa.css">
+    <link rel="stylesheet" href="/src/mapa/manto_diseno.css">
 </head>
-<body>
+<body class="manto">
+<script>try { if (localStorage.getItem('manto_noche') === 'true') document.body.classList.add('noche'); } catch (e) { /* sin almacenamiento */ }</script>
 <h1 class="solo-lector">Manto Verde</h1>
 <div id="barra">
     <div class="fila buscador">
@@ -104,7 +106,7 @@
         var b = document.getElementById('btn-buscar');
         if (!b) return;
         var m = String(getComputedStyle(b).backgroundColor).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-        if (m && m[1] === '22' && m[2] === '122' && m[3] === '85') {
+        if (m && (m[1] === '22' && m[2] === '122' && m[3] === '85' || m[1] === '255' && m[2] === '180' && m[3] === '84')) {
             try { sessionStorage.removeItem('mapa-estilos'); } catch (e) {}
             return;
         }
@@ -200,6 +202,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
     function altoBarra() { return document.body.classList.contains('solo-mapa') ? 0 : $('barra').offsetHeight; }
     function hojaAlLado() {
         var h = !document.body.classList.contains('solo-mapa') && document.querySelector('body:not(.barra-plegada) #hoja-capas, #hoja-mapa.abierta');
+        h = h || MantoVerde.panel();
         var r = h && h.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
         return r && r.width < m.width / 2 ? Math.max(0, r.right - m.left) : 0;
     }
@@ -1990,6 +1993,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
             return '<button type="button" class="hm-boton" data-fondo="' + f[0] + '" aria-pressed="' + (f[0] === puesto) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
             '<button type="button" class="hm-fila" data-vista="colores" aria-expanded="' + coloresAbierta + '"><span class="hm-nom">Qué significa cada color</span><span class="hm-det">' + (coloresAbierta ? '▾' : '▸') + '</span></button>' +
             '<div class="colores-panel" hidden></div>' +
+            fila('noche', 'Modo nocturno', MantoVerde.esNoche() ? 'prendido' : 'apagado', MantoVerde.esNoche()) +
             fila('girar', 'Girar el mapa', girado ? 'sur arriba' : 'norte arriba', girado) +
             fila('solo', 'Solo el mapa', 'esconde lo demás') +
             fila('zoom', 'Botones + y −', zoomVisible() ? 'se ven' : 'ocultos', zoomVisible());
@@ -2001,6 +2005,7 @@ import { esFestivo } from '/src/horas/distribucion.js';
         if (!b) return;
         if (b.dataset.fondo) return ponerFondo(b.dataset.fondo);
         if (b.dataset.vista === 'colores') { coloresAbierta = !coloresAbierta; guardar('rapido_colores_abierta', coloresAbierta); pintarVista(); }
+        else if (b.dataset.vista === 'noche') { guardar('rapido_noche', MantoVerde.noche()); pintarVista(); }
         else if (b.dataset.vista === 'girar') girarMapa();
         else if (b.dataset.vista === 'solo') { cerrarHoja(true); ponerSoloMapa(true); }
         else if (b.dataset.vista === 'zoom') { guardar('rapido_zoom_botones', !zoomVisible()); pintarZoom(); pintarVista(); }
