@@ -39,6 +39,14 @@ export function lista(filas, tope) {
             '<span class="mve-fila-bot">' + (f.p ? '<button type="button" class="boton secundario" data-ir="' + esc(f.m) + '">Ver</button>' : '') + '<button type="button" class="boton secundario" data-ed="' + esc(f.m) + '">Editar</button></span></div>';
     }).join('') + (filas.length > tope ? '<button type="button" class="boton secundario" data-mas>Ver más (' + (filas.length - tope) + ')</button>' : '');
 }
+// Cómo va el documento: cuántos van revisados y qué falta (tocar una fila abre esos lotes)
+export function avance(l) {
+    var n = function (e) { return l.filter(function (x) { return e === 'sinpol' ? !x.p : e === 'editados' ? x.quien !== undefined : x.e === e; }).length; }, hechos = l.length - n('revisar');
+    return '<div class="mr-cuenta"><b>' + num(hechos) + ' de ' + num(l.length) + '</b> lotes revisados</div><progress class="mve-avance" max="' + (l.length || 1) + '" value="' + hechos + '" aria-label="Lotes revisados"></progress>' +
+        [['revisar', '⚪ Sin revisar'], ['confirmar', '🟡 Por confirmar en campo'], ['sin_dibujo', '🔴 Por definir'], ['sinpol', 'Sin polígono en el mapa'], ['clara', '🟢 Claras'], ['editados', '✏️ Editados por el equipo']].map(function (f) {
+            return '<div class="mve-fila"><span>' + f[1] + '</span><span class="mve-fila-bot"><b>' + num(n(f[0])) + '</b><button type="button" class="boton secundario" data-e="' + f[0] + '" aria-label="Ver: ' + f[1] + '"' + (n(f[0]) ? '' : ' disabled') + '>Ver</button></span></div>';
+        }).join('');
+}
 export function historial(filas, fecha) {
     if (!filas.length) return '<p class="mr-vacio">Este lote no tiene versiones anteriores.</p>';
     return filas.map(function (h) {

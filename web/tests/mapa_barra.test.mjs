@@ -79,7 +79,7 @@ test('zoom rápido: da los mismos puntos que Leaflet, y se recalcula si la líne
 });
 
 test('la barra: todo con nombre, lo de campo a la mano y sin perder ninguna herramienta', () => {
-    for (const pagina of ['mapa_rapido.html', 'manto_verde.html']) {
+    for (const pagina of ['mapa_rapido.html']) {
         const t = leer(pagina), nav = t.match(/<nav id="nav-mapa"[\s\S]*?<\/nav>/)[0];
         const mas = t.match(/id="hm-mas"[\s\S]*?id="btn-quitar"[^>]*>[\s\S]*?<\/button>/)[0];
         assert.equal(nav.match(/class="nav-b/g).length, 5, pagina);

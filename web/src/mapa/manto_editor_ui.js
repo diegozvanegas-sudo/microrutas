@@ -520,19 +520,20 @@ function completa(mr) {
     } }] }).firstChild.textContent = t;
 }
 
-// ---------- 📋 Lista con filtros y documento «CAMBIOS» ----------
-function lista() {
+// ---------- 📋 Lotes con filtros y documento «CAMBIOS» ----------
+function conEditado(x) { var g = ligeras[x.m]; return g ? Object.assign({}, x, { e: g.estado, quien: g.quien || '' }) : x; }
+function lista(de) {
     if (ed) return api.toast('Hay un lote abierto: guárdelo o cancélelo primero.');
-    var p = leer(PREF, {}), f = { c: p.c || '', e: p.e || '', t: '' }, tope = 60, cuads = V.cuadrillas();
+    var p = de || leer(PREF, {}), f = { c: p.c || '', e: p.e || '', t: '' }, tope = 60, cuads = V.cuadrillas();
     var op = function (l, v) { return l.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); };
-    var cont = ventana({ titulo: '📋 Lotes de Manto Verde', sub: 'El documento «CAMBIOS» es la plantilla PRECOODES con lo último guardado por el equipo. Sale con la cuadrilla que elija aquí, o con todas.',
+    var cont = ventana({ titulo: '📋 Lotes de Manto Verde', sub: 'Ver lo ubica en el mapa; Editar abre sus textos y su dibujo.',
         html: '<div class="mve-filtros"><select data-f="c" aria-label="Cuadrilla">' + op([['', 'Todas las cuadrillas']].concat(cuads.map(function (c) { return [c, 'Cuadrilla ' + c]; })), f.c) + '</select>' +
             '<select data-f="e" aria-label="Estado">' + op([['', 'Todos los estados'], ['editados', '✏️ Editados'], ['revisar', '⚪ Sin revisar'], ['clara', '🟢 Claras'], ['confirmar', '🟡 Por confirmar'], ['sin_dibujo', '🔴 Por definir'], ['sinpol', 'Sin polígono']], f.e) + '</select>' +
             '<input type="text" data-f="t" placeholder="Lote o microrruta" aria-label="Buscar lote o microrruta"></div><div class="mr-cuenta" data-cuenta></div><div class="mve-lista" data-l></div>',
-        acciones: [{ texto: '⬇️ Documento CAMBIOS', clase: 'primario', id: 'excel', fn: function () { excel(f.c); } }] });
+        acciones: [{ texto: '⬇️ Excel', clase: 'primario', fn: function () { documento(f.c); } }] });
     var ver = function () {
         var q = f.t.trim().toUpperCase().replace(/^LOTE\s*/, '');
-        var l = V.lista().map(function (x) { var g = ligeras[x.m]; return g ? Object.assign({}, x, { e: g.estado, quien: g.quien || '' }) : x; }).filter(function (x) {
+        var l = V.lista().map(conEditado).filter(function (x) {
             return (!f.c || x.c === f.c) && (!q || x.m.indexOf(q) !== -1 || x.l === q) && (!f.e || (f.e === 'editados' ? x.quien !== undefined : f.e === 'sinpol' ? !x.p : x.e === f.e));
         });
         cont.querySelector('[data-cuenta]').textContent = l.length.toLocaleString('es-CO') + ' lotes · ' + l.filter(function (x) { return x.quien !== undefined; }).length + ' editados' + (estado === 'listo' ? '' : ' (no se pudo consultar lo editado)');
@@ -548,6 +549,22 @@ function lista() {
         cerrarVentana();
         if (b.dataset.ir) V.ir(b.dataset.ir); else editar(b.dataset.ed);
     });
+}
+// La ventana del documento: cómo va la cuadrilla (o todas) y el botón para bajarlo
+function documento(c) {
+    if (ed) return api.toast('Hay un lote abierto: guárdelo o cancélelo primero.');
+    var cs = V.cuadrillas();
+    c = typeof c === 'string' ? c : '';
+    var cont = ventana({ titulo: '⬇️ Excel · documento CAMBIOS', sub: 'La plantilla PRECOODES con lo último guardado por el equipo: descripción general y por sección, dirección y área dibujada. Trae todos los lotes, también los que faltan por revisar.',
+        html: '<div class="mve-filtros"><select data-c aria-label="Cuadrilla del documento"><option value="">Todas las cuadrillas</option>' + cs.map(function (x) { return '<option value="' + x + '"' + (x === c ? ' selected' : '') + '>Cuadrilla ' + x + '</option>'; }).join('') + '</select></div><div class="mve-lista" data-r></div>',
+        acciones: [{ texto: '⬇️ Descargar', clase: 'primario', fn: function () { excel(c); } }] });
+    var ver = function () {
+        cont.querySelector('[data-r]').innerHTML = H.avance(V.lista().map(conEditado).filter(function (x) { return !c || x.c === c; }));
+        if (estado !== 'listo') decir('No se pudo consultar lo editado: estas cuentas son las del original.', true); else decir('');
+    };
+    ver();
+    cont.querySelector('select').addEventListener('change', function (ev) { c = ev.target.value; ver(); });
+    cont.addEventListener('click', function (ev) { var b = ev.target.closest('[data-e]'); if (b) lista({ c: c, e: b.dataset.e }); });
 }
 async function excel(c) {
     if (ocupado) return;
@@ -579,7 +596,7 @@ async function excel(c) {
 
 function iniciar() {
     api = V.api;
-    window.MantoEditor = { lista: lista, editar: editar, cargada: function (c) { traer(c).catch(function () { api.toast('No se pudo traer lo editado de la cuadrilla ' + c + ' (¿sin señal?): se ve el original.'); }); }, estado: function () { return estado; } };
+    window.MantoEditor = { lista: function () { lista(); }, documento: documento, editar: editar, cargada: function (c) { traer(c).catch(function () { api.toast('No se pudo traer lo editado de la cuadrilla ' + c + ' (¿sin señal?): se ve el original.'); }); }, estado: function () { return estado; } };
     escuchar();
     cargar().catch(function () { estado = 'senal'; }).then(function () {
         window.dispatchEvent(new Event('ficha-datos'));

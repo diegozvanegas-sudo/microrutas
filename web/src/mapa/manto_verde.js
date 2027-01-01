@@ -10,8 +10,11 @@
         confirmar: { icono: '🟡', nombre: 'Por confirmar', titulo: 'Dibujada, pero algo se debe confirmar en campo', borde: '#854d0e', color: '#facc15' },
         sin_dibujo: { icono: '🔴', nombre: 'Por definir', titulo: 'La descripción no alcanza para saber qué parte es del lote', borde: '#991b1b', color: '#ef4444' }
     };
-    var FUERA = ['guia', 'tramos', 'rutas', 'filtro'];                // secciones del panel que no son de zonas verdes
-    var CAPAS_NO = ['rutas_lv', 'rutas_ryt', 'rutas_sif'];            // capas que mapa_modos.js deja en los dos modos
+    // Aquí solo se verifican polígonos y descripciones (31/12/2026): del panel quedan las cuadrillas, las capas de límites y el catastro
+    var SECCIONES = ['cuad', 'capas', 'predios', 'ajustes'], CAPAS = ['comunas', 'zonas', 'tentativos'];
+    // Lo que pudo quedar prendido en este equipo cuando la página lo tenía
+    var APAGADAS = ['manto_vencidos', 'manto_especiales', 'manto_tramos', 'manto_guia', 'manto_modo_guardado'];
+    function apagada(k) { return APAGADAS.indexOf(k) !== -1; }
 
     // Preferencias aparte: prender o apagar algo aquí no cambia cómo abre el Mapa rápido
     function clave(k) { return String(k).replace(/^rapido_/, 'manto_'); }
@@ -19,11 +22,11 @@
 
     // Siempre en 🌿 Césped, sin el selector de modo ni lo de aseo
     function soloVerdes(MM) {
-        var seccion = MM.veSeccion, capa = MM.veCapa;
         MM.valido = function () { return 'cesped'; };
         MM.deEnlace = function () { return 'cesped'; };
-        MM.veSeccion = function (m, id) { return FUERA.indexOf(id) === -1 && seccion('cesped', id); };
-        MM.veCapa = function (m, k) { return CAPAS_NO.indexOf(k) === -1 && capa('cesped', k); };
+        MM.veSeccion = function (m, id) { return SECCIONES.indexOf(id) !== -1; };
+        MM.veCapa = function (m, k) { return CAPAS.indexOf(k) !== -1; };
+        MM.veHerramienta = function () { return false; };
         return MM;
     }
 
@@ -151,13 +154,20 @@
         function deAqui() { var v = vistas(); return lista().filter(function (x) { return v.indexOf(x.c) !== -1; }).map(function (x) { return { m: x.m, l: x.l, e: estadoDe(x), p: x.p }; }); }
         barra.innerHTML = '<span class="mv-titulo">🌱 <b>Manto Verde</b></span>' +
             '<select id="mv-cuad" aria-label="Cuadrilla que se ve en el mapa"><option value="" hidden>Varias</option><option value="todas">Todas</option>' + todas.map(function (c) { return '<option value="' + c + '">Cuadrilla ' + c + '</option>'; }).join('') + '</select>' +
-            '<button type="button" class="mv-chip mv-fuerte" data-mv-lista title="Buscar y filtrar lotes, y descargar el documento CAMBIOS">📋 Lista y Excel</button>' +
             Object.keys(ESTADOS).map(function (k) {
                 var e = ESTADOS[k];
                 return '<button type="button" class="mv-chip" data-mv="' + k + '" title="' + e.titulo + '. Toque para ir al siguiente"><i style="background:' + e.color + ';border-color:' + e.borde + '"></i>' + e.nombre + ' <b></b></button>';
             }).join('') +
             '<span class="mv-clave" title="Lo que antes no estaba pintado"><i></i>Parte nueva</span>' +
             '<button type="button" class="mv-chip" data-mv-antes aria-pressed="false" title="Muestra encima el contorno que tiene hoy el Mapa rápido">◫ Ver el dibujo anterior</button>';
+        // 📋 Lotes y ⬇️ Excel, en la barra de herramientas
+        document.getElementById('nav-mapa').addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-mv-lista], [data-mv-excel]');
+            if (!b) return;
+            if (document.body.classList.contains('mvd-dibujando')) return api.toast('Hay un dibujo abierto: guárdelo o cancélelo primero.');
+            if (!raiz.MantoEditor) return api.toast('Todavía está cargando… intente en un momento.');
+            if (b.hasAttribute('data-mv-excel')) raiz.MantoEditor.documento(); else raiz.MantoEditor.lista();
+        });
         var sel = barra.querySelector('#mv-cuad'), reloj = 0;
         pintarBarra = function () {
             var v = vistas(), cuenta = contar(deAqui());
@@ -176,7 +186,6 @@
             var b = ev.target.closest('button');
             if (!b) return;
             if (document.body.classList.contains('mvd-dibujando') && !b.hasAttribute('data-mv-antes')) return api.toast('Hay un dibujo abierto: guárdelo o cancélelo primero.');
-            if (b.hasAttribute('data-mv-lista')) { if (raiz.MantoEditor) raiz.MantoEditor.lista(); else api.toast('La lista está cargando… intente en un momento.'); return; }
             if (b.hasAttribute('data-mv-antes')) {
                 if (antes) return quitarAntes();
                 antes = api.L.layerGroup().addTo(api.map);
@@ -191,13 +200,13 @@
                 return;
             }
             var k = b.dataset.mv, l = deAqui().filter(function (x) { return x.e === k && x.p; });
-            if (!l.length) return api.toast('Los de ese estado no tienen polígono: búsquelos en 📋 Lista.');
+            if (!l.length) return api.toast('Los de ese estado no tienen polígono: búsquelos en Lotes.');
             turno[k] = turno[k] == null ? 0 : (turno[k] + 1) % l.length;
             var x = l[turno[k]];
             ir(x.m, ESTADOS[k].icono + ' ' + (x.l ? 'Lote ' + x.l + ' · ' : '') + x.m + ' (' + (turno[k] + 1) + ' de ' + l.length + '). Toque el lote para verlo o editarlo.');
         });
     }
-    raiz.MantoVerde = { ESTADOS: ESTADOS, clave: clave, archivo: archivo, soloVerdes: soloVerdes, estilo: estilo, resumen: resumen, ficha: ficha, contar: contar, iniciar: iniciar,
+    raiz.MantoVerde = { ESTADOS: ESTADOS, clave: clave, apagada: apagada, archivo: archivo, soloVerdes: soloVerdes, estilo: estilo, resumen: resumen, ficha: ficha, contar: contar, iniciar: iniciar,
         docs: docs, recibir: recibir, lotesDe: lotesDe, docBase: docBase, sinPoligono: sinPoligono, contrato: contrato, cuadrillaDe: cuadrillaDe, cuadrillas: cuadrillas, lista: lista, resumenDe: resumenDe,
         estados: estados, ir: ir, cargadas: function () { return Object.keys(archivos); } };
     if (raiz.MapaModos) soloVerdes(raiz.MapaModos);

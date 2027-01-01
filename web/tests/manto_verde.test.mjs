@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { mantoHtml } from '../tools/manto_html.mjs';
 import { armar, armarTodo, versionResumen, arreglarTexto, conPintado, leerManto, leerLotes, areaPol, textoArchivo, textoResumen } from '../tools/generar_manto_verde.mjs';
 import { abrir, area, unir } from '../src/mapa/manto_lote.js';
+import { avance } from '../src/mapa/manto_editor_html.js';
 import { puede, clavePagina } from '../src/secciones.js';
 
 const lee = (r) => fs.readFileSync(new URL('../' + r, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -32,7 +33,34 @@ test('manto verde: el Mapa rápido tiene el botón para entrar (solo con permiso
     assert.match(boton[0], /href="manto_verde\.html"/);
     assert.match(boton[0], /data-seccion="manto"/);
     assert.ok(!lee('manto_verde.html').includes('id="btn-manto"'));
-    assert.match(lee('manto_verde.html'), /id="btn-completo" href="mapa_rapido\.html"/);
+});
+
+test('manto verde: solo verificar y sacar el Excel; nada lleva a otra sección', () => {
+    const h = lee('manto_verde.html'), cuerpo = h.slice(h.indexOf('<body>'), h.indexOf('<script src="js/leaflet.js">'));
+    assert.deepEqual(cuerpo.match(/href="[^"]*"/g), ['href="mapa_rapido.html"']);   // «Salir», solo en la app instalada
+    for (const x of ['data-registrar=', '>Subsanar<', '>Hallazgo<', '>PQR<', 'Tomar foto']) assert.ok(!cuerpo.includes(x), x);
+    for (const x of ['data-mv-lista', 'data-mv-excel', 'id="btn-capas"']) assert.ok(cuerpo.includes(x), x);
+    // La barra: Capas, Lotes y Excel a la vista, todos con nombre; los botones de la derecha, también
+    const nav = cuerpo.match(/<nav id="nav-mapa"[\s\S]*?<\/nav>/)[0];
+    assert.deepEqual([...nav.matchAll(/<(?:button|a)[^>]*class="nav-b[\s\S]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Capas', 'Lotes', 'Excel', 'Salir']);
+    const flota = cuerpo.slice(cuerpo.indexOf('<div id="flota"'), cuerpo.indexOf('<nav id="nav-mapa"')).match(/<button[^>]*>/g);
+    assert.ok(flota.length >= 4 && flota.every((b) => /aria-label="[^"]+"/.test(b)));
+    const ficha = h.slice(h.indexOf('function popupLote(capa) {'), h.indexOf('function refrescarFicha()'));
+    assert.ok(ficha.includes('MantoVerde.ficha(p, esc)') && ficha.includes('bloqueRevDesc(p)'));
+    assert.ok(!/<a |href|subsan|data-rec|data-preruta/.test(ficha));
+    assert.ok(ficha.includes('/^Z(\\d+)/i'), 'la expresión perdió su barra');
+    assert.match(lee('src/mapa/manto.css'), /a\[href\][^{]*#mv-salir[^{]*\{ display: none !important/);
+    // El Mapa rápido sigue con todo
+    for (const x of ['<span>Subsanar</span>', '<span>Hallazgo</span>', 'id="btn-completo" href="index.html"']) assert.ok(lee('mapa_rapido.html').includes(x), x);
+});
+
+test('manto verde: el avance del documento cuenta lo revisado y lo que falta', () => {
+    const l = [{ e: 'revisar', p: 1 }, { e: 'revisar', p: 0 }, { e: 'clara', p: 1, quien: 'Ana' }, { e: 'confirmar', p: 1 }], h = avance(l);
+    assert.match(h, /<b>2 de 4<\/b> lotes revisados/);
+    assert.match(h, /Sin revisar<\/span><span class="mve-fila-bot"><b>2</);
+    assert.match(h, /Editados por el equipo<\/span><span class="mve-fila-bot"><b>1</);
+    assert.match(h, /data-e="sin_dibujo"[^>]* disabled/);
+    assert.match(avance([]), /0 de 0/);
 });
 
 test('manto verde: si el Mapa rápido cambia donde se engancha, avisa cuál (no sale una página a medias)', () => {
@@ -154,16 +182,19 @@ test('manto verde: solo zonas verdes; el Mapa rápido conserva sus modos', () =>
     vm.runInNewContext(lee('public/js/mapa_modos.js'), { window: orig, URLSearchParams });
     assert.equal(M.valido('aseo'), 'cesped');
     assert.equal(M.deEnlace((k) => (k === 'modo' ? 'aseo' : null), 'todo'), 'cesped');
-    for (const s of ['tramos', 'guia', 'rutas', 'filtro']) assert.equal(M.veSeccion('cesped', s), false, s);
-    for (const s of ['cuad', 'capas', 'predios', 'especiales', 'modos']) assert.equal(M.veSeccion('cesped', s), true, s);
-    for (const c of ['barrido_dom', 'puntos_criticos', 'rutas_lv', 'rutas_ryt', 'rutas_sif']) assert.equal(M.veCapa('cesped', c), false, c);
-    for (const c of ['comunas', 'espartillos', 'tentativos']) assert.equal(M.veCapa('cesped', c), true, c);
+    for (const s of ['tramos', 'guia', 'rutas', 'filtro', 'especiales', 'modos', 'guiadom']) assert.equal(M.veSeccion('cesped', s), false, s);
+    for (const s of ['cuad', 'capas', 'predios', 'ajustes']) assert.equal(M.veSeccion('cesped', s), true, s);
+    for (const c of ['barrido_dom', 'puntos_criticos', 'rutas_lv', 'rutas_ryt', 'rutas_sif', 'operativos', 'espartillos', 'servicios_adicionales']) assert.equal(M.veCapa('cesped', c), false, c);
+    for (const c of ['comunas', 'zonas', 'tentativos']) assert.equal(M.veCapa('cesped', c), true, c);
+    for (const x of ['vencidos', 'sel', 'rec', 'revdesc']) assert.equal(M.veHerramienta('cesped', x), false, x);
     assert.equal(orig.MapaModos.valido('aseo'), 'aseo');
+    assert.equal(orig.MapaModos.veHerramienta('cesped', 'sel'), true);
 });
 
 test('manto verde: preferencias aparte y cada cuadrilla abre su archivo', () => {
     const { MantoVerde: V } = script();
     assert.equal(V.clave('rapido_capas'), 'manto_capas');
+    assert.ok(V.apagada('manto_vencidos') && !V.apagada('manto_cuadrillas'));
     assert.equal(V.clave('subsanaciones_cache'), 'subsanaciones_cache');
     for (const c of CUADS) assert.equal(V.archivo('lotes_' + c), 'manto_' + c);
     for (const n of ['lotes_sin', 'capa_comunas']) assert.equal(V.archivo(n), n);

@@ -8,21 +8,59 @@ export function mantoHtml(html, version) {
     if (n !== veces) throw new Error(`manto_verde.html: se esperaba ${veces} vez y hay ${n}: ${viejo.slice(0, 90)}`);
     h = h.split(viejo).join(nuevo);
   };
+  // Reemplaza desde un texto hasta justo antes de otro
+  const trozo = (desde, hasta, nuevo) => {
+    const a = h.indexOf(desde), b = h.indexOf(hasta, a + 1);
+    if (a < 0 || b < 0 || h.indexOf(desde, a + 1) >= 0) throw new Error(`manto_verde.html: no se encontró el trozo que empieza en: ${desde.slice(0, 90)}`);
+    h = h.slice(0, a) + nuevo + h.slice(b);
+  };
   pon('<!doctype html>\n', '<!doctype html>\n<!-- Generado desde mapa_rapido.html con tools/generar_manto_verde.mjs: no editar a mano -->\n');
   pon('<title>Mapa</title>', '<title>Manto Verde</title>');
   pon('<h1 class="solo-lector">Mapa rápido</h1>', '<h1 class="solo-lector">Manto Verde</h1>');
   pon('<link rel="stylesheet" href="/src/mapa/pagina.css">', '<link rel="stylesheet" href="/src/mapa/pagina.css">\n    <link rel="stylesheet" href="/src/mapa/manto.css">');
   pon('    <div id="estado" role="status"></div>', '    <div id="manto-barra" role="group" aria-label="Manto Verde: lotes revisados"></div>\n    <div id="estado" role="status"></div>');
-  // El botón 🌱 Manto Verde del Mapa rápido sobra aquí: ya se está en esa página
-  pon('        <a class="hm-boton" id="btn-manto" href="manto_verde.html" data-seccion="manto" title="Abrir Manto Verde: solo las zonas verdes, por secciones, para editar la descripción y el dibujo de cada lote"><span data-icono="manto" aria-hidden="true"></span>Manto Verde</a>\n', '');
-  pon('href="index.html" title="Abrir el mapa completo con todas las capas"', 'href="mapa_rapido.html" title="Abrir el Mapa rápido, con los dibujos de siempre"');
-  pon('</span>Mapa completo</a>', '</span>Mapa rápido</a>');
-  pon("$('btn-completo').href = MM.enlace('index.html', MM.busqueda(location))", "$('btn-completo').href = MM.enlace('mapa_rapido.html', MM.busqueda(location))", 2);
+  // Aquí solo se verifican polígonos y descripciones y se saca el Excel: sin Subsanar, Hallazgo, Ruta, PQR, fotos ni enlaces a otras
+  // secciones. «Más» y «Ruta» quedan escondidos (no se borran) porque el motor del mapa los nombra
+  trozo('    <button type="button" class="nav-b" id="btn-ruta"', '</nav>', `    <button type="button" class="nav-b" data-mv-lista title="Buscar y filtrar los lotes para revisarlos"><span data-icono="lista" aria-hidden="true"></span><span>Lotes</span></button>
+    <button type="button" class="nav-b nav-principal" data-mv-excel title="Descargar el documento CAMBIOS, con el formato PRECOODES"><span data-icono="portapapeles" aria-hidden="true"></span><span>Excel</span></button>
+    <a class="nav-b" id="mv-salir" href="mapa_rapido.html" title="Volver a la app"><span data-icono="cerrar" aria-hidden="true"></span><span>Salir</span></a>
+    <button type="button" id="btn-ruta" data-hoja="ruta" aria-expanded="false" hidden><span id="ruta-txt"></span></button>
+    <button type="button" id="btn-mas" data-hoja="mas" aria-expanded="false" hidden></button>
+`);
+  trozo('        <div class="hm-rejilla">\n        <a class="hm-boton" href="subsanaciones.html?herramienta=buenas"', '        <input type="file" id="foto"',
+    '        <button type="button" id="btn-foto" hidden></button><button type="button" id="btn-pin" hidden></button><span id="btn-completo" hidden></span>\n');
+  pon('placeholder="Lote, ruta, dirección o coordenadas"', 'placeholder="Lote, microrruta o dirección"');
+  pon("buscar.placeholder = 'Lote, ruta o dirección'", "buscar.placeholder = 'Lote, microrruta o dirección'");
+  pon("on('contextmenu', function (e) { ponerPin(e.latlng); });", "on('contextmenu', function () { /* sin pin en Manto Verde */ });", 3);
+  // Los lotes no cambian de color por las visitas, ni llevan recordatorios encima, ni se avisa de visitas sin subir
+  pon('function visitadoQuincena(c) { return !!visitaQuincena(c); }', 'function visitadoQuincena() { return false; }');
+  pon('        if (!R || !R.recordatorios) return;\n', '        return;   // sin recordatorios en Manto Verde\n');
+  pon('window.mapaAvisoCola = function (aviso) { falloCola = aviso || null; pintarAvisoFijo(); };', 'window.mapaAvisoCola = function () {};');
+  // La ficha: solo el lote, su dibujo y sus textos
+  trozo('    function popupLote(capa) {', '    // Lo de la base llega después de abrir la ficha', `    function popupLote(capa) {
+        var p = capa.lote, lote = p.l && p.l !== 'NA' ? p.l : '', zona = (String(p.m || '').match(/^Z(\\d+)/i) || [])[1], area = Number(String(p.a || '').replace(',', '.'));
+        var texto = function (t) { return t ? '<div class="texto-f">' + esc(t) + '</div>' : ''; }, dato = function (t, v) { return v ? '<div class="dato"><span class="et">' + t + '</span><b>' + esc(v) + '</b></div>' : ''; };
+        var m2 = p.a ? (area ? area.toLocaleString('es-CO') : p.a) + ' m²' : '';
+        capaFicha = capa;
+        return '<div class="ficha-lote" data-ficha-lote="' + esc(idCapa(capa)) + '">' +
+            '<div class="cab"><span class="titulo">' + (lote ? 'Lote ' + esc(lote) : esc(p.m || 'Lote')) + '</span>' +
+                (p.c ? '<span class="cuad" style="background:' + colorCuadrilla(p.c) + ';color:' + colorTextoCuadrilla(p.c) + '">Cuadrilla ' + esc(p.c) + '</span>' : '') + '</div>' +
+            '<div class="mr">' + [lote ? p.m : '', zona ? 'Zona ' + zona : '', p.k].filter(Boolean).map(esc).join(' · ') + '</div>' +
+            (p.u ? '<div class="aviso-aprox">⚠ <b>Sin polígono oficial.</b> ' + esc(p.u.replace(/\\s*No es el polígono oficial\\.?$/, '')) + ' La forma y el sitio exacto hay que confirmarlos en campo.</div>' : '') +
+            seccionF('manto', '🌱 Dibujo y textos', MantoVerde.resumen(p.v), MantoVerde.ficha(p, esc)) +
+            seccionSector(p.x) +
+            seccionF('completa', p.x ? 'Descripción general' : 'Descripción', p.s, texto(p.s)) +
+            seccionF('dir', 'Dirección', p.d, texto(p.d)) +
+            seccionF('datos', 'Área y frecuencia', [m2, p.f].filter(Boolean).join(' · '), m2 || p.f ? '<div class="datos">' + dato(p.o ? 'Área de esta sección' : 'Área', m2) + dato('Frecuencia', p.f) + '</div>' : '') +
+            bloqueRevDesc(p) + bloquesPredio(capa) + '</div>';
+    }
+`);
   pon('<script src="js/mapa_modos.js"></script>', '<script src="js/mapa_modos.js"></script>\n<script src="data/rapido/manto_resumen.js?v=' + version + '"></script>\n<script type="module" src="/src/mapa/manto_verde.js"></script>');
   pon('<script type="module" src="/src/mapa/main.js"></script>', '<script type="module" src="/src/mapa/main.js"></script>\n<script type="module" src="/src/mapa/manto_dibujo_ui.js"></script>\n<script type="module" src="/src/mapa/manto_editor_ui.js"></script>');
   // Preferencias propias (manto_…): las del Mapa rápido no se leen ni se escriben
   pon('function guardar(k, v) { try { localStorage.setItem(k,', 'function guardar(k, v) { k = MantoVerde.clave(k); try { localStorage.setItem(k,');
-  pon('function leer(k, def) { try {', 'function leer(k, def) { k = MantoVerde.clave(k); try {');
+  pon('function leer(k, def) { try {', 'function leer(k, def) { k = MantoVerde.clave(k); if (MantoVerde.apagada(k)) return def; try {');
+  pon("leer('rapido_capas', []).filter(function (k) { return IDX.capas && IDX.capas[k]; })", "leer('rapido_capas', []).filter(function (k) { return IDX.capas && IDX.capas[k] && window.MapaModos.veCapa('cesped', k); })");
   pon("leer('rapido_cuadrillas', [])", "leer('rapido_cuadrillas', ['4'])");
   // ⭐ Por defecto guarda la configuración del Mapa rápido en la cuenta: aquí no aplica
   pon("if (window.MapaDefecto) conDefecto(); else window.addEventListener('defecto-lista', conDefecto, { once: true });", 'void conDefecto;');
@@ -34,8 +72,6 @@ export function mantoHtml(html, version) {
   pon('L.extend({ bubblingMouseEvents: false }, estiloLote(p.c, p.u))', 'L.extend({ bubblingMouseEvents: false }, MantoVerde.estilo(p, estiloLote(p.c, p.u)))');
   pon('return visitadoQuincena(c) ? estiloVisitado(c.lote.c, c.lote.u) : L.extend({ dashArray: null }, estiloLote(c.lote.c, c.lote.u));',
     'return MantoVerde.estilo(c.lote, visitadoQuincena(c) ? estiloVisitado(c.lote.c, c.lote.u) : L.extend({ dashArray: null }, estiloLote(c.lote.c, c.lote.u)));');
-  pon("            seccionF('estado', 'Estado', resumenEstado(estadoHtml), estadoHtml) +",
-    "            seccionF('manto', '🌱 Manto Verde', MantoVerde.resumen(p.v), MantoVerde.ficha(p, esc)) +\n            seccionF('estado', 'Estado', resumenEstado(estadoHtml), estadoHtml) +");
   const fin = '\n})();\n</script>\n</body>';
   pon(fin, `
     // Cambia los polígonos de una microrruta sin volver a cargar la cuadrilla (editor de Manto Verde)

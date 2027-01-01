@@ -276,7 +276,8 @@ function auditoriasDeLaBase(uid) {
 var pedidaBase = false, llegaron = {};
 async function deLaBase() {
     if (pedidaBase || !configurado || !supabase) return;
-    if (!window.MantoVerde && leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
+    if (window.MantoVerde) return;   // Manto Verde no muestra reportes, descuentos ni auditorías
+    if (leer('rapido_modo', 'todo') === 'aseo') return;   // se pide al pasar a césped o todo
     pedidaBase = true;
     try {
         var s = await supabase.auth.getSession();

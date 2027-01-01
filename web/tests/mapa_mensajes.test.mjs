@@ -50,7 +50,7 @@ test('permisos: lo que el administrador apagó no se abre; sin copia de permisos
 });
 
 test('el mapa abre las dos encima y conserva el enlace por si el código no baja', () => {
-    for (const p of ['mapa_rapido.html', 'manto_verde.html']) {
+    for (const p of ['mapa_rapido.html']) {
         const t = readFileSync(new URL('../' + p, import.meta.url), 'utf8');
         assert.match(t, /import\('\/src\/mapa\/mensajes_ui\.js'\)/);
         assert.match(t, /href="subsanaciones\.html\?herramienta=hallazgos" data-registrar="hallazgos"/);
